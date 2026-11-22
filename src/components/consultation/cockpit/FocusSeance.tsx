@@ -91,7 +91,7 @@ export function FocusSeance({
       </div>
 
       <div className="flex flex-wrap items-end gap-2 border-t border-rule pt-3">
-        <span className="min-w-40 flex-1">
+        <span className="min-w-0 flex-1">
           <ChampTexte libelle={cockpit.focusLibre} valeur={libre} onChange={onLibre} />
         </span>
         <Bouton

@@ -20,6 +20,13 @@
 | 0 lecture `list_patient_documents` au montage | idem |
 | Rail : séances précédentes en lignes compactes, **aucune lecture automatique** (16 RPC → 0 à l'ouverture) | code + capture ; non mesuré par comptage réseau |
 | `truncate` retirés du rail (nom de traitement, focus de séance) | code |
+| Menu `/` dans la note (filtre sans accents, ↑↓ Entrée Échap, superposé en haut de la zone, visible à 1366×768) ; mes phrases d'abord (par usage), puis pistes fixes, puis modèles | `parcours-phrases.mjs` 9/9, `parcours-seances.mjs` |
+| Ctrl+Maj+F : le texte sélectionné devient une phrase | idem |
+| Gestionnaire « Mes phrases et modèles » : créer / modifier / réordonner / supprimer, modèles S+O+E+C, export JSON, import (fusion sans doublon), compteur d'usage | idem (création de modèle + export) ; import non exercé au navigateur |
+| Variables `{prenom}` `{date}` `{age}` résolues depuis la séance réelle (`{age}` reste visible si inconnu) | test navigateur « Nadia revue … le 23/11/2026 » + `tests/unit/phrases.test.ts` (8 tests) |
+| Phrases conservées après rechargement ; migration des anciens favoris `mindcare.cockpit.favoris` | test navigateur + test unitaire de migration |
+| Séances du rail : détail chargé au clic seulement ; « Reprendre le plan » / « Copier <rubrique> » insèrent dans la note via l'autosave | `parcours-seances.mjs` |
+| Doublon d'état d'enregistrement supprimé dans la note (la barre le porte) | code |
 | `tsc --noEmit`, ESLint des fichiers touchés | verts |
 | 28 tests unitaires liés au cockpit + garde mojibake | verts |
 
@@ -33,8 +40,9 @@
 Rien.
 
 ## NOT DONE (écart avec le brief — à reprendre)
-- **Menu `/` dans l'éditeur, « Enregistrer comme phrase » (Ctrl+Maj+F), gestionnaire « Mes phrases et modèles », modèles S+O+E+C, export/import, variables `{prenom}` `{date}` `{age}`.** Les phrases restent dans `localStorage` ; la proposition en base est écrite, **décision à prendre**.
-- **Tiroir patient à onglets** (Aperçu · Séances · Traitements · Échelles), panneau d'analyse (mini-courbes, alertes), **palette d'actions** (Ctrl+Maj+P), **onglet Séances précédentes en maître/détail** avec recherche et « Reprendre le plan ».
+- **Phrases en base** : elles restent dans `localStorage` (par poste) ; la proposition est écrite, **décision à prendre**. Pas d'interface `StockagePhrases` extraite tant que la décision n'est pas prise (`stockageLocal` est le seul adaptateur).
+- **Tiroir patient à onglets** (Aperçu · Séances · Traitements · Échelles), panneau d'analyse (mini-courbes, alertes), **palette d'actions** (Ctrl+Maj+P), **onglet Séances précédentes en maître/détail** avec recherche, filtre de période et comparaison. Seuls la liste compacte et la reprise dans le rail sont faites.
+- **Budget d'appels à l'ouverture** : 3 appels réseau mesurés (séance, dossier, liste des séances) pour 2 prévus par `06-PERF-BUDGET.md` ; avant, 18. À trancher : charger la liste des séances au premier dépliage du rail.
 - **Motion** : seule l'entrée du panneau (glissement 240 ms) et les survols des puces sont animés ; coche d'enregistrement, anneau de complétion, ondes de dictée, soulignement d'onglet : non faits.
 - Barre d'actions : « Échelles n » et le tarif restent des pastilles ; pas de bouton « Signer » séparé (le brief le supposait, il n'existe pas : la signature est dans `clore()`).
 - `FormulaireEmission.tsx` (code mort) non supprimé.

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ChampSoap } from "@/services/consultations";
 import { useState } from "react";
 
 import {
@@ -122,6 +123,7 @@ export function RailContexte({
   patientId,
   consultationActuelleId,
   jarvis,
+  onReprendre,
 }: {
   readonly ouvert: boolean;
   readonly onBasculer: () => void;
@@ -132,6 +134,8 @@ export function RailContexte({
   readonly patientId: string | null;
   readonly consultationActuelleId: string;
   readonly jarvis: React.ReactNode;
+  /** « Reprendre le plan » / « Copier » : insère dans la note en cours. */
+  readonly onReprendre?: (champ: ChampSoap, texte: string) => void;
 }): React.JSX.Element {
   const cockpit = fr.consultation.cockpit;
 
@@ -172,6 +176,7 @@ export function RailContexte({
                     patientId={patientId}
                     consultationActuelleId={consultationActuelleId}
                     compact
+                    {...(onReprendre === undefined ? {} : { onReprendre })}
                   />
                 </div>
               )}

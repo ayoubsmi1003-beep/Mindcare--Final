@@ -105,7 +105,7 @@ export function ListeSuggestions<T>({
         role="listbox"
         aria-busy={chargement || chargementPlus || undefined}
         aria-label={t.resultats}
-        className="m-0 flex max-h-80 list-none flex-col gap-0.5 overflow-y-auto p-1"
+        className="m-0 flex max-h-liste list-none flex-col gap-0.5 overflow-y-auto p-1"
         onMouseDown={(event) => event.preventDefault()}
       >
         {items.map((item, index) => (

@@ -7,7 +7,8 @@ import { BorderBeamPanel, Bouton, Icone, PastilleIcone, Squelette } from "@/comp
 import { jourLong, heure } from "@/components/patients/format";
 import { cliniqueUi } from "@/i18n/clinical-ui";
 import { analyzeSession, chargerAnalyse, type AnalyseSeance } from "@/services/jarvis";
-import { getConsultation, type Consultation } from "@/services/consultations";
+import { frConsultationCockpit } from "@/i18n/consultation-cockpit";
+import { getConsultation, type ChampSoap, type Consultation } from "@/services/consultations";
 import type { TimelineEvent } from "@/services/patients";
 
 import { enqueueChargeSeance } from "./charge-seance";
@@ -33,7 +34,10 @@ export function CarteSeancePasse({
   chargementAuto = false,
   ouverteParDefaut = false,
   compact = false,
+  onReprendre,
 }: {
+  /** Insère un texte de cette séance dans une rubrique de la note en cours. */
+  readonly onReprendre?: (champ: ChampSoap, texte: string) => void;
   readonly evenement: TimelineEvent;
   readonly chargementAuto?: boolean;
   readonly ouverteParDefaut?: boolean;
@@ -129,6 +133,26 @@ export function CarteSeancePasse({
                 )}
                 {detail.erreur === undefined ? null : (
                   <p role="alert" className="m-0 font-ui text-label text-attention-ink">{detail.erreur}</p>
+                )}
+                {onReprendre === undefined || detail.seance?.note == null ? null : (
+                  <div className="flex flex-wrap gap-2">
+                    {(["plan", "subjective", "objective", "assessment"] as const).map((champ) => {
+                      const texte = detail.seance?.note?.soap[champ]?.trim() ?? "";
+                      if (texte === "") return null;
+                      return (
+                        <button
+                          key={champ}
+                          type="button"
+                          onClick={() => onReprendre(champ, texte)}
+                          className="inline-flex min-h-target items-center rounded-full border border-action-100 bg-action-50 px-3 py-1 font-ui text-label font-semibold text-action-900 outline-none transition duration-quick hover:border-action-600 focus-visible:outline focus-visible:outline-action-600 focus-visible:outline-offset"
+                        >
+                          {champ === "plan"
+                            ? frConsultationCockpit.reprise.plan
+                            : frConsultationCockpit.reprise.copier(frConsultationCockpit.reprise.rubriques[champ])}
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
                 <DetailSeanceAccordion detail={detail} resumeExterne />
               </>

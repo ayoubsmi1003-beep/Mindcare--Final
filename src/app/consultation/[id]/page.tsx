@@ -1383,6 +1383,16 @@ export default function PageConsultation(): React.JSX.Element {
                   />
                 )}
                 modifiable={noteModifiable && !seanceClose}
+                variables={{
+                  prenom: seance.firstName,
+                  age: dossier?.identite.age ?? null,
+                  date: new Intl.DateTimeFormat("fr-DZ", {
+                    timeZone: "Africa/Algiers",
+                    day: "2-digit",
+                    month: "2-digit",
+                    year: "numeric",
+                  }).format(new Date()),
+                }}
                 libelles={{
                   subjective: {
                     titre: LIBELLES_SOAP.subjective.titre,
@@ -1413,12 +1423,6 @@ export default function PageConsultation(): React.JSX.Element {
                         : LIBELLES_SOAP.plan.indication,
                   },
                 }}
-                action={
-                  <IndicateurEnregistrement
-                    etat={etatSoap}
-                    {...(heureSoap === undefined ? {} : { horodatage: heureSoap })}
-                  />
-                }
               />
             ) : (
               <section
@@ -1629,6 +1633,7 @@ export default function PageConsultation(): React.JSX.Element {
             patientId={patientId}
             consultationActuelleId={seance.id}
             jarvis={null}
+            onReprendre={insererPiste}
           />
         </div>
       </div>

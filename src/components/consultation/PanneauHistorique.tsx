@@ -6,6 +6,7 @@ import { BlocErreur, Bouton, EtatVide, Squelette } from "@/components/ui";
 import { CarteSeancePasse } from "@/components/consultation/CarteSeancePasse";
 import { cliniqueUi } from "@/i18n/clinical-ui";
 import { fr } from "@/i18n/fr";
+import type { ChampSoap } from "@/services/consultations";
 import { listPatientTimeline, type TimelineEvent } from "@/services/patients";
 
 /**
@@ -23,9 +24,12 @@ export function PanneauHistorique({
   patientId,
   consultationActuelleId,
   compact = false,
+  onReprendre,
 }: {
   /** Tiroir : lignes compactes, AUCUNE lecture automatique (le détail se charge au clic). */
   readonly compact?: boolean;
+  /** Reprendre un texte d'une séance passée dans la note en cours. */
+  readonly onReprendre?: (champ: ChampSoap, texte: string) => void;
   readonly patientId: string | null;
   /** La séance en cours ne figure pas dans son propre historique. */
   readonly consultationActuelleId: string;
@@ -76,7 +80,7 @@ export function PanneauHistorique({
     return (
       <ul className="m-0 flex list-none flex-col p-0">
         {evenements.map((evenement) => (
-          <CarteSeancePasse key={evenement.eventId} evenement={evenement} compact />
+          <CarteSeancePasse key={evenement.eventId} evenement={evenement} compact {...(onReprendre === undefined ? {} : { onReprendre })} />
         ))}
       </ul>
     );

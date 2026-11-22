@@ -6,13 +6,31 @@ import { Bouton, ChampTexte, ChampZoneTexte } from "@/components/ui";
 import { frConsultationCockpit } from "@/i18n/consultation-cockpit";
 import { fr } from "@/i18n/fr";
 import { CHAMPS_SOAP, type ChampSoap } from "@/services/consultations";
+import {
+  LONGUEUR_MAX_PHRASE,
+  RUBRIQUES,
+  classerParUsage,
+  declencheurSlash,
+  filtrer,
+  nouvelId,
+  resoudreVariables,
+  stockageLocal,
+  type Bibliotheque,
+  type ContexteVariables,
+  type Modele,
+} from "@/services/phrases/phrases";
 
+import { GestionnairePhrases } from "./GestionnairePhrases";
 import { ajouterPiste } from "./modele-cockpit";
 
-const CLE_FAVORIS = "mindcare.cockpit.favoris";
-const LONGUEUR_MAX_FAVORI = 140;
-
-type Favoris = Partial<Record<ChampSoap, readonly string[]>>;
+/** Une ligne du menu « / » : une phrase (fixe ou de la praticienne) ou un modèle complet. */
+interface Candidat {
+  readonly cle: string;
+  readonly libelle: string;
+  readonly texte?: string;
+  readonly phraseId?: string;
+  readonly modele?: Modele;
+}
 
 /** La lettre et la teinte active de chaque rubrique — l'onglet actif se voit. */
 const ONGLETS: Readonly<
@@ -44,25 +62,6 @@ const ONGLETS: Readonly<
   },
 };
 
-function lireFavoris(): Favoris {
-  if (typeof window === "undefined") return {};
-  try {
-    const brut = window.localStorage.getItem(CLE_FAVORIS);
-    if (brut === null) return {};
-    const parsed: unknown = JSON.parse(brut);
-    if (typeof parsed !== "object" || parsed === null) return {};
-    const sortie: Record<string, readonly string[]> = {};
-    for (const champ of CHAMPS_SOAP) {
-      const v: unknown = (parsed as Record<string, unknown>)[champ];
-      if (Array.isArray(v)) {
-        sortie[champ] = v.filter((e): e is string => typeof e === "string").slice(0, 20);
-      }
-    }
-    return sortie;
-  } catch {
-    return {};
-  }
-}
 
 /**
  * La note clinique en éditeur à onglets — UNE rubrique visible à la fois.
@@ -82,7 +81,10 @@ export function NotesStructurees({
   modifiable,
   libelles,
   action,
+  variables,
 }: {
+  /** Valeurs réelles de la séance pour {prenom}, {date}, {age} (jamais de valeur inventée). */
+  readonly variables: ContexteVariables;
   readonly soap: Record<ChampSoap, string>;
   readonly onChanger: (champ: ChampSoap, v: string) => void;
   readonly refs: Readonly<Record<ChampSoap, React.RefObject<HTMLTextAreaElement | null>>>;
@@ -93,7 +95,10 @@ export function NotesStructurees({
 }): React.JSX.Element {
   const cockpit = fr.consultation.cockpit;
   const [actif, setActif] = useState<ChampSoap>("subjective");
-  const [favoris, setFavoris] = useState<Favoris>(lireFavoris);
+  const [bib, setBib] = useState<Bibliotheque>(() => stockageLocal.lire());
+  const [slash, setSlash] = useState<{ readonly debut: number; readonly requete: string } | null>(null);
+  const [indexSlash, setIndexSlash] = useState(0);
+  const [gestion, setGestion] = useState(false);
   const [saisieFavori, setSaisieFavori] = useState("");
   const [ajout, setAjout] = useState(false);
   const refsOnglets = useRef<Record<ChampSoap, HTMLButtonElement | null>>({
@@ -144,28 +149,109 @@ export function NotesStructurees({
     choisirOnglet(cible);
   }
 
-  function memoriser(): void {
-    const propre = saisieFavori.trim().slice(0, LONGUEUR_MAX_FAVORI);
-    if (propre === "") return;
-    const suivants = [...(favoris[actif] ?? []), propre];
-    const etat: Favoris = { ...favoris, [actif]: suivants };
-    setFavoris(etat);
-    try {
-      window.localStorage.setItem(CLE_FAVORIS, JSON.stringify(etat));
-    } catch {
-      // Stockage indisponible : les favoris vivent en mémoire de session.
-    }
-    setSaisieFavori("");
+  function majBib(suivante: Bibliotheque): void {
+    setBib(suivante);
+    stockageLocal.ecrire(suivante);
   }
 
-  function retirer(texte: string): void {
-    const suivants = (favoris[actif] ?? []).filter((f) => f !== texte);
-    const etat: Favoris = { ...favoris, [actif]: suivants };
-    setFavoris(etat);
-    try {
-      window.localStorage.setItem(CLE_FAVORIS, JSON.stringify(etat));
-    } catch {
-      // Stockage indisponible : voir `memoriser`.
+  function ajouterPhrase(texte: string): void {
+    const propre = texte.trim().slice(0, LONGUEUR_MAX_PHRASE);
+    if (propre === "") return;
+    majBib({ ...bib, phrases: [...bib.phrases, { id: nouvelId(), rubrique: actif, texte: propre, usages: 0 }] });
+  }
+
+  function memoriser(): void {
+    ajouterPhrase(saisieFavori);
+    setSaisieFavori("");
+    setAjout(false);
+  }
+
+  function retirer(id: string): void {
+    majBib({ ...bib, phrases: bib.phrases.filter((p) => p.id !== id) });
+  }
+
+  function compterUsage(phraseId: string | undefined, modele: Modele | undefined): void {
+    if (phraseId !== undefined) {
+      majBib({ ...bib, phrases: bib.phrases.map((p) => (p.id === phraseId ? { ...p, usages: p.usages + 1 } : p)) });
+    } else if (modele !== undefined) {
+      majBib({ ...bib, modeles: bib.modeles.map((m) => (m.id === modele.id ? { ...m, usages: m.usages + 1 } : m)) });
+    }
+  }
+
+  const phrasesActives = classerParUsage(bib.phrases.filter((p) => p.rubrique === actif));
+
+  /** Le menu « / » : mes phrases (les plus utilisées d'abord), les pistes fixes, puis les modèles. */
+  const candidats: readonly Candidat[] =
+    slash === null
+      ? []
+      : filtrer(
+          [
+            ...phrasesActives.map((p): Candidat => ({ cle: p.id, libelle: p.texte, texte: p.texte, phraseId: p.id })),
+            ...cockpit.pistes[actif].map((piste): Candidat => ({ cle: `piste:${piste}`, libelle: piste, texte: piste })),
+            ...classerParUsage(bib.modeles).map(
+              (m): Candidat => ({ cle: m.id, libelle: frConsultationCockpit.phrases.modeleLibelle(m.titre), modele: m }),
+            ),
+          ],
+          slash.requete,
+          (c) => c.libelle,
+        ).slice(0, 8);
+
+  /** Remplace « /requête » par la phrase, ou remplit plusieurs rubriques avec un modèle. */
+  function inserer(c: Candidat): void {
+    const zone = refs[actif].current;
+    if (slash === null || zone === null) return;
+    const valeur = soap[actif];
+    const caret = zone.selectionStart;
+    const avant = valeur.slice(0, slash.debut);
+    const apres = valeur.slice(caret);
+    setSlash(null);
+
+    if (c.texte !== undefined) {
+      const texte = resoudreVariables(c.texte, variables);
+      onChanger(actif, avant + texte + apres);
+      const curseur = avant.length + texte.length;
+      requestAnimationFrame(() => {
+        zone.focus();
+        zone.setSelectionRange(curseur, curseur);
+      });
+    } else if (c.modele !== undefined) {
+      const { champs } = c.modele;
+      for (const champ of RUBRIQUES) {
+        const base = champ === actif ? avant + apres : soap[champ];
+        const part = champs[champ];
+        if (part === undefined || part.trim() === "") {
+          if (champ === actif) onChanger(champ, base);
+          continue;
+        }
+        const texte = resoudreVariables(part, variables);
+        onChanger(champ, base.trim() === "" ? texte : `${base.replace(/\s+$/u, "")}\n${texte}`);
+      }
+    }
+    compterUsage(c.phraseId, c.modele);
+  }
+
+  /** Clavier de la zone de note : menu « / » (↑ ↓ Entrée Échap) et Ctrl+Maj+F. */
+  function surToucheZone(e: React.KeyboardEvent<HTMLDivElement>): void {
+    const cible = e.target;
+    if (!(cible instanceof HTMLTextAreaElement)) return;
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "f") {
+      e.preventDefault();
+      ajouterPhrase(cible.value.slice(cible.selectionStart, cible.selectionEnd));
+      return;
+    }
+    if (slash === null) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      setSlash(null);
+    } else if (candidats.length > 0 && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      e.preventDefault();
+      setIndexSlash((i) => (i + (e.key === "ArrowDown" ? 1 : candidats.length - 1)) % candidats.length);
+    } else if (candidats.length > 0 && (e.key === "Enter" || e.key === "Tab")) {
+      const choisi = candidats[Math.min(indexSlash, candidats.length - 1)];
+      if (choisi !== undefined) {
+        e.preventDefault();
+        inserer(choisi);
+      }
     }
   }
 
@@ -258,7 +344,19 @@ export function NotesStructurees({
           role="tabpanel"
           aria-labelledby={`onglet-${champ}`}
           hidden={champ !== actif}
-          className={champ === actif ? "flex flex-col gap-3" : "hidden"}
+          className={champ === actif ? "relative flex flex-col gap-3" : "hidden"}
+          onKeyDownCapture={champ === actif ? surToucheZone : undefined}
+          onInput={
+            champ === actif
+              ? (e) => {
+                  const t = e.target;
+                  if (!modifiable || !(t instanceof HTMLTextAreaElement)) return;
+                  setSlash(declencheurSlash(t.value, t.selectionStart));
+                  setIndexSlash(0);
+                }
+              : undefined
+          }
+          onBlur={champ === actif ? () => setSlash(null) : undefined}
         >
           <ChampZoneTexte
             libelle={libelles[champ].titre}
@@ -270,6 +368,33 @@ export function NotesStructurees({
             clinique
             action={modifiable && champ === actif ? micro(champ) : undefined}
           />
+          {champ === actif && slash !== null ? (
+            <ul
+              role="listbox"
+              aria-label={frConsultationCockpit.phrases.slashEtiquette}
+              onMouseDown={(e) => e.preventDefault()}
+              className="absolute inset-x-4 top-20 z-panneau m-0 flex max-h-liste list-none flex-col gap-0.5 overflow-y-auto rounded-xl border border-rule bg-card p-1 shadow-elevee"
+            >
+              {candidats.length === 0 ? (
+                <li className="px-3 py-2 font-ui text-label text-ink-500">{frConsultationCockpit.phrases.slashAucun}</li>
+              ) : (
+                candidats.map((c, i) => (
+                  <li
+                    key={c.cle}
+                    role="option"
+                    aria-selected={i === indexSlash}
+                    onClick={() => inserer(c)}
+                    className={[
+                      "cursor-pointer break-words rounded-lg px-3 py-2 font-ui text-body text-ink-900",
+                      i === indexSlash ? "bg-action-50 ring-1 ring-action-600" : "hover:bg-action-50",
+                    ].join(" ")}
+                  >
+                    {c.libelle}
+                  </li>
+                ))
+              )}
+            </ul>
+          ) : null}
         </div>
       ))}
 
@@ -290,21 +415,24 @@ export function NotesStructurees({
                 {piste}
               </button>
             ))}
-            {(favoris[actif] ?? []).map((f) => (
-              <span key={f} className="inline-flex items-center gap-1">
+            {phrasesActives.map((p) => (
+              <span key={p.id} className="inline-flex items-center gap-1">
                 <button
                   type="button"
-                  title={f}
+                  title={p.texte}
                   className={[classePuce, ONGLETS[actif].puce].join(" ")}
-                  onClick={() => onChanger(actif, ajouterPiste(soap[actif], f))}
+                  onClick={() => {
+                    onChanger(actif, ajouterPiste(soap[actif], resoudreVariables(p.texte, variables)));
+                    compterUsage(p.id, undefined);
+                  }}
                 >
-                  {f}
+                  {p.texte}
                 </button>
                 <Bouton
                   rang="discret"
                   taille="icone"
-                  onClick={() => retirer(f)}
-                  etiquette={`${cockpit.favoriRetirer} — ${f}`}
+                  onClick={() => retirer(p.id)}
+                  etiquette={`${cockpit.favoriRetirer} — ${p.texte}`}
                 >
                   ×
                 </Bouton>
@@ -325,7 +453,7 @@ export function NotesStructurees({
           </div>
           {ajout ? (
             <div className="flex flex-wrap items-end gap-2">
-              <span className="min-w-40 flex-1">
+              <span className="min-w-0 flex-1">
                 <ChampTexte
                   libelle={frConsultationCockpit.phrases.nouvelle}
                   valeur={saisieFavori}
@@ -339,7 +467,27 @@ export function NotesStructurees({
           ) : (
             <p className="m-0 font-ui text-label text-ink-500">{frConsultationCockpit.phrases.aide}</p>
           )}
+          <div>
+            <Bouton rang="discret" taille="compact" onClick={() => setGestion(true)}>
+              {frConsultationCockpit.phrases.gerer}
+            </Bouton>
+          </div>
         </div>
+      ) : null}
+
+      {gestion ? (
+        <GestionnairePhrases
+          bibliotheque={bib}
+          onChanger={majBib}
+          libelles={{
+            subjective: libelles.subjective.titre,
+            objective: libelles.objective.titre,
+            assessment: libelles.assessment.titre,
+            plan: libelles.plan.titre,
+          }}
+          rubriqueInitiale={actif}
+          onFermer={() => setGestion(false)}
+        />
       ) : null}
     </section>
   );
