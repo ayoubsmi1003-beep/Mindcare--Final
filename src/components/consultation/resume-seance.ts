@@ -57,6 +57,18 @@ function minusculeInitiale(value: string): string {
   return value === "" ? value : value.charAt(0).toLocaleLowerCase("fr") + value.slice(1);
 }
 
+/**
+ * Une ligne de synthèse pour une liste : le début du texte, coupé à une limite
+ * de mot, jamais au milieu d'un mot. Le texte complet reste affiché au détail.
+ */
+export function extrait(texte: string, max = 200): string {
+  const net = texte.replace(/\s+/gu, " ").trim();
+  if (net.length <= max) return net;
+  const coupe = net.slice(0, max);
+  const espace = coupe.lastIndexOf(" ");
+  return `${(espace > max / 2 ? coupe.slice(0, espace) : coupe).replace(/[;,:\s]+$/u, "")}…`;
+}
+
 /** Compose les actions de la séance à partir du plan et des échelles. */
 function actionsDe(analyse: AnalyseSeance | null, seance: Consultation | null): readonly string[] {
   const plan = analyse?.noteStructuree.plan ?? seance?.note?.soap.plan ?? "";

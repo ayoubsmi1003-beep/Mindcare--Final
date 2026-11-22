@@ -779,7 +779,9 @@ const config: Config = {
       // (le bento est un outil, pas l'identité du produit) : ces gabarits
       // nomment les compositions retenues, une par famille d'écran.
       "espace-liste": "minmax(0, 22rem) minmax(0, 1fr)",
-      "espace-travail": "minmax(0, 1fr) minmax(0, 21rem)",
+      "espace-travail": "minmax(0, 1fr) minmax(0, 24rem)",
+      // Séances précédentes : la frise à gauche, la lecture à droite.
+      "maitre-detail": "minmax(0, 22rem) minmax(0, 1fr)",
       // Cockpit large : contexte patient compact, travail, contexte de séance.
       "cockpit-large": "minmax(0, 15rem) minmax(0, 1fr) minmax(0, 21rem)",
       // Synthèse + profil clinique, puis diagnostic + échelles, puis dossier + repères.

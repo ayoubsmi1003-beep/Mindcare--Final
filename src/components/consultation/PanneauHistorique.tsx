@@ -79,8 +79,14 @@ export function PanneauHistorique({
   if (compact) {
     return (
       <ul className="m-0 flex list-none flex-col p-0">
-        {evenements.map((evenement) => (
-          <CarteSeancePasse key={evenement.eventId} evenement={evenement} compact {...(onReprendre === undefined ? {} : { onReprendre })} />
+        {evenements.map((evenement, index) => (
+          <CarteSeancePasse
+            key={evenement.eventId}
+            evenement={evenement}
+            compact
+            chargementAuto={index < AUTO}
+            {...(onReprendre === undefined ? {} : { onReprendre })}
+          />
         ))}
       </ul>
     );

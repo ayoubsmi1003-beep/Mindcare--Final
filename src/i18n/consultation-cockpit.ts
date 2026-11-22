@@ -60,6 +60,47 @@ export const frConsultationCockpit = {
   },
   courbeTitre: "Évolution des échelles",
   precedentesTitre: "Séances précédentes",
+  /** Le tiroir patient : un contexte à la demande, pas une pile de cartes. */
+  tiroir: {
+    etiquette: "Contexte patient",
+    apercu: "Aperçu",
+    seances: "Séances",
+    traitements: "Traitements",
+    echelles: "Échelles",
+  },
+  apercu: {
+    alertes: "Alertes",
+    aucuneAlerte: "Aucune alerte factuelle dans le dossier lu.",
+    derniere: "Dernière séance",
+    aucuneSeance: "Aucune séance terminée pour ce dossier.",
+    lire: "Lire les séances",
+    prochain: "Prochain rendez-vous",
+    aucunRdv: "Aucun rendez-vous à venir : programmez-le depuis l'onglet Rendez-vous.",
+    traitements: "Traitements actifs",
+    aucunTraitement: "Aucun traitement actif.",
+    depuis: "depuis le",
+    echelles: "Échelles",
+    aucuneEchelle: "Aucune échelle enregistrée : complétez-en une depuis la section Échelles de la séance.",
+  },
+  /** Onglet « Séances précédentes » : frise + lecture. */
+  historique: {
+    rechercher: "Rechercher dans les séances",
+    periode: "Période",
+    periodes: { "3": "3 mois", "6": "6 mois", "12": "12 mois", tout: "Tout" },
+    lirePourChercher: (n: number): string => `Lire les notes de ${String(n)} séance(s) pour y chercher`,
+    lecture: "Lecture des notes…",
+    aucuneCorrespondance: "Aucune séance ne correspond à ces critères.",
+    comparer: "Comparer avec la séance précédente",
+    legende: (date: string): string => `Surligné : absent de la séance du ${date}`,
+    ouvrir: "Ouvrir la séance",
+    duree: (min: number): string => `${String(min)} min`,
+    choisir: "Choisissez une séance dans la liste pour la lire.",
+    notesVides: "Aucune note enregistrée pour cette séance.",
+    liste: "Séances terminées",
+  },
+  synthese: {
+    aucune: "Aucune synthèse enregistrée : ouvrez la séance pour lire ses notes ou lancer l'analyse.",
+  },
   /** Reprendre une séance passée dans la note en cours (via l'autosave existant). */
   reprise: {
     plan: "Reprendre le plan",

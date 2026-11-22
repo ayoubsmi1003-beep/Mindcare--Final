@@ -13,7 +13,7 @@ import type { TimelineEvent } from "@/services/patients";
 
 import { enqueueChargeSeance } from "./charge-seance";
 import { DetailSeanceAccordion } from "./DetailSeanceAccordion";
-import { resumeDeSeance } from "./resume-seance";
+import { extrait, resumeDeSeance } from "./resume-seance";
 
 interface Charge {
   readonly seance: Consultation | null;
@@ -49,6 +49,19 @@ export function CarteSeancePasse({
   const [chargement, setChargement] = useState(false);
   const [analyseEnCours, setAnalyseEnCours] = useState(false);
   const [erreurAnalyse, setErreurAnalyse] = useState<string | undefined>(undefined);
+  /** Mode compact : la synthèse seule (1 lecture), avant tout dépliage. */
+  const [analyseSeule, setAnalyseSeule] = useState<AnalyseSeance | null | undefined>(undefined);
+
+  useEffect(() => {
+    if (!compact || !chargementAuto) return;
+    let actif = true;
+    void enqueueChargeSeance(() => chargerAnalyse(evenement.eventId)).then((r) => {
+      if (actif) setAnalyseSeule(r.ok ? r.data : null);
+    });
+    return () => {
+      actif = false;
+    };
+  }, [compact, chargementAuto, evenement.eventId]);
 
   const charger = useCallback((): void => {
     if (detail !== undefined || chargement) return;
@@ -67,9 +80,9 @@ export function CarteSeancePasse({
   }, [detail, chargement, evenement.eventId]);
 
   useEffect(() => {
-    if (!chargementAuto) return;
+    if (!chargementAuto || compact) return;
     charger();
-  }, [chargementAuto, charger]);
+  }, [chargementAuto, compact, charger]);
 
   function analyser(): void {
     setErreurAnalyse(undefined);
@@ -97,6 +110,12 @@ export function CarteSeancePasse({
   const h = heure(evenement.occurredAt);
 
   if (compact) {
+    const resumeLigne =
+      detail !== undefined
+        ? resume
+        : analyseSeule !== undefined && analyseSeule !== null
+          ? resumeDeSeance(analyseSeule, null)
+          : null;
     return (
       <li className="list-none border-b border-rule last:border-b-0">
         <button
@@ -115,6 +134,16 @@ export function CarteSeancePasse({
             {evenement.practitionerName === null ? null : (
               <span className="block break-words font-ui text-label text-ink-500">{evenement.practitionerName}</span>
             )}
+            {resumeLigne !== null && resumeLigne.source !== "aucun" ? (
+              <span className="mt-1 block break-words font-ui text-label leading-relaxed text-ink-700">
+                <span className="me-1.5 font-semibold text-action-700">
+                  {resumeLigne.source === "analyse" ? cliniqueUi.resume.synthese : cliniqueUi.resume.syntheseFactuelle}
+                </span>
+                {extrait(resumeLigne.texte)}
+              </span>
+            ) : analyseSeule === null && detail === undefined ? (
+              <span className="mt-1 block font-ui text-label text-ink-500">{frConsultationCockpit.synthese.aucune}</span>
+            ) : null}
           </span>
           <span className="shrink-0 font-ui text-label font-semibold text-action-700">
             {ouverte ? cliniqueUi.commun.masquerDetail : cliniqueUi.commun.voirDetail}
@@ -126,10 +155,40 @@ export function CarteSeancePasse({
               <Squelette lignes={2} />
             ) : (
               <>
-                {resume === null || resume.source === "aucun" ? null : (
-                  <p className="m-0 whitespace-pre-line break-words font-ui text-body leading-relaxed text-ink-900">
-                    {resume.texte}
-                  </p>
+                {resume === null || resume.source === "aucun" ? (
+                  <p className="m-0 font-ui text-label text-ink-500">{frConsultationCockpit.synthese.aucune}</p>
+                ) : (
+                  <div className="flex flex-col gap-2 rounded-xl border border-action-100 bg-action-50 p-3">
+                    <span className="font-ui text-eyebrow font-semibold uppercase tracking-eyebrow text-action-700">
+                      {resume.source === "analyse" ? cliniqueUi.resume.synthese : cliniqueUi.resume.syntheseFactuelle}
+                    </span>
+                    <p className="m-0 whitespace-pre-line break-words font-ui text-body leading-relaxed text-ink-900">
+                      {resume.texte}
+                    </p>
+                    {resume.actions.length === 0 ? null : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {resume.actions.slice(0, 4).map((action) => (
+                          <span key={action} className="rounded-full border border-rule bg-card px-2.5 py-0.5 font-ui text-label text-ink-700">
+                            {action}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+                {detail.analyse === null || detail.analyse.aJour === false ? (
+                  <div>
+                    <Bouton rang="secondaire" taille="compact" onClick={analyser} disabled={analyseEnCours}>
+                      {analyseEnCours
+                        ? cliniqueUi.resume.analyseEnCoursCourt
+                        : detail.analyse === null
+                          ? cliniqueUi.resume.analyser
+                          : cliniqueUi.resume.analyseRelancer}
+                    </Bouton>
+                  </div>
+                ) : null}
+                {erreurAnalyse === undefined ? null : (
+                  <p role="alert" className="m-0 font-ui text-label text-attention-ink">{erreurAnalyse}</p>
                 )}
                 {detail.erreur === undefined ? null : (
                   <p role="alert" className="m-0 font-ui text-label text-attention-ink">{detail.erreur}</p>

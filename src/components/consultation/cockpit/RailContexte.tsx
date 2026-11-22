@@ -7,12 +7,15 @@ import {
   BlocErreur,
   Bouton,
   EtatVide,
+  Onglets,
+  PanneauOnglet,
   PastilleIcone,
   SectionPliable,
+  Squelette,
 } from "@/components/ui";
-import { Icone } from "@/components/ui/Icones";
 import { PanneauHistorique } from "@/components/consultation/PanneauHistorique";
 import { CourbeEchelles } from "@/components/consultation/cockpit/CourbeEchelles";
+import { ApercuPatient } from "@/components/consultation/cockpit/ApercuPatient";
 import { DepuisDerniere } from "@/components/consultation/cockpit/DepuisDerniere";
 import { dateCivile } from "@/components/patients/format";
 import { PanneauTraitements } from "@/components/patients/PanneauTraitements";
@@ -75,43 +78,15 @@ function AppercuTraitement({
   );
 }
 
-function TitreRail({
-  icone,
-  teinte,
-  titre,
-  action,
-}: {
-  readonly icone: "horloge" | "traitements";
-  readonly teinte: string;
-  readonly titre: string;
-  readonly action?: React.ReactNode;
-}): React.JSX.Element {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex items-center gap-3">
-        <span
-          className={["inline-flex h-9 w-9 items-center justify-center rounded-xl border shadow-douce", teinte].join(" ")}
-        >
-          <Icone nom={icone} taille={20} />
-        </span>
-        <h2 className="font-ui text-heading font-bold text-ink-900">{titre}</h2>
-      </div>
-      {action ?? null}
-    </div>
-  );
-}
+type OngletRail = "apercu" | "seances" | "traitements" | "echelles";
 
 /**
- * Le rail de contexte — l'intelligence, pas un second tableau de bord.
+ * Le tiroir patient — un contexte à la demande, pas une pile de cartes.
  *
- * Ordre : dernière séance (inline, URL inchangée) → courbe des échelles
- * (preuve réelle) → traitement → Jarvis (secondaire, passé en slot). Les
- * sections vides ou inaccessibles n'apparaissent pas : un rail qui empile
- * des cartes vides apprend à ne plus être regardé. Le dossier ne se lit que
- * sur geste explicite (`onCharger`, porte auditée) ou quand les onglets
- * l'ont déjà chargé — jamais au montage, pour que le budget d'ouverture
- * (e2e O5) ne bouge pas. Pas de carte « Prochain RDV » ici : la chronologie
- * ci-dessus et la colonne patient le portent déjà.
+ * Quatre onglets : Aperçu (alertes factuelles, tirées du dossier DÉJÀ lu),
+ * Séances (liste compacte, lue seulement à l'ouverture de l'onglet : budget
+ * d'ouverture de `06-PERF-BUDGET.md`), Traitements, Échelles. Replié ou
+ * déplié, l'état est mémorisé par la page (`mindcare.cockpit.rail`).
  */
 export function RailContexte({
   ouvert,
@@ -124,6 +99,7 @@ export function RailContexte({
   consultationActuelleId,
   jarvis,
   onReprendre,
+  noteNonSignee = false,
 }: {
   readonly ouvert: boolean;
   readonly onBasculer: () => void;
@@ -136,8 +112,11 @@ export function RailContexte({
   readonly jarvis: React.ReactNode;
   /** « Reprendre le plan » / « Copier » : insère dans la note en cours. */
   readonly onReprendre?: (champ: ChampSoap, texte: string) => void;
+  readonly noteNonSignee?: boolean;
 }): React.JSX.Element {
   const cockpit = fr.consultation.cockpit;
+  const t = frConsultationCockpit.tiroir;
+  const [onglet, setOnglet] = useState<OngletRail>("apercu");
 
   return (
     <aside aria-label={cockpit.railTitre} className="flex w-full flex-col gap-3">
@@ -156,67 +135,66 @@ export function RailContexte({
           ) : dossier === undefined ? (
             // UN SEUL GESTE DE CHARGEMENT : la bande patient porte l'état
             // partagé — le rail dit l'attente au lieu de la dupliquer.
-            // Aucune lecture ne part d'ici (O5) : `onCharger` n'est plus appelé
-            // depuis ce rail.
             <div className="flex flex-col gap-2 rounded-2xl border border-dashed border-ink-300 bg-layer-surface p-4">
+              <Squelette lignes={4} />
               <p className="m-0 font-ui text-body text-ink-500">{cockpit.railAttente}</p>
             </div>
           ) : dossier === null ? (
             <EtatVide message={cockpit.contexteInaccessible} icone="patients" />
           ) : (
-            <>
-              {patientId === null ? null : (
-                <div className="flex flex-col gap-3 rounded-2xl border border-rule bg-card p-4 shadow-douce">
-                  <TitreRail
-                    icone="horloge"
-                    teinte="border-azure-100 bg-tuile-azur text-azure-700"
-                    titre={frConsultationCockpit.precedentesTitre}
-                  />
-                  <PanneauHistorique
-                    patientId={patientId}
-                    consultationActuelleId={consultationActuelleId}
-                    compact
-                    {...(onReprendre === undefined ? {} : { onReprendre })}
-                  />
-                </div>
-              )}
-
-              {/* Ordre = priorité de lecture en séance : dernière séance, puis
-                  traitement (ce qui agit), puis courbe (la preuve longi-
-                  tudinale), jamais l'inverse. Pas de repli : chaque carte
-                  porte déjà son propre contenant, les imbriquer serait deux
-                  cartes l'une dans l'autre. */}
-              <div className="flex flex-col gap-3 rounded-2xl border border-rule bg-card p-4 shadow-douce">
-                <TitreRail
-                  icone="traitements"
-                  teinte="border-emeraude-100 bg-tuile-menthe text-emeraude-700"
-                  titre={cockpit.traitementTitre}
-                />
-                {patientId === null ? (
-                  <EtatVide message={cockpit.contexteInaccessible} icone="traitements" />
-                ) : (
-                  <AppercuTraitement
-                    dossier={dossier}
-                    patientId={patientId}
-                    onRefresh={onReessayer}
-                  />
-                )}
+            <section className="flex flex-col rounded-2xl border border-rule bg-card shadow-douce">
+              <Onglets
+                onglets={[
+                  { cle: "rail-apercu", libelle: t.apercu },
+                  { cle: "rail-seances", libelle: t.seances },
+                  { cle: "rail-traitements", libelle: t.traitements },
+                  { cle: "rail-echelles", libelle: t.echelles },
+                ]}
+                actif={`rail-${onglet}`}
+                onChanger={(cle) => setOnglet(cle.slice(5) as OngletRail)}
+                etiquette={t.etiquette}
+              />
+              <div className="p-4">
+                <PanneauOnglet cle={`rail-${onglet}`} compact>
+                  {onglet === "apercu" ? (
+                    <ApercuPatient
+                      dossier={dossier}
+                      noteNonSignee={noteNonSignee}
+                      onVoirSeances={() => setOnglet("seances")}
+                    />
+                  ) : onglet === "seances" ? (
+                    patientId === null ? (
+                      <EtatVide message={cockpit.contexteInaccessible} icone="patients" />
+                    ) : (
+                      <PanneauHistorique
+                        patientId={patientId}
+                        consultationActuelleId={consultationActuelleId}
+                        compact
+                        {...(onReprendre === undefined ? {} : { onReprendre })}
+                      />
+                    )
+                  ) : onglet === "traitements" ? (
+                    patientId === null ? (
+                      <EtatVide message={cockpit.contexteInaccessible} icone="traitements" />
+                    ) : (
+                      <AppercuTraitement dossier={dossier} patientId={patientId} onRefresh={onReessayer} />
+                    )
+                  ) : (
+                    <div className="flex flex-col gap-3">
+                      <CourbeEchelles echelles={dossier.clinique?.echelles ?? []} />
+                      <SectionPliable titre={frConsultationCockpit.reperesDossier} replieParDefaut>
+                        <DepuisDerniere espace={dossier} />
+                      </SectionPliable>
+                    </div>
+                  )}
+                </PanneauOnglet>
               </div>
-
-              <SectionPliable
-                titre={frConsultationCockpit.reperesDossier}
-                replieParDefaut
-              >
-                <DepuisDerniere espace={dossier} />
-              </SectionPliable>
-
-              <CourbeEchelles echelles={dossier.clinique?.echelles ?? []} />
-            </>
+            </section>
           )}
           {jarvis}
           {/* Bumper : l'orbe flottant ne doit jamais recouvrir le dernier
               contenu du rail — même patron que la barre de consultation. */}
-          <div aria-hidden="true" className="h-16" />
+          <div aria-hidden="true" className="h-24" />
         </div>
       ) : null}
     </aside>

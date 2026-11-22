@@ -71,7 +71,7 @@ import {
   SectionPliable,
   Squelette,
 } from "@/components/ui";
-import { PanneauHistorique } from "@/components/consultation/PanneauHistorique";
+import { HistoriqueMaitreDetail } from "@/components/consultation/HistoriqueMaitreDetail";
 import { BandeauPatient } from "@/components/consultation/cockpit/BandeauPatient";
 import { BarreConsultation } from "@/components/consultation/cockpit/BarreConsultation";
 import { BoutonImprimer } from "@/components/consultation/cockpit/BoutonImprimer";
@@ -1634,6 +1634,7 @@ export default function PageConsultation(): React.JSX.Element {
             consultationActuelleId={seance.id}
             jarvis={null}
             onReprendre={insererPiste}
+            noteNonSignee={etatVerrou === "brouillon" && !seanceClose && soapRemplis > 0}
           />
         </div>
       </div>
@@ -1795,7 +1796,7 @@ export default function PageConsultation(): React.JSX.Element {
         */}
         {seance != null && patientId !== null && onglet === "historique" ? (
           <PanneauOnglet cle="historique">
-            <PanneauHistorique patientId={patientId} consultationActuelleId={seance.id} />
+            <HistoriqueMaitreDetail patientId={patientId} consultationActuelleId={seance.id} onReprendre={insererPiste} />
           </PanneauOnglet>
         ) : null}
 
