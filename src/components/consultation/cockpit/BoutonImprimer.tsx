@@ -9,6 +9,8 @@ import { documentLabels } from "@/i18n/documents-editor";
 import { frConsultationCockpit } from "@/i18n/consultation-cockpit";
 import type { DocumentKind } from "@/shared/documents/types";
 
+import { ecouterCommandes } from "./commandes-consultation";
+
 /**
  * « Imprimer » sans quitter la note.
  *
@@ -30,6 +32,15 @@ export function BoutonImprimer({
   const [type, setType] = useState<DocumentKind | null>(null);
   const racine = useRef<HTMLSpanElement>(null);
   const fermer = useRef<HTMLButtonElement>(null);
+
+  // La palette d'actions (Ctrl+Maj+P) ouvre directement le panneau d'un type.
+  useEffect(
+    () =>
+      ecouterCommandes((c) => {
+        if (c.type === "imprimer") setType(c.genre);
+      }),
+    [],
+  );
 
   useEffect(() => {
     if (!menu) return;

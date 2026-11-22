@@ -378,7 +378,16 @@ export function BoutonDictee<C extends string>({
     <span className="flex items-center gap-2">
       {phase === "ecoute" ? (
         // Le repère d'activité double le mot « Écoute » ; il ne le remplace pas.
-        <span aria-hidden className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-attention" />
+        <span aria-hidden className="ondes-dictee flex h-4 shrink-0 items-center gap-0.5">
+          {[0, 1, 2, 3].map((i) => (
+            <span
+              key={i}
+              className="h-4 w-0.5 origin-center animate-onde rounded-full bg-attention"
+            />
+          ))}
+        </span>
+      ) : phase === "transcription" ? (
+        <span aria-hidden className="h-2 w-2 shrink-0 animate-respire rounded-full bg-action-600" />
       ) : null}
       <button
         type="button"

@@ -60,6 +60,22 @@ export const frConsultationCockpit = {
   },
   courbeTitre: "Évolution des échelles",
   precedentesTitre: "Séances précédentes",
+  anneau: (remplis: number, total: number): string => `Note clinique : ${String(remplis)} rubrique(s) remplie(s) sur ${String(total)}`,
+  /** Palette d'actions (Ctrl+Maj+P). Ctrl+K reste réservé à Alexa. */
+  palette: {
+    titre: "Actions de la consultation",
+    placeholder: "Que voulez-vous faire ? (onglet, rubrique, document, médicament…)",
+    aller: "Aller à",
+    rubrique: "Rubrique",
+    phrases: "Phrases",
+    imprimer: "Imprimer",
+    prescrire: "Prescrire",
+    chercherMedicament: "Chercher un médicament (ordonnance)",
+    rendezVous: "Rendez-vous",
+    programmerRdv: "Programmer un rendez-vous",
+    aucune: "Aucune action ne correspond.",
+    raccourci: "Ctrl+Maj+P",
+  },
   /** Le tiroir patient : un contexte à la demande, pas une pile de cartes. */
   tiroir: {
     etiquette: "Contexte patient",

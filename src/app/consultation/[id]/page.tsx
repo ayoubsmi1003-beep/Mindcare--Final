@@ -75,6 +75,7 @@ import { HistoriqueMaitreDetail } from "@/components/consultation/HistoriqueMait
 import { BandeauPatient } from "@/components/consultation/cockpit/BandeauPatient";
 import { BarreConsultation } from "@/components/consultation/cockpit/BarreConsultation";
 import { BoutonImprimer } from "@/components/consultation/cockpit/BoutonImprimer";
+import { PaletteConsultation } from "@/components/consultation/cockpit/PaletteConsultation";
 import { CockpitHeader } from "@/components/consultation/cockpit/CockpitHeader";
 import { FocusSeance } from "@/components/consultation/cockpit/FocusSeance";
 import { MesuresSeance, type CleMesure } from "@/components/consultation/cockpit/MesuresSeance";
@@ -1255,6 +1256,19 @@ export default function PageConsultation(): React.JSX.Element {
     saisie.focus();
   }
 
+  // Palette d'actions : Ctrl+Maj+P (Ctrl+K reste à Alexa), depuis n'importe quel onglet.
+  const [paletteOuverte, setPaletteOuverte] = useState(false);
+  useEffect(() => {
+    const clavier = (e: KeyboardEvent): void => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "p" && seance != null) {
+        e.preventDefault();
+        setPaletteOuverte((v) => !v);
+      }
+    };
+    document.addEventListener("keydown", clavier);
+    return () => document.removeEventListener("keydown", clavier);
+  });
+
   // Raccourcis du poste de travail : Ctrl+S enregistre, Ctrl+Entrée termine (la
   // confirmation et la règle du tarif de `clore` restent celles du bouton).
   useEffect(() => {
@@ -1715,6 +1729,23 @@ export default function PageConsultation(): React.JSX.Element {
           <BlocErreur
             message={messageErreur}
             action={<Bouton onClick={() => charger(false)}>{fr.actions.reessayer}</Bouton>}
+          />
+        )}
+
+        {seance == null ? null : (
+          <PaletteConsultation
+            ouvert={paletteOuverte}
+            onFermer={() => setPaletteOuverte(false)}
+            onglets={ongletsConsultation}
+            onAller={(cle) => setOnglet(cle)}
+            rubriques={{
+              subjective: LIBELLES_SOAP.subjective.titre,
+              objective: LIBELLES_SOAP.objective.titre,
+              assessment: LIBELLES_SOAP.assessment.titre,
+              plan: LIBELLES_SOAP.plan.titre,
+            }}
+            noteModifiable={noteModifiable && !seanceClose}
+            peutImprimer={patientId !== null}
           />
         )}
 

@@ -20,8 +20,41 @@ import {
   type Modele,
 } from "@/services/phrases/phrases";
 
+import { ecouterCommandes, type CommandeConsultation } from "./commandes-consultation";
 import { GestionnairePhrases } from "./GestionnairePhrases";
 import { ajouterPiste } from "./modele-cockpit";
+
+/**
+ * L'anneau de complétion SOAP : n rubriques remplies sur 4. L'arc grandit en
+ * douceur (transition CSS) ; le texte « n/4 » double l'image pour le lecteur
+ * d'écran et pour ceux qui ne distinguent pas les couleurs.
+ */
+function AnneauCompletion({ remplis, total }: { readonly remplis: number; readonly total: number }): React.JSX.Element {
+  const rayon = 9;
+  const circonference = 2 * Math.PI * rayon;
+  return (
+    <span
+      role="img"
+      aria-label={frConsultationCockpit.anneau(remplis, total)}
+      className="inline-flex items-center gap-1.5 font-ui text-label font-semibold tabular-nums text-ink-700"
+    >
+      <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+        <g transform="rotate(-90 12 12)" fill="none" strokeWidth="3" strokeLinecap="round">
+          <circle cx="12" cy="12" r={rayon} stroke="currentColor" className="text-rule" />
+          <circle
+            cx="12"
+            cy="12"
+            r={rayon}
+            stroke="currentColor"
+            className="text-action-600 transition-all duration-normal ease-out"
+            strokeDasharray={`${String((circonference * remplis) / total)} ${String(circonference)}`}
+          />
+        </g>
+      </svg>
+      {remplis}/{total}
+    </span>
+  );
+}
 
 /** Une ligne du menu « / » : une phrase (fixe ou de la praticienne) ou un modèle complet. */
 interface Candidat {
@@ -99,6 +132,12 @@ export function NotesStructurees({
   const [slash, setSlash] = useState<{ readonly debut: number; readonly requete: string } | null>(null);
   const [indexSlash, setIndexSlash] = useState(0);
   const [gestion, setGestion] = useState(false);
+  /** La puce qui vient d'insérer son texte « pop » (retour de geste, 400 ms). */
+  const [popCle, setPopCle] = useState<string | null>(null);
+  const faireSauter = (cle: string): void => {
+    setPopCle(cle);
+    window.setTimeout(() => setPopCle((c) => (c === cle ? null : c)), 400);
+  };
   const [saisieFavori, setSaisieFavori] = useState("");
   const [ajout, setAjout] = useState(false);
   const refsOnglets = useRef<Record<ChampSoap, HTMLButtonElement | null>>({
@@ -255,6 +294,18 @@ export function NotesStructurees({
     }
   }
 
+  // Commandes de la palette d'actions : changer de rubrique, ouvrir « Mes phrases ».
+  const surCommande = useRef<(c: CommandeConsultation) => void>(() => undefined);
+  surCommande.current = (c) => {
+    if (c.type === "rubrique") {
+      choisirOnglet(c.champ, false);
+      requestAnimationFrame(() => refs[c.champ].current?.focus());
+    } else if (c.type === "phrases" && modifiable) {
+      setGestion(true);
+    }
+  };
+  useEffect(() => ecouterCommandes((c) => surCommande.current(c)), []);
+
   // Ctrl+1…4 : change de rubrique et replace le curseur dans la zone.
   useEffect(() => {
     const clavier = (e: KeyboardEvent): void => {
@@ -328,7 +379,13 @@ export function NotesStructurees({
             );
           })}
         </div>
-        {action ?? null}
+        <div className="flex items-center gap-3">
+          <AnneauCompletion
+            remplis={CHAMPS_SOAP.filter((c) => soap[c].trim() !== "").length}
+            total={CHAMPS_SOAP.length}
+          />
+          {action ?? null}
+        </div>
       </div>
 
       {/*
@@ -409,8 +466,11 @@ export function NotesStructurees({
                 key={piste}
                 type="button"
                 title={piste}
-                className={[classePuce, ONGLETS[actif].puce].join(" ")}
-                onClick={() => onChanger(actif, ajouterPiste(soap[actif], piste))}
+                className={[classePuce, ONGLETS[actif].puce, popCle === `piste:${piste}` ? "animate-pop" : ""].join(" ")}
+                onClick={() => {
+                  onChanger(actif, ajouterPiste(soap[actif], piste));
+                  faireSauter(`piste:${piste}`);
+                }}
               >
                 {piste}
               </button>
@@ -420,10 +480,11 @@ export function NotesStructurees({
                 <button
                   type="button"
                   title={p.texte}
-                  className={[classePuce, ONGLETS[actif].puce].join(" ")}
+                  className={[classePuce, ONGLETS[actif].puce, popCle === p.id ? "animate-pop" : ""].join(" ")}
                   onClick={() => {
                     onChanger(actif, ajouterPiste(soap[actif], resoudreVariables(p.texte, variables)));
                     compterUsage(p.id, undefined);
+                    faireSauter(p.id);
                   }}
                 >
                   {p.texte}

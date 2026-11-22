@@ -414,6 +414,17 @@ const config: Config = {
         "0%, 100%": { opacity: ".55", transform: "scale(1)" },
         "50%": { opacity: ".9", transform: "scale(1.06)" },
       },
+      // Consultation v2 — retours de geste. Mobilier seul : jamais derrière
+      // une valeur clinique. `prefers-reduced-motion` les coupe (tokens.css).
+      pop: {
+        "0%": { opacity: "0", transform: "scale(.6)" },
+        "60%": { opacity: "1", transform: "scale(1.15)" },
+        "100%": { opacity: "1", transform: "scale(1)" },
+      },
+      onde: {
+        "0%, 100%": { transform: "scaleY(.35)" },
+        "50%": { transform: "scaleY(1)" },
+      },
     },
     animation: {
       none: "none",
@@ -421,6 +432,8 @@ const config: Config = {
       "fondu-monte": "fondu-monte var(--d-normal) var(--e-out) both",
       "flottement-doux": "flottement-doux 4s var(--e-soft) infinite",
       "halo-pulse": "halo-pulse 2.4s var(--e-soft) infinite",
+      pop: "pop var(--d-normal) var(--e-spring) both",
+      onde: "onde var(--d-scene) var(--e-soft) infinite",
     },
     // Échelle typographique §3 — taille/interligne/interlettrage par rôle de
     // texte, jamais par valeur libre (`text-xl`, `text-[15px]` fermés).

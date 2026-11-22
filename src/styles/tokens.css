@@ -2202,3 +2202,9 @@
 .doc2-studio.is-embedded .doc2-workspace{grid-template-columns:minmax(0,1fr)}
 .doc2-studio.is-embedded .doc2-compose:has(.doc2-medications),.doc2-studio.is-embedded .doc2-compose{grid-template-columns:minmax(300px,400px) minmax(0,1fr)}
 @media(max-width:1100px){.doc2-studio.is-embedded .doc2-compose:has(.doc2-medications),.doc2-studio.is-embedded .doc2-compose{grid-template-columns:1fr}}
+/* Consultation v2 — palette d'actions : centrée en haut, au-dessus du voile. */
+.palette-consultation{position:fixed;inset-inline:0;top:12vh;margin-inline:auto;z-index:var(--z-palette);width:min(640px,92vw);padding:var(--s-3);border:1px solid var(--rule);border-radius:var(--r-xl);background:var(--card);box-shadow:var(--ombre-elevee);animation:panneau-entre var(--d-normal) var(--e-out)}
+/* Consultation v2 — ondes de dictée : quatre barres décalées (animate-onde ; coupées par prefers-reduced-motion). */
+.ondes-dictee>span:nth-child(2){animation-delay:var(--d-quick)}
+.ondes-dictee>span:nth-child(3){animation-delay:var(--d-normal)}
+.ondes-dictee>span:nth-child(4){animation-delay:var(--d-slow)}

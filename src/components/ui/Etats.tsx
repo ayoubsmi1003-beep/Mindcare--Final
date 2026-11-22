@@ -256,17 +256,25 @@ export function IndicateurEnregistrement({
     >
       {/* Une forme, pas seulement une couleur (§4 règle 4) : le point est plein
           quand l'enregistrement a abouti, creux tant qu'il est en cours. */}
-      <span
-        aria-hidden="true"
-        className={[
-          "inline-block h-2 w-2 shrink-0 rounded-full border",
-          etat === "enregistre"
-            ? "border-positive bg-positive"
-            : etat === "echec"
-              ? "border-attention bg-attention"
-              : "border-ink-300 bg-transparent",
-        ].join(" ")}
-      />
+      {etat === "enregistre" ? (
+        // La coche « pop » à chaque enregistrement réussi (`key` : rejoue à
+        // chaque nouvelle heure). Une forme, pas seulement une couleur.
+        <span
+          key={horodatage ?? "ok"}
+          aria-hidden="true"
+          className="inline-flex h-4 w-4 shrink-0 animate-pop items-center justify-center rounded-full bg-positive font-ui text-eyebrow font-bold text-on-brand"
+        >
+          ✓
+        </span>
+      ) : (
+        <span
+          aria-hidden="true"
+          className={[
+            "inline-block h-2 w-2 shrink-0 rounded-full border",
+            etat === "echec" ? "border-attention bg-attention" : "border-ink-300 bg-transparent",
+          ].join(" ")}
+        />
+      )}
       {libelles[etat]}
       {etat === "enregistre" && horodatage !== undefined ? (
         <span className="font-num tabular-nums">{horodatage}</span>
