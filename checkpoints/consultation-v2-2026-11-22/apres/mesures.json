@@ -1,0 +1,26 @@
+{
+  "seance-1920": {
+    "textareaTop": 0,
+    "textareaVisibleH": 0,
+    "scrollW": 1920,
+    "innerW": 1920
+  },
+  "seance-1440": {
+    "textareaTop": 0,
+    "textareaVisibleH": 0,
+    "scrollW": 1440,
+    "innerW": 1440
+  },
+  "seance-1366": {
+    "textareaTop": 0,
+    "textareaVisibleH": 0,
+    "scrollW": 1366,
+    "innerW": 1366
+  },
+  "seance-1024": {
+    "textareaTop": 0,
+    "textareaVisibleH": 0,
+    "scrollW": 1024,
+    "innerW": 1024
+  }
+}

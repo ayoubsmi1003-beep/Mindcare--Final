@@ -33,7 +33,10 @@ export function BarreConsultation({
   voirTarif,
   onVoirEchelles,
   tarifInline,
+  imprimer,
 }: {
+  /** Menu « Imprimer » : visible aussi sur une séance close (consulter/réimprimer). */
+  readonly imprimer?: React.ReactNode;
   readonly etatBrut: "repos" | "encours" | "enregistre" | "echec";
   readonly etatSoap: "repos" | "encours" | "enregistre" | "echec";
   readonly heureBrut: string | undefined;
@@ -120,8 +123,12 @@ export function BarreConsultation({
           )}
         </span>
 
+        {imprimer !== undefined && seanceClose ? (
+          <span className="ms-auto flex shrink-0 items-center gap-2">{imprimer}</span>
+        ) : null}
         {seanceClose ? null : (
         <span className="ms-auto flex shrink-0 flex-wrap items-center gap-2">
+          {imprimer}
           <Bouton
             rang="secondaire"
             taille="compact"

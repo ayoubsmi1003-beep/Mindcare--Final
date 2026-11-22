@@ -60,6 +60,13 @@ export const frConsultationCockpit = {
   },
   courbeTitre: "Évolution des échelles",
   precedentesTitre: "Séances précédentes",
+  /** Imprimer sans quitter la note. */
+  impression: {
+    bouton: "Imprimer",
+    menu: "Choisir le document à imprimer",
+    titre: "Documents",
+    retour: "Retour à la note",
+  },
   /** Phrases-types : visibles, colorées par rubrique, créables sans quitter la note. */
   phrases: {
     titre: "Phrases-types",

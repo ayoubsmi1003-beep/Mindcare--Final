@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Bouton, ChampTexte, ChampZoneTexte } from "@/components/ui";
 import { frConsultationCockpit } from "@/i18n/consultation-cockpit";
@@ -168,6 +168,20 @@ export function NotesStructurees({
       // Stockage indisponible : voir `memoriser`.
     }
   }
+
+  // Ctrl+1…4 : change de rubrique et replace le curseur dans la zone.
+  useEffect(() => {
+    const clavier = (e: KeyboardEvent): void => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+      const champ = CHAMPS_SOAP[Number(e.key) - 1];
+      if (champ === undefined) return;
+      e.preventDefault();
+      choisirOnglet(champ, false);
+      requestAnimationFrame(() => refs[champ].current?.focus());
+    };
+    document.addEventListener("keydown", clavier);
+    return () => document.removeEventListener("keydown", clavier);
+  });
 
   const classePuce = [
     "inline-flex min-h-target items-center rounded-full border px-3.5 py-1.5 text-start",

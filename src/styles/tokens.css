@@ -2192,3 +2192,13 @@
 .doc2-med-chosen-name{margin:0;font-size:14px;font-weight:700;line-height:1.35;color:var(--doc-ink);overflow-wrap:anywhere}
 .doc2-med-change{align-self:flex-start;border:0;background:transparent;padding:2px 0;color:var(--doc-accent);font-size:11px;font-weight:600;text-decoration:underline;cursor:pointer}
 .doc2-med-row [role=option]{overflow-wrap:anywhere}
+/* Consultation v2 — panneau Imprimer : coulisse depuis la droite, la note reste montée dessous. */
+@keyframes panneau-entre{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
+@keyframes voile-entre{from{opacity:0}to{opacity:1}}
+.panneau-impression-voile{position:fixed;inset:0;z-index:var(--z-palette);background:var(--voile);animation:voile-entre var(--d-normal) var(--e-out)}
+.panneau-impression{position:fixed;inset-block:0;inset-inline-end:0;z-index:var(--z-palette);display:flex;flex-direction:column;width:min(78vw,1180px);background:var(--card);box-shadow:var(--ombre-elevee);animation:panneau-entre var(--d-normal) var(--e-out)}
+.panneau-impression-corps{flex:1;min-height:0;overflow:auto;padding:0 16px 16px}
+.doc2-studio.is-embedded .doc2-library,.doc2-studio.is-embedded .doc2-patient-picker{display:none}
+.doc2-studio.is-embedded .doc2-workspace{grid-template-columns:minmax(0,1fr)}
+.doc2-studio.is-embedded .doc2-compose:has(.doc2-medications),.doc2-studio.is-embedded .doc2-compose{grid-template-columns:minmax(300px,400px) minmax(0,1fr)}
+@media(max-width:1100px){.doc2-studio.is-embedded .doc2-compose:has(.doc2-medications),.doc2-studio.is-embedded .doc2-compose{grid-template-columns:1fr}}

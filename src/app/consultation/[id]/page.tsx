@@ -74,6 +74,7 @@ import {
 import { PanneauHistorique } from "@/components/consultation/PanneauHistorique";
 import { BandeauPatient } from "@/components/consultation/cockpit/BandeauPatient";
 import { BarreConsultation } from "@/components/consultation/cockpit/BarreConsultation";
+import { BoutonImprimer } from "@/components/consultation/cockpit/BoutonImprimer";
 import { CockpitHeader } from "@/components/consultation/cockpit/CockpitHeader";
 import { FocusSeance } from "@/components/consultation/cockpit/FocusSeance";
 import { MesuresSeance, type CleMesure } from "@/components/consultation/cockpit/MesuresSeance";
@@ -1254,6 +1255,23 @@ export default function PageConsultation(): React.JSX.Element {
     saisie.focus();
   }
 
+  // Raccourcis du poste de travail : Ctrl+S enregistre, Ctrl+Entrée termine (la
+  // confirmation et la règle du tarif de `clore` restent celles du bouton).
+  useEffect(() => {
+    const clavier = (e: KeyboardEvent): void => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || onglet !== "seance" || seance == null) return;
+      if (e.key.toLowerCase() === "s" && !e.shiftKey) {
+        e.preventDefault();
+        if (!seanceClose && !envoi) enregistrerMaintenant();
+      } else if (e.key === "Enter" && !e.shiftKey && !seanceClose && tarifPresent === true && !envoi) {
+        e.preventDefault();
+        clore();
+      }
+    };
+    document.addEventListener("keydown", clavier);
+    return () => document.removeEventListener("keydown", clavier);
+  });
+
   // ── Rendu ────────────────────────────────────────────────────────────────
 
   if (utilisateur === undefined) {
@@ -1732,6 +1750,7 @@ export default function PageConsultation(): React.JSX.Element {
             tarifInline={
               <TarifInline consultationId={seance.id} onEtatTarif={setTarifPresent} />
             }
+            {...(patientId === null ? {} : { imprimer: <BoutonImprimer patientId={patientId} /> })}
           />
         )}
 

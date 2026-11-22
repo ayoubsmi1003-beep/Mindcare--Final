@@ -54,7 +54,7 @@ function sameContent(a:Draft["content"],b:Draft["content"]):boolean{
  return JSON.stringify(a)===JSON.stringify(b);
 }
 
-export function DocumentWorkspace({patientId:initialPatient=null,initialDocumentId=null,initialDraftId=null,initialPrint=false,initialKind=null}:{readonly patientId?:string|null;readonly initialDocumentId?:string|null;readonly initialDraftId?:string|null;readonly initialPrint?:boolean;readonly initialKind?:DocumentKind|null}){
+export function DocumentWorkspace({patientId:initialPatient=null,initialDocumentId=null,initialDraftId=null,initialPrint=false,initialKind=null,embedded=false,autoNew=false}:{readonly patientId?:string|null;readonly initialDocumentId?:string|null;readonly initialDraftId?:string|null;readonly initialPrint?:boolean;readonly initialKind?:DocumentKind|null;/** Dans un panneau de la consultation : bibliothèque et sélecteur de patient masqués. */readonly embedded?:boolean;/** Crée tout de suite un document du type `initialKind` (un geste de moins). */readonly autoNew?:boolean}){
 
  const [patientId,setPatientId]=useState(initialPatient),[patientName,setPatientName]=useState(""),[patientRecord,setPatientRecord]=useState(""),[draftId,setDraftId]=useState<string|null>(initialDraftId),[kind,setKind]=useState<DocumentKind>(initialKind??"bonne_sante_mentale");
 
@@ -128,6 +128,9 @@ export function DocumentWorkspace({patientId:initialPatient=null,initialDocument
   await refresh();
  }catch{setError(t.saveFailure);}finally{setBusy(false);}};
 
+ const autoNewDone=useRef(false),newDocumentRef=useRef<()=>Promise<void>>(async()=>{});newDocumentRef.current=newDocument;
+ useEffect(()=>{if(!autoNew||autoNewDone.current||!patientId)return;autoNewDone.current=true;void newDocumentRef.current();},[autoNew,patientId]);
+
  const prepare=async()=>{setBusy(true);setError(null);const saved=await editing.flush();if(saved){const r=await previewDraft(saved.id,saved.revision);if(r.ok){if(editing.isCurrent(saved.id,saved.revision))acceptPreview(r.data);}else setError(r.error.message);}setBusy(false);};
 
  const printDraft=async()=>{
@@ -173,7 +176,7 @@ export function DocumentWorkspace({patientId:initialPatient=null,initialDocument
   <span className="doc2-doc-meta"><Badge ton={document.status==="voided"?"attention":"positif"}>{document.status==="voided"?t.voided:t.issuedStatus}</Badge></span>
  </button>;
 
- return <div ref={root} className="doc2-studio">
+ return <div ref={root} className={embedded?"doc2-studio is-embedded":"doc2-studio"}>
   <header className="doc2-studio-head">
    <div className="doc2-patient"><small>{t.patient}</small><strong>{patientName||t.choosePatient}</strong>{patientRecord!==""?<span className="doc2-record">{patientRecord}</span>:null}</div>
    <div className="doc2-create"><label className="doc2-kind"><span className="cache-visuellement">{t.kind}</span><select aria-label={t.kind} value={kind} onChange={e=>setKind(e.target.value as DocumentKind)}>{Object.entries(documentLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label><Bouton rang="principal" taille="compact" disabled={!patientId||busy} onClick={()=>{void newDocument();}}><Icone nom="plus" taille={16}/>{t.newDocument}</Bouton></div>
