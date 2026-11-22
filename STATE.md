@@ -7,7 +7,8 @@ Dernière mise à jour : 2026-09-08 (session « transformation V9 »)
 ## ▶ 2026-11-22 — CONSULTATION v2 (PARTIEL) — branche `claude/consultation-screen-redesign-6b24d7`
 
 Fait : éditeur en héros (note à y≈430 à 1366×768), phrases-types visibles, recherche de médicaments lisible, impression sans quitter la note (panneau coulissant), séances du rail compactes sans lecture automatique, raccourcis Ctrl+1…4 / S / Entrée.
-Reste : menu `/` et gestionnaire de phrases, tiroir patient à onglets, panneau d'analyse, palette, onglet Séances maître/détail, motion. Détail et preuves : `docs/consultation-redesign-v2/REPORT.md`.
+Aussi fait : menu `/` (phrases + modèles), Ctrl+Maj+F, gestionnaire « Mes phrases et modèles » (export/import JSON), variables {prenom}/{date}/{age}, reprise du plan d'une séance passée.
+Reste : tiroir patient à onglets, panneau d'analyse, palette, onglet Séances maître/détail, motion ; budget d'ouverture à 3 appels (2 attendus). Détail et preuves : `docs/consultation-redesign-v2/REPORT.md`.
 Décision en attente : phrases en base (`PROPOSITION-PHRASES-EN-BASE.md`, aucune migration écrite).
 Idées hors périmètre : `consultation_id` sur les brouillons/émissions de documents (aujourd'hui seul `issued_at` relie un document à la séance) ; `MODE_SEANCE.md` périmé ; `FormulaireEmission.tsx` sans importeur.
 Environnement de preuve : conteneur `mindcare-consult-v2` (55442), serveur de preuve 3102 ; `mc-p3` non touché.
