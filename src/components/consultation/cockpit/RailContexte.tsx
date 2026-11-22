@@ -45,7 +45,7 @@ function AppercuTraitement({
         <div className="flex items-center gap-3">
           <PastilleIcone nom="traitements" ton="info" />
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate font-ui text-body font-semibold text-ink-900">
+            <span className="break-words font-ui text-body font-semibold text-ink-900">
               {actif.brandName ?? actif.medicationRaw ?? actif.inn ?? ""}
             </span>
             <span className="font-ui text-label tabular-nums text-ink-500">
@@ -171,6 +171,7 @@ export function RailContexte({
                   <PanneauHistorique
                     patientId={patientId}
                     consultationActuelleId={consultationActuelleId}
+                    compact
                   />
                 </div>
               )}

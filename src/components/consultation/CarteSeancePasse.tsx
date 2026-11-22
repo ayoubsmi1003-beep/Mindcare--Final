@@ -32,10 +32,13 @@ export function CarteSeancePasse({
   evenement,
   chargementAuto = false,
   ouverteParDefaut = false,
+  compact = false,
 }: {
   readonly evenement: TimelineEvent;
   readonly chargementAuto?: boolean;
   readonly ouverteParDefaut?: boolean;
+  /** Ligne de 56 px pour le tiroir : le détail ne se lit (et ne se charge) qu'au clic. */
+  readonly compact?: boolean;
 }): React.JSX.Element {
   const [detail, setDetail] = useState<Charge | undefined>(undefined);
   const [ouverte, setOuverte] = useState(ouverteParDefaut);
@@ -88,6 +91,53 @@ export function CarteSeancePasse({
     : resumeDeSeance(detail.analyse, detail.seance);
   const jour = jourLong(evenement.occurredAt);
   const h = heure(evenement.occurredAt);
+
+  if (compact) {
+    return (
+      <li className="list-none border-b border-rule last:border-b-0">
+        <button
+          type="button"
+          aria-expanded={ouverte}
+          onClick={() => {
+            if (!ouverte) charger();
+            setOuverte((valeur) => !valeur);
+          }}
+          className="flex min-h-target w-full items-center gap-3 rounded-lg px-2 py-2 text-start outline-none transition-colors duration-quick hover:bg-action-50 focus-visible:outline focus-visible:outline-action-600 focus-visible:outline-offset"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block break-words font-ui text-body font-semibold text-ink-900">
+              {jour ?? cliniqueUi.commun.dateInconnue} · {h}
+            </span>
+            {evenement.practitionerName === null ? null : (
+              <span className="block break-words font-ui text-label text-ink-500">{evenement.practitionerName}</span>
+            )}
+          </span>
+          <span className="shrink-0 font-ui text-label font-semibold text-action-700">
+            {ouverte ? cliniqueUi.commun.masquerDetail : cliniqueUi.commun.voirDetail}
+          </span>
+        </button>
+        {ouverte ? (
+          <div className="flex flex-col gap-3 px-2 pb-3">
+            {detail === undefined ? (
+              <Squelette lignes={2} />
+            ) : (
+              <>
+                {resume === null || resume.source === "aucun" ? null : (
+                  <p className="m-0 whitespace-pre-line break-words font-ui text-body leading-relaxed text-ink-900">
+                    {resume.texte}
+                  </p>
+                )}
+                {detail.erreur === undefined ? null : (
+                  <p role="alert" className="m-0 font-ui text-label text-attention-ink">{detail.erreur}</p>
+                )}
+                <DetailSeanceAccordion detail={detail} resumeExterne />
+              </>
+            )}
+          </div>
+        ) : null}
+      </li>
+    );
+  }
 
   return (
     <BorderBeamPanel

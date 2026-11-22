@@ -60,6 +60,13 @@ export const frConsultationCockpit = {
   },
   courbeTitre: "Évolution des échelles",
   precedentesTitre: "Séances précédentes",
+  /** Phrases-types : visibles, colorées par rubrique, créables sans quitter la note. */
+  phrases: {
+    titre: "Phrases-types",
+    ajouter: "Ajouter une phrase",
+    nouvelle: "Nouvelle phrase pour cette rubrique",
+    aide: "Cliquez une phrase pour l'insérer dans la note. Vos phrases sont enregistrées sur ce poste.",
+  },
   reperesDossier: "Repères du dossier",
   noteFigeeTitre: "Séance terminée",
   noteFigee:

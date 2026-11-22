@@ -38,6 +38,7 @@ function MedicationRow({
 }): React.JSX.Element {
   const [query, setQuery] = useState("");
   const [actif, setActif] = useState(0);
+  const [edition, setEdition] = useState(false);
   const idListe = useId();
   const attrs = node.attrs ?? {};
   const frequency = dailyFrequency(attrs);
@@ -60,6 +61,7 @@ function MedicationRow({
     });
     setQuery("");
     setActif(0);
+    setEdition(false);
     reinitialiser();
   };
 
@@ -89,6 +91,15 @@ function MedicationRow({
   return (
     <div className="doc2-med-row">
       <div className="doc2-med-inputs">
+        {attrs["source"] === "catalogue" && String(attrs["designation"] ?? "") !== "" && !edition ? (
+          <div className="doc2-med-chosen">
+            <span className="doc2-med-chosen-label">{t.medication}</span>
+            <p className="doc2-med-chosen-name">{String(attrs["designation"])}</p>
+            <button type="button" className="doc2-med-change" onClick={() => setEdition(true)}>
+              {simple.changeMedicine}
+            </button>
+          </div>
+        ) : (
         <label>
           {t.medication}
           <input
@@ -109,6 +120,7 @@ function MedicationRow({
             }}
           />
         </label>
+        )}
         <label>
           {t.dailyCount}
           <input
@@ -157,10 +169,18 @@ function MedicationRow({
           actif={actif}
           onChoisir={choisir}
           rendre={(item) => (
-            <span className="flex flex-col gap-0.5">
-              <span className="font-medium">{surligner(item.rawName, query)}</span>
-              <span className="font-ui text-label text-ink-500">
-                {[item.strength, item.form].filter(Boolean).join(" · ") || item.inn}
+            <span className="flex min-w-0 flex-col gap-1">
+              <span className="break-words font-semibold" title={item.rawName}>
+                {surligner(item.rawName, query)}
+              </span>
+              <span className="flex flex-wrap items-center gap-1.5 font-ui text-label text-ink-700">
+                {item.strength ? <span className="rounded-full bg-azure-50 px-2 py-0.5">{item.strength}</span> : null}
+                {item.form ? <span className="rounded-full bg-emeraude-50 px-2 py-0.5">{item.form}</span> : null}
+                {item.inn !== "" &&
+                item.inn.toLocaleLowerCase("fr") !== item.rawName.toLocaleLowerCase("fr") &&
+                item.inn.toLocaleLowerCase("fr") !== (item.brandName ?? "").toLocaleLowerCase("fr") ? (
+                  <span className="break-words text-ink-500">{item.inn}</span>
+                ) : null}
               </span>
             </span>
           )}

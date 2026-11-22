@@ -84,7 +84,7 @@ export function FocusSeance({
               {actif ? (
                 <span aria-hidden="true" className="mr-1.5 font-bold">✓</span>
               ) : null}
-              <span className="truncate">{option}</span>
+              <span className="break-words">{option}</span>
             </button>
           );
         })}

@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 
 import { Bouton, ChampTexte, ChampZoneTexte } from "@/components/ui";
+import { frConsultationCockpit } from "@/i18n/consultation-cockpit";
 import { fr } from "@/i18n/fr";
 import { CHAMPS_SOAP, type ChampSoap } from "@/services/consultations";
 
@@ -15,27 +16,31 @@ type Favoris = Partial<Record<ChampSoap, readonly string[]>>;
 
 /** La lettre et la teinte active de chaque rubrique — l'onglet actif se voit. */
 const ONGLETS: Readonly<
-  Record<ChampSoap, { lettre: string; actif: string; pastille: string }>
+  Record<ChampSoap, { lettre: string; actif: string; pastille: string; puce: string }>
 > = {
   subjective: {
     lettre: "S",
     actif: "border-azure-600 bg-azure-50 text-azure-700",
     pastille: "bg-azure-600",
+    puce: "border-azure-100 bg-azure-50 text-azure-700 hover:border-azure-600",
   },
   objective: {
     lettre: "O",
     actif: "border-emeraude-600 bg-emeraude-50 text-emeraude-700",
     pastille: "bg-emeraude-600",
+    puce: "border-emeraude-100 bg-emeraude-50 text-emeraude-700 hover:border-emeraude-600",
   },
   assessment: {
     lettre: "E",
     actif: "border-ambre-600 bg-ambre-50 text-ambre-700",
     pastille: "bg-ambre-600",
+    puce: "border-ambre-100 bg-ambre-50 text-ambre-700 hover:border-ambre-600",
   },
   plan: {
     lettre: "C",
     actif: "border-violet-600 bg-violet-50 text-violet-700",
     pastille: "bg-violet-600",
+    puce: "border-violet-100 bg-violet-50 text-violet-700 hover:border-violet-600",
   },
 };
 
@@ -90,6 +95,7 @@ export function NotesStructurees({
   const [actif, setActif] = useState<ChampSoap>("subjective");
   const [favoris, setFavoris] = useState<Favoris>(lireFavoris);
   const [saisieFavori, setSaisieFavori] = useState("");
+  const [ajout, setAjout] = useState(false);
   const refsOnglets = useRef<Record<ChampSoap, HTMLButtonElement | null>>({
     subjective: null,
     objective: null,
@@ -163,63 +169,66 @@ export function NotesStructurees({
     }
   }
 
+  const classePuce = [
+    "inline-flex min-h-target items-center rounded-full border px-3.5 py-1.5 text-start",
+    "font-ui text-body font-medium transition duration-quick ease-out hover:-translate-y-px hover:shadow-lift1",
+    "active:scale-95 outline-none focus-visible:outline focus-visible:outline-action-600 focus-visible:outline-offset",
+  ].join(" ");
+
   return (
     <section
       aria-label={cockpit.notesTitre}
-      className="flex scroll-mt-28 flex-col gap-4 rounded-2xl border border-action-100 bg-card p-5 shadow-elevee sm:p-6"
+      className="flex scroll-mt-28 flex-col gap-3 rounded-2xl border border-action-100 bg-card p-4 shadow-elevee"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-balance font-ui text-title font-bold text-ink-900">
-          {cockpit.notesTitre}
-        </h2>
-        {action ?? null}
-      </div>
-
-      <div role="tablist" aria-label={cockpit.notesTitre} className="flex flex-wrap gap-2">
-        {CHAMPS_SOAP.map((champ, index) => {
-          const onglet = ONGLETS[champ];
-          const estActif = champ === actif;
-          const rempli = soap[champ].trim() !== "";
-          return (
-            <button
-              key={champ}
-              id={`onglet-${champ}`}
-              type="button"
-              role="tab"
-              aria-selected={estActif}
-              aria-controls={`panneau-${champ}`}
-              tabIndex={estActif ? 0 : -1}
-              ref={(element) => {
-                refsOnglets.current[champ] = element;
-              }}
-              onClick={() => choisirOnglet(champ, false)}
-              onKeyDown={(event) => surToucheOnglet(event, index)}
-              className={[
-                "inline-flex min-h-target items-center gap-2 rounded-xl border px-3 py-2",
-                "font-ui text-body font-semibold",
-                "transition duration-quick ease-out",
-                "outline-none focus-visible:outline focus-visible:outline-action-600 focus-visible:outline-offset",
-                estActif
-                  ? onglet.actif
-                  : "border-rule bg-card text-ink-500 hover:border-ink-300 hover:text-ink-900",
-              ].join(" ")}
-            >
-              <span
-                aria-hidden="true"
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h2 className="sr-only">{cockpit.notesTitre}</h2>
+        <div role="tablist" aria-label={cockpit.notesTitre} className="flex flex-wrap gap-2">
+          {CHAMPS_SOAP.map((champ, index) => {
+            const onglet = ONGLETS[champ];
+            const estActif = champ === actif;
+            const rempli = soap[champ].trim() !== "";
+            return (
+              <button
+                key={champ}
+                id={`onglet-${champ}`}
+                type="button"
+                role="tab"
+                aria-selected={estActif}
+                aria-controls={`panneau-${champ}`}
+                tabIndex={estActif ? 0 : -1}
+                ref={(element) => {
+                  refsOnglets.current[champ] = element;
+                }}
+                onClick={() => choisirOnglet(champ, false)}
+                onKeyDown={(event) => surToucheOnglet(event, index)}
                 className={[
-                  "inline-flex h-5 w-5 items-center justify-center rounded-md font-ui text-label font-bold",
-                  estActif ? "bg-card text-ink-900 shadow-lift1" : `${onglet.pastille} text-on-brand`,
+                  "inline-flex min-h-target items-center gap-2 rounded-xl border px-3 py-1.5",
+                  "font-ui text-body font-semibold",
+                  "transition duration-quick ease-out",
+                  "outline-none focus-visible:outline focus-visible:outline-action-600 focus-visible:outline-offset",
+                  estActif
+                    ? onglet.actif
+                    : "border-rule bg-card text-ink-500 hover:border-ink-300 hover:text-ink-900",
                 ].join(" ")}
               >
-                {onglet.lettre}
-              </span>
-              {libelles[champ].titre}
-              <span aria-hidden="true" className="font-ui text-label">
-                {rempli ? "✓" : ""}
-              </span>
-            </button>
-          );
-        })}
+                <span
+                  aria-hidden="true"
+                  className={[
+                    "inline-flex h-5 w-5 items-center justify-center rounded-md font-ui text-label font-bold",
+                    estActif ? "bg-card text-ink-900 shadow-lift1" : `${onglet.pastille} text-on-brand`,
+                  ].join(" ")}
+                >
+                  {onglet.lettre}
+                </span>
+                {libelles[champ].titre}
+                <span aria-hidden="true" className="font-ui text-label">
+                  {rempli ? "✓" : ""}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        {action ?? null}
       </div>
 
       {/*
@@ -243,32 +252,43 @@ export function NotesStructurees({
             valeur={soap[champ]}
             onChange={(v) => onChanger(champ, v)}
             zoneRef={refs[champ]}
-            lignes={6}
+            lignes={14}
             clinique
             action={modifiable && champ === actif ? micro(champ) : undefined}
           />
         </div>
       ))}
-      <div className="flex flex-col gap-2">
-        {modifiable ? (
-          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+
+      {modifiable ? (
+        <div className="flex flex-col gap-2 border-t border-rule pt-3">
+          <p className="m-0 font-ui text-label font-semibold text-ink-500">
+            {frConsultationCockpit.phrases.titre} — {libelles[actif].titre}
+          </p>
+          <div className="flex flex-wrap gap-2">
             {cockpit.pistes[actif].map((piste) => (
-              <Bouton
+              <button
                 key={piste}
-                rang="discret"
-                taille="compact"
+                type="button"
+                title={piste}
+                className={[classePuce, ONGLETS[actif].puce].join(" ")}
                 onClick={() => onChanger(actif, ajouterPiste(soap[actif], piste))}
               >
                 {piste}
-              </Bouton>
+              </button>
             ))}
             {(favoris[actif] ?? []).map((f) => (
               <span key={f} className="inline-flex items-center gap-1">
-                <Bouton rang="discret" onClick={() => onChanger(actif, ajouterPiste(soap[actif], f))}>
+                <button
+                  type="button"
+                  title={f}
+                  className={[classePuce, ONGLETS[actif].puce].join(" ")}
+                  onClick={() => onChanger(actif, ajouterPiste(soap[actif], f))}
+                >
                   {f}
-                </Bouton>
+                </button>
                 <Bouton
                   rang="discret"
+                  taille="icone"
                   onClick={() => retirer(f)}
                   etiquette={`${cockpit.favoriRetirer} — ${f}`}
                 >
@@ -276,28 +296,36 @@ export function NotesStructurees({
                 </Bouton>
               </span>
             ))}
+            <button
+              type="button"
+              aria-expanded={ajout}
+              onClick={() => setAjout((v) => !v)}
+              className={[
+                classePuce,
+                "gap-1.5 border-dashed border-ink-300 bg-card text-ink-700 hover:border-action-600",
+              ].join(" ")}
+            >
+              <span aria-hidden="true">+</span>
+              {frConsultationCockpit.phrases.ajouter}
+            </button>
           </div>
-        ) : null}
-      </div>
-
-      {modifiable ? (
-        <details className="border-t border-rule pt-3">
-          <summary className="cursor-pointer font-ui text-label font-medium text-ink-500">
-            {cockpit.favorisTitre} — {libelles[actif].titre}
-          </summary>
-          <div className="mt-3 flex flex-wrap items-end gap-2">
-            <span className="min-w-40 flex-1">
-              <ChampTexte
-                libelle={libelles[actif].titre}
-                valeur={saisieFavori}
-                onChange={setSaisieFavori}
-              />
-            </span>
-            <Bouton rang="discret" onClick={memoriser}>
-              {cockpit.favoriMemoriser}
-            </Bouton>
-          </div>
-        </details>
+          {ajout ? (
+            <div className="flex flex-wrap items-end gap-2">
+              <span className="min-w-40 flex-1">
+                <ChampTexte
+                  libelle={frConsultationCockpit.phrases.nouvelle}
+                  valeur={saisieFavori}
+                  onChange={setSaisieFavori}
+                />
+              </span>
+              <Bouton rang="principal" onClick={memoriser}>
+                {cockpit.favoriMemoriser}
+              </Bouton>
+            </div>
+          ) : (
+            <p className="m-0 font-ui text-label text-ink-500">{frConsultationCockpit.phrases.aide}</p>
+          )}
+        </div>
       ) : null}
     </section>
   );

@@ -61,7 +61,7 @@ export function BarreConsultation({
     <div
       role="region"
       aria-label={cockpit.progressionTitre}
-      className="sticky top-2 z-panneau rounded-2xl border border-action-100 bg-card/95 px-4 py-2 shadow-elevee backdrop-blur-glass"
+      className="sticky top-1 z-panneau rounded-2xl border border-action-100 bg-card/95 px-3 py-1 shadow-elevee backdrop-blur-glass"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">

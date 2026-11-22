@@ -1309,7 +1309,7 @@ export default function PageConsultation(): React.JSX.Element {
     }
 
     return (
-      <div className="grid grid-cols-1 items-start gap-5 desktop:grid-cols-espace-travail">
+      <div className="grid grid-cols-1 items-start gap-4 desktop:grid-cols-espace-travail">
         {/*
           LE POSTE DE TRAVAIL — deux volets, pas trois. La colonne patient de
           240 px a été remplacée par `BandeauPatient` : elle répétait le nom de
@@ -1318,7 +1318,7 @@ export default function PageConsultation(): React.JSX.Element {
           Le contexte long (séances précédentes, traitement, échelles) vit dans
           le rail, repliable, où il ne pousse plus la note sous le pli.
         */}
-        <div className="mx-auto flex w-full min-w-0 max-w-clinique flex-col gap-5">
+        <div className="mx-auto flex w-full min-w-0 max-w-clinique flex-col gap-3">
           {erreurDossier === undefined ? null : (
             <BlocErreur
               message={erreurDossier}
@@ -1640,7 +1640,7 @@ export default function PageConsultation(): React.JSX.Element {
         ) : undefined
       }
     >
-      <div className="mx-auto flex w-full flex-col gap-4">
+      <div className="mx-auto flex w-full flex-col gap-2">
         {horsLigne || horsLigneSession ? <BandeauHorsLigne /> : null}
 
         {/*
@@ -1649,6 +1649,7 @@ export default function PageConsultation(): React.JSX.Element {
         */}
         {seance == null ? null : (
           <CockpitHeader
+            patient={nomPatient(seance.firstName, seance.lastName)}
             meta={
               [
                 seance.appointmentKind === null
@@ -1752,7 +1753,7 @@ export default function PageConsultation(): React.JSX.Element {
               designe par `aria-controls`. Sans lui, la barre pointerait vers
               un element inexistant : un lecteur d'ecran annoncerait un onglet
               dont il ne peut pas atteindre le panneau. */}
-          <PanneauOnglet cle="seance">
+          <PanneauOnglet cle="seance" compact>
           {contenu}
 
         {/* V11 — le tarif vit UNIQUEMENT dans la barre (TarifInline, mêmes

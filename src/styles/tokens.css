@@ -2183,3 +2183,12 @@
 :root{--document-brand:#056354;--document-paper:#fff;--document-ink:#000}
 .doc2-bound-field{text-decoration:underline dotted;text-underline-offset:3px;display:inline}
 .doc2-med-inputs{grid-template-columns:minmax(0,1fr) minmax(90px,.45fr) auto}
+/* Consultation v2 — médicaments : le nom complet se lit, la colonne est assez large pour du texte long. */
+.doc2-compose:has(.doc2-medications){grid-template-columns:minmax(340px,460px) minmax(0,1fr)}
+.doc2-med-inputs{grid-template-columns:minmax(0,1fr) 96px 32px}
+.doc2-med-inputs input{font-size:13px;min-height:40px}
+.doc2-med-chosen{display:flex;flex-direction:column;gap:4px;min-width:0;grid-column:1 / -1}
+.doc2-med-chosen-label{color:var(--doc-muted);font-size:10px;font-weight:600}
+.doc2-med-chosen-name{margin:0;font-size:14px;font-weight:700;line-height:1.35;color:var(--doc-ink);overflow-wrap:anywhere}
+.doc2-med-change{align-self:flex-start;border:0;background:transparent;padding:2px 0;color:var(--doc-accent);font-size:11px;font-weight:600;text-decoration:underline;cursor:pointer}
+.doc2-med-row [role=option]{overflow-wrap:anywhere}

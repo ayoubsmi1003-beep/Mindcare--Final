@@ -162,7 +162,10 @@ export function useRechercheInstantane<T>({
       setEtat(VIDE);
       return;
     }
-    setEtat({...VIDE,chargement:true});
+    // Les résultats précédents restent affichés pendant la frappe (la liste ne
+    // clignote plus, la ligne active ne retombe plus à 0) : `chargement` seul
+    // signale la mise à jour.
+    setEtat((precedent) => ({ ...precedent, chargement: true, chargementPlus: false, erreur: null }));
     const minuteur = setTimeout(() => {
       void charger(q, 0, false);
     }, delai);

@@ -22,7 +22,10 @@ const AUTO = 5;
 export function PanneauHistorique({
   patientId,
   consultationActuelleId,
+  compact = false,
 }: {
+  /** Tiroir : lignes compactes, AUCUNE lecture automatique (le détail se charge au clic). */
+  readonly compact?: boolean;
   readonly patientId: string | null;
   /** La séance en cours ne figure pas dans son propre historique. */
   readonly consultationActuelleId: string;
@@ -67,6 +70,16 @@ export function PanneauHistorique({
 
   if (evenements.length === 0) {
     return <EtatVide message={fr.consultation.historiqueVide} icone="resume" />;
+  }
+
+  if (compact) {
+    return (
+      <ul className="m-0 flex list-none flex-col p-0">
+        {evenements.map((evenement) => (
+          <CarteSeancePasse key={evenement.eventId} evenement={evenement} compact />
+        ))}
+      </ul>
+    );
   }
 
   return (

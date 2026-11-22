@@ -149,9 +149,12 @@ export function Onglets({
 export function PanneauOnglet({
   cle,
   children,
+  compact = false,
 }: {
   readonly cle: string;
   readonly children: React.ReactNode;
+  /** Retire la respiration haute : l'éditeur de séance doit gagner chaque pixel. */
+  readonly compact?: boolean;
 }): React.JSX.Element {
   return (
     <div
@@ -162,7 +165,7 @@ export function PanneauOnglet({
       // suivant, sinon un panneau sans élément focalisable est inatteignable au
       // clavier et son contenu n'est jamais annoncé.
       tabIndex={0}
-      className="pt-6"
+      className={compact ? "pt-2" : "pt-6"}
     >
       {children}
     </div>
