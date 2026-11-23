@@ -9,7 +9,7 @@ Dernière mise à jour : 2026-09-08 (session « transformation V9 »)
 Fait et prouvé sur build de production (patiente synthétique, base jetable) : éditeur en héros (383 px de note à 1366×768), phrases-types + menu `/` + modèles + gestionnaire (export/import JSON) + variables réelles, recherche de médicaments lisible, impression sans quitter la note (ordonnance et certificat émis, `print()` invoqué), tiroir patient à onglets (Aperçu · Séances · Traitements · Échelles), synthèse de chaque séance, séances en maître/détail, palette Ctrl+Maj+P, motion, 5 états, séance close. Détail et preuves : `docs/consultation-redesign-v2/{AUDIT,DESIGN,REPORT}.md`.
 Décision en attente : phrases en base (`PROPOSITION-PHRASES-EN-BASE.md`, aucune migration écrite).
 À traiter (hors périmètre, trouvé en chemin) :
-- **budget d'ouverture de la consultation : 6 appels pour 2** (`06-PERF-BUDGET.md`), ramené de 26 ; atteindre 2 demande une porte SQL unique (`get_consultation_workspace` : migration + audit + revue de sécurité) ;
+- **migration 231 `get_consultation_workspace` à APPLIQUER** sur la base du cabinet avant d'installer ce build (sinon l'écran retombe sur les 5 portes d'origine : fonctionnel, mais 6 appels au lieu de 2) ; checkpoint : `scripts/checkpoint-consultation-workspace.sql` ;
 - `certificat_medical` : **corrigé** (`DocumentImageMissing`, marqueurs `ProseMirror-separator` comptés comme images) ;
 - `consultation_id` sur les brouillons/émissions de documents (aujourd'hui seul `issued_at` relie un document à la séance) ;
 - `MODE_SEANCE.md` périmé (aucune page ne passe `modeSeance`) ;

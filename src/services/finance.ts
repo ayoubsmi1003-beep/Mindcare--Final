@@ -70,7 +70,7 @@ interface RecetteRow {
   readonly perimetre: string;
 }
 
-interface PaiementRow {
+export interface PaiementRow {
   readonly payment_id: string;
   readonly receipt_number: string;
   readonly amount_dzd: number;
@@ -251,18 +251,24 @@ export async function getConsultationPayment(
     return err(result.error);
   }
 
-  const row = result.data[0];
-  if (row === undefined) return ok(null);
+  return ok(paiementDepuisLigne(result.data[0]));
+}
 
-  return ok(
-    toPaiement({
-      ...row,
-      patient_first_name: null,
-      patient_last_name: null,
-      record_number: null,
-      practitioner_name: null,
-    }),
-  );
+/**
+ * La conversion d'une ligne de `get_consultation_payment` — partagée avec l'ouverture
+ * de la consultation (`get_consultation_workspace`). `undefined` = aucun paiement.
+ */
+export function paiementDepuisLigne(
+  row: Omit<PaiementRow, "patient_first_name" | "patient_last_name" | "record_number" | "practitioner_name"> | undefined,
+): Paiement | null {
+  if (row === undefined) return null;
+  return toPaiement({
+    ...row,
+    patient_first_name: null,
+    patient_last_name: null,
+    record_number: null,
+    practitioner_name: null,
+  });
 }
 
 /**

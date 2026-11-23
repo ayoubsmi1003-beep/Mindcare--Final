@@ -21,10 +21,10 @@ page.on("request", (r) => { if (r.url().endsWith("/api/db/rpc")) rpc.push(JSON.p
 page.on("dialog", (d) => { void d.accept(); });
 
 await page.goto(`${BASE}/consultation/${id}`, { waitUntil: "load", timeout: 120000 });
-await page.waitForResponse((r) => r.url().endsWith("/api/db/rpc") && (r.request().postData() ?? "").includes("get_patient_workspace"), { timeout: 90000 }); await page.waitForTimeout(2500);
+await page.waitForResponse((r) => r.url().endsWith("/api/db/rpc") && (r.request().postData() ?? "").includes("get_consultation_workspace"), { timeout: 90000 }); await page.waitForTimeout(2500);
 const lecturesOuverture = [...rpc];
-ok("ouverture : 6 appels au plus (mesuré ; budget cible de 2 non tenu, voir REPORT)", lecturesOuverture.length <= 6, `${lecturesOuverture.length} : ${lecturesOuverture.join(", ")}`);
-const reportes = ["list_patient_documents", "list_patient_timeline", "get_alexa_case_summary", "list_amendments", "list_scales", "get_scale_history"];
+ok("ouverture : 2 appels (budget tenu) — la porte unique + les messages de la coquille", lecturesOuverture.length <= 2 && lecturesOuverture.includes("get_consultation_workspace"), `${lecturesOuverture.length} : ${lecturesOuverture.join(", ")}`);
+const reportes = ["get_consultation", "get_session_details", "get_consultation_payment", "get_patient_workspace", "get_consultation_analysis", "list_patient_documents", "list_patient_timeline", "get_alexa_case_summary", "list_amendments", "list_scales", "get_scale_history"];
 ok("ouverture : documents, séances, résumé du cas, amendements, échelles non lus", reportes.every((n) => !lecturesOuverture.includes(n)), reportes.filter((n) => lecturesOuverture.includes(n)).join(", "));
 
 const hauteurZone = await page.getByRole("textbox", { name: /Subjectif/ }).first().evaluate((e) => { const r = e.getBoundingClientRect(); return { top: Math.round(r.top), visible: Math.round(Math.min(r.bottom, innerHeight) - r.top) }; });
@@ -46,7 +46,7 @@ await page.waitForTimeout(500);
 // tiroir : onglets
 ok("tiroir à 4 onglets", await page.getByRole("tab", { name: /Aperçu|Séances|Traitements|Échelles/ }).count() >= 4);
 await page.getByRole("tab", { name: "Séances", exact: true }).click();
-await page.locator("aside").getByText(/Synthèse|Résumé factuel|Aucune synthèse/).first().waitFor({ timeout: 60000 }).catch(() => {});
+await page.waitForFunction(() => document.querySelectorAll("aside li").length >= 2 && [...document.querySelectorAll("aside li")].filter((l) => /Synthèse|Résumé factuel|Aucune synthèse/.test(l.textContent || "")).length >= 2, null, { timeout: 90000 }).catch(() => {});
 const synthese = await page.locator("aside").getByText(/Synthèse|Résumé factuel|Aucune synthèse/).count();
 ok("tiroir : synthèse visible sur chaque séance", synthese >= 2, `${synthese}`);
 await page.screenshot({ path: `${OUT}/02-tiroir-seances.png` });
@@ -143,6 +143,13 @@ await page.getByRole("button", { name: /Fixer le tarif/ }).click();
 const terminer = page.getByRole("button", { name: /Terminer la séance/ });
 await terminer.waitFor({ timeout: 15000 }).catch(() => {});
 ok("« Terminer la séance » disponible après le tarif", await terminer.count() === 1);
+// Régression : la barre se remonte au retour sur l'onglet Séance ; elle ne doit PAS réappliquer le paiement
+// lu à l'ouverture (« aucun tarif »), qui effacerait le tarif fixé entre-temps et bloquerait la clôture.
+await page.getByRole("tab", { name: "Résumé", exact: true }).click();
+await page.waitForTimeout(800);
+await page.getByRole("tab", { name: "Séance", exact: true }).click();
+await terminer.waitFor({ timeout: 30000 }).catch(() => {});
+ok("remontage de la barre : le tarif fixé est conservé et la clôture reste possible", (await terminer.count()) === 1 && (await page.getByText(/5\s?000/).count()) > 0);
 await terminer.click();
 await page.waitForTimeout(4000);
 ok("séance close : note en lecture seule", (await page.getByRole("textbox", { name: /Subjectif/ }).first().isDisabled().catch(() => true)) || (await page.getByText(/lecture seule|terminée/i).count()) > 0);

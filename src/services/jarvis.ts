@@ -103,7 +103,7 @@ interface AnalyseSeanceRow {
 }
 
 /** La ligne rendue par `app.get_consultation_analysis` (067). */
-interface AnalyseEnregistreeRow {
+export interface AnalyseEnregistreeRow {
   readonly prompt_version?:string;
   readonly id: string;
   readonly version: number;
@@ -367,36 +367,29 @@ async function executerAnalyse(
  * Rend `ok(null)` quand aucune analyse n'existe — une consultation jamais
  * analysée n'est pas une erreur, c'est l'état normal d'une séance en cours.
  */
-export async function chargerAnalyse(
-  consultationId: string,
-): Promise<Result<AnalyseSeance | null>> {
-  const result = await db().rpc<AnalyseEnregistreeRow>("get_consultation_analysis", {
-    p_consultation_id: consultationId,
-  });
-
-  if (!result.ok) {
-    log.error("jarvis.analyseRelecture", logFieldsFor(result.error));
-    return err(result.error);
-  }
-
-  const ligne = result.data[0];
-  if (ligne === undefined) return ok(null);
+/**
+ * La conversion d'une ligne `consultation_analyses` en analyse lisible — partagée par
+ * `chargerAnalyse` et par l'ouverture de la consultation (`get_consultation_workspace`).
+ * `undefined` = pas de ligne ; une forme inattendue rend `null`, jamais une exception.
+ */
+export function analyseDepuisLigne(ligne: AnalyseEnregistreeRow | undefined): AnalyseSeance | null {
+  if (ligne === undefined) return null;
   const aJour = ligne.prompt_version === SESSION_NARRATIVE_VERSION;
 
   // Le contenu vient de NOTRE porte, mais il a été écrit par un modèle : on le
   // lit avec la même défiance qu'une entrée réseau. Une forme inattendue rend
   // `null` — « pas d'analyse » — jamais un écran cassé pendant une consultation.
   const contenu = ligne.content;
-  if (typeof contenu !== "object" || contenu === null) return ok(null);
+  if (typeof contenu !== "object" || contenu === null) return null;
   const c = contenu as Record<string, unknown>;
   const note = c["noteStructuree"];
-  if (typeof note !== "object" || note === null) return ok(null);
+  if (typeof note !== "object" || note === null) return null;
   const n = note as Record<string, unknown>;
   const champ = (v: unknown): string => (typeof v === "string" ? v : "");
   const liste = (v: unknown): readonly string[] =>
     Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 
-  return ok({
+  return {
     method: c["method"] === "source_selection"
       ? "source_selection"
       : c["method"] === "reformulated"
@@ -423,7 +416,22 @@ export async function chargerAnalyse(
     version: ligne.version,
     persistee: true,
     sources: lireSourcesEnregistrees(ligne.source_state),
+  };
+}
+
+export async function chargerAnalyse(
+  consultationId: string,
+): Promise<Result<AnalyseSeance | null>> {
+  const result = await db().rpc<AnalyseEnregistreeRow>("get_consultation_analysis", {
+    p_consultation_id: consultationId,
   });
+
+  if (!result.ok) {
+    log.error("jarvis.analyseRelecture", logFieldsFor(result.error));
+    return err(result.error);
+  }
+
+  return ok(analyseDepuisLigne(result.data[0]));
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

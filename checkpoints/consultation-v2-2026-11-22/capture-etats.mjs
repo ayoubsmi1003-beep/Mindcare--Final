@@ -15,7 +15,7 @@ const url = `${BASE}/consultation/${id}`;
 // 1. CHARGEMENT : la lecture de la séance est retardée → squelette à la forme du contenu
 await page.route("**/api/db/rpc", async (route) => {
   const nom = JSON.parse(route.request().postData() ?? "{}").name;
-  if (nom === "get_consultation") await new Promise((r) => setTimeout(r, 6000));
+  if ((nom === "get_consultation_workspace" || nom === "get_consultation")) await new Promise((r) => setTimeout(r, 6000));
   await route.continue().catch(() => undefined);
 });
 void page.goto(url, { waitUntil: "commit", timeout: 120000 });
@@ -27,7 +27,7 @@ await page.unroute("**/api/db/rpc");
 // 2. ERREUR : la lecture échoue → l'erreur REMPLACE le contenu, avec une action
 await page.route("**/api/db/rpc", async (route) => {
   const nom = JSON.parse(route.request().postData() ?? "{}").name;
-  if (nom === "get_consultation") return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: false, code: "inattendu" }) });
+  if ((nom === "get_consultation_workspace" || nom === "get_consultation")) return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: false, code: "inattendu" }) });
   return route.continue().catch(() => undefined);
 });
 await page.goto(url, { waitUntil: "load", timeout: 120000 });

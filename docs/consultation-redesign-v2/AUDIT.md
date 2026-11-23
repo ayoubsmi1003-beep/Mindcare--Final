@@ -9,7 +9,7 @@
 | D2 | Haute | Nom de médicament tronqué | champ « Médicament » de 80–140 px, mono-ligne, 11 px (`doc2-compose` 250–330 px) ; `truncate` dans le rail | colonne 340–460 px, nom choisi affiché en entier, `truncate` retiré |
 | D3 | Haute | Recherche de médicaments inutilisable | liste vidée à chaque frappe (`use-recherche-instantanee.ts`) ; liste de 320 px jamais plafonnée (`max-h-80` morte) ; une ligne par dosage sans pastilles | résultats conservés, `max-h-liste`, nom brut qui passe à la ligne, pastilles dosage/forme |
 | D4 | Haute | Imprimer = quitter la consultation (7–8 clics) | `/documents` en page entière | panneau coulissant : menu → document créé → Imprimer ; note intacte |
-| D5 | Haute | 16 appels réseau à l'ouverture du rail | `PanneauHistorique` : 1 liste + 3 RPC × 5 cartes automatiques | liste lue à l'onglet Séances ; résumé du cas, amendements et échelles reportés : 6 appels à l'ouverture (≈ 26 avant) |
+| D5 | Haute | 16 appels réseau à l'ouverture du rail | `PanneauHistorique` : 1 liste + 3 RPC × 5 cartes automatiques | liste lue à l'onglet Séances ; résumé du cas, amendements et échelles reportés, puis porte unique (migration 231) : 2 appels à l'ouverture (≈ 26 avant) |
 | D6 | Moyenne | Phrases-types cachées / « Mes formules » dans un `<details>` | `NotesStructurees` | puces colorées visibles, `/`, gestionnaire |
 | D7 | Moyenne | Synthèse des séances invisible (seules les notes) | carte compacte sans la synthèse | synthèse sur chaque ligne et en tête du détail ; Analyser si absente |
 | D8 | Moyenne | Classes Tailwind sans effet (`max-h-80`, `min-w-40`, `leading-relaxed`, `animate-pulse`) | échelles remplacées (piège documenté) | remplacées par des classes qui émettent (sondées) |

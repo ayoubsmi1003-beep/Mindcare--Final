@@ -63,6 +63,7 @@ export const RPC_AUTORISES: ReadonlySet<string> = new Set([
   "get_consultation",
   "get_consultation_analysis",
   "get_consultation_payment",
+  "get_consultation_workspace",
   "get_document",
   "get_editable_document_draft",
   "get_editable_document_snapshot",
@@ -179,4 +180,4 @@ export const RELATIONS_AUTORISEES: Readonly<Record<string, readonly string[]>> =
 };
 
 /** Nombre d'entrées, pour que le contrôle de démarrage puisse le journaliser. */
-export const NB_RPC = 157;
+export const NB_RPC = 158;

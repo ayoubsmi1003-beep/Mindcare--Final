@@ -107,6 +107,9 @@ import {
   verifierFraicheurResume,
 } from "@/services/resume-cas";
 import { useSessionEcran } from "@/components/useSessionEcran";
+import { getOuvertureConsultation, type OuvertureConsultation } from "@/services/consultation-ouverture";
+import type { Paiement } from "@/services/finance";
+import { err, ok, type Result } from "@/services/result";
 import { fr } from "@/i18n/fr";
 import { frConsultationCockpit } from "@/i18n/consultation-cockpit";
 import { cliniqueUi } from "@/i18n/clinical-ui";
@@ -360,6 +363,10 @@ export default function PageConsultation(): React.JSX.Element {
    */
   const [onglet, setOnglet] = useState<string>("seance");
   const [dossier, setDossier] = useState<PatientWorkspace | null | undefined>(undefined);
+  /** Le paiement lu à l'ouverture (`undefined` = non fourni : `TarifInline` le lit lui-même). */
+  const [paiementInitial, setPaiementInitial] = useState<Paiement | null | undefined>(undefined);
+  // Stable : `TarifInline` l'appelle depuis un effet dont c'est une dépendance.
+  const oublierPaiementInitial = useCallback((): void => setPaiementInitial(undefined), []);
   const [erreurDossier, setErreurDossier] = useState<string | undefined>(undefined);
   /**
    * V1.4 — ÉCHEC DE LECTURE ≠ séance introuvable. Avant cette distinction,
@@ -462,9 +469,18 @@ export default function PageConsultation(): React.JSX.Element {
         setEchecLecture(true);
       }, DELAI_LECTURE_MS);
 
-      void getConsultation(id).then((result) => {
+      // Au PREMIER chargement, une seule porte rend la séance, son analyse, son paiement
+      // et le dossier patient (migration 231) ; un rechargement après signature ou
+      // amendement ne relit que la séance, comme avant.
+      const lecture: Promise<Result<OuvertureConsultation>> = avecSaisies
+        ? getOuvertureConsultation(id)
+        : getConsultation(id).then((r) => (r.ok ? ok({ seance: r.data }) : err(r.error)));
+
+      void lecture.then((lu) => {
         clearTimeout(minuteur);
         if (generationLecture.current !== gen) return;
+        const ouverture = lu.ok ? lu.data : undefined;
+        const result: Result<Consultation | null> = lu.ok ? ok(lu.data.seance) : lu;
         if (!result.ok) {
           setHorsLigne(result.error.code === "hors-ligne");
           setMessageErreur(result.error.message);
@@ -496,9 +512,19 @@ export default function PageConsultation(): React.JSX.Element {
           // ouverture d'écran serait une dépense que personne n'a demandée.
           // Un échec de relecture n'est pas signalé : ne pas avoir d'analyse
           // est l'état normal d'une séance en cours.
-          void chargerAnalyse(id).then((relue) => {
-            if (relue.ok && relue.data !== null) setAnalyse(relue.data);
-          });
+          if (ouverture?.analyse !== undefined) {
+            if (ouverture.analyse !== null) setAnalyse(ouverture.analyse);
+          } else {
+            void chargerAnalyse(id).then((relue) => {
+              if (relue.ok && relue.data !== null) setAnalyse(relue.data);
+            });
+          }
+          // Paiement et dossier déjà lus par la même porte : les composants ne les relisent pas.
+          setPaiementInitial(ouverture?.paiement);
+          if (ouverture?.dossier !== undefined) {
+            setErreurDossier(undefined);
+            setDossier(ouverture.dossier);
+          }
           const note = result.data.note;
           setSoap({
             subjective: note?.soap.subjective ?? "",
@@ -1793,7 +1819,12 @@ export default function PageConsultation(): React.JSX.Element {
             voirTarif={voirTarif}
             onVoirEchelles={voirEchelles}
             tarifInline={
-              <TarifInline consultationId={seance.id} onEtatTarif={setTarifPresent} />
+              <TarifInline
+                consultationId={seance.id}
+                onEtatTarif={setTarifPresent}
+                {...(paiementInitial === undefined ? {} : { paiementInitial })}
+                onPaiementInitialUtilise={oublierPaiementInitial}
+              />
             }
             {...(patientId === null ? {} : { imprimer: <BoutonImprimer patientId={patientId} /> })}
           />

@@ -100,7 +100,7 @@ export interface Amendment {
   readonly createdAt: string;
 }
 
-interface ConsultationRow {
+export interface ConsultationRow {
   readonly id: string;
   readonly status: ConsultationStatus;
   readonly started_at: string;
@@ -314,8 +314,17 @@ export async function getConsultation(id: string): Promise<Result<Consultation |
 
   const details = await db().rpc<unknown>('get_session_details', {p_id:id});
   if(!details.ok)return err(details.error);
-  const parsed=sessionDetailsSchema.safeParse(details.data[0]);
-  return ok({...toConsultation(row),sessionDetails:parsed.success?parsed.data:null});
+  return ok(versConsultation(row, details.data[0]));
+}
+
+/**
+ * La séance et ses détails de travail, convertis — partagée avec l'ouverture de la
+ * consultation (`get_consultation_workspace`). Des détails illisibles rendent `null` :
+ * la séance s'ouvre, sans repères pré-remplis.
+ */
+export function versConsultation(row: ConsultationRow, details: unknown): Consultation {
+  const parsed = sessionDetailsSchema.safeParse(details);
+  return { ...toConsultation(row), sessionDetails: parsed.success ? parsed.data : null };
 }
 
 export async function saveSessionDetails(id:string,details:SessionDetails):Promise<Result<boolean>> {

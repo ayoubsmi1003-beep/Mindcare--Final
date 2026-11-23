@@ -1004,7 +1004,15 @@ export async function getPatientWorkspace(
     return err(result.error);
   }
 
-  const brut = result.data[0];
+  return espaceTravailDepuisBrut(result.data[0]);
+}
+
+/**
+ * La validation et la conversion de la réponse de `get_patient_workspace` — partagées
+ * avec l'ouverture de la consultation (`get_consultation_workspace`), pour qu'une
+ * forme inattendue soit refusée de la même façon dans les deux chemins.
+ */
+export function espaceTravailDepuisBrut(brut: unknown): Result<PatientWorkspace | null> {
   if (brut === undefined || brut === null) return ok(null);
 
   const analyse = ESPACE_TRAVAIL.safeParse(brut);

@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { fr } from "@/i18n/fr";
 import {
   formaterDzd,
   getConsultationPayment,
+  type Paiement,
   montantModifiable,
   setConsultationPrice,
 } from "@/services/finance";
@@ -22,9 +23,15 @@ import {
 export function TarifInline({
   consultationId,
   onEtatTarif,
+  paiementInitial,
+  onPaiementInitialUtilise,
 }: {
   readonly consultationId: string;
   readonly onEtatTarif?: (present: boolean | undefined) => void;
+  /** Paiement déjà lu à l'ouverture de la consultation (`null` = aucun). Absent : on le lit. */
+  readonly paiementInitial?: Paiement | null;
+  /** Appelé une fois le paiement initial consommé : la page l'oublie, un remontage relira. */
+  readonly onPaiementInitialUtilise?: () => void;
 }): React.JSX.Element {
   const [montant, setMontant] = useState<number | null | undefined>(undefined);
   const [recu, setRecu] = useState<string | null>(null);
@@ -47,9 +54,27 @@ export function TarifInline({
     onEtatTarif?.(result.data !== null);
   }, [consultationId, onEtatTarif]);
 
+  // Le paiement lu à l'ouverture n'est valable QUE pour la première instance : on le
+  // fige au montage, on le signale « utilisé » à la page (qui l'oublie), et tout
+  // remontage ultérieur — retour sur l'onglet Séance — relit le paiement, comme avant.
+  // Sans cela, un tarif fixé entre-temps serait remplacé par la valeur périmée de l'ouverture.
+  const initiale = useRef(paiementInitial);
+  const premierPassage = useRef(true);
   useEffect(() => {
+    const valeur = initiale.current;
+    if (premierPassage.current && valeur !== undefined) {
+      premierPassage.current = false;
+      setErreur(undefined);
+      setMontant(valeur === null ? null : valeur.montantDzd);
+      setRecu(valeur?.receiptNumber ?? null);
+      setSaisie(valeur === null ? "" : String(valeur.montantDzd));
+      onEtatTarif?.(valeur !== null);
+      onPaiementInitialUtilise?.();
+      return;
+    }
+    premierPassage.current = false;
     void charger();
-  }, [charger]);
+  }, [charger, onEtatTarif, onPaiementInitialUtilise]);
 
   const fixer = useCallback(async () => {
     setErreur(undefined);
