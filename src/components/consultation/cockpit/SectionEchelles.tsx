@@ -162,7 +162,8 @@ export function SectionEchelles({
       (entrees) => {
         if (entrees.some((e) => e.isIntersecting)) setProche(true);
       },
-      { rootMargin: "300px" },
+      // Sans marge : la section se charge dès qu'elle entre à l'écran (un squelette bref) ; une marge en px serait une valeur en dur.
+      { threshold: 0 },
     );
     observateur.observe(noeud);
     return () => observateur.disconnect();

@@ -79,7 +79,7 @@ await page.screenshot({ path: `${OUT}/03-ordonnance-prete.png` });
 let emis = false;
 if (actif) {
   await boutonImprimer.click();
-  await page.waitForTimeout(5000);
+  await page.waitForFunction(() => (window.__prints ?? 0) > 0, null, { timeout: 60000 }).catch(() => {});
   const prints = await page.evaluate(() => window.__prints ?? 0);
   emis = (await page.getByText(/Émis|émis/).count()) > 0 || prints > 0;
   ok("ordonnance émise et print invoqué", prints > 0, `print() x${prints}`);
@@ -103,7 +103,7 @@ const certActif = await page.locator(".panneau-impression .doc2-actions button",
 if (certActif) {
   const avant = await page.evaluate(() => window.__prints ?? 0);
   await page.locator(".panneau-impression .doc2-actions button", { hasText: /^Imprimer$/ }).click();
-  await page.waitForTimeout(5000);
+  await page.waitForFunction((n) => (window.__prints ?? 0) > n, avant, { timeout: 60000 }).catch(() => {});
   ok("certificat de bonne santé mentale émis et print invoqué", (await page.evaluate(() => window.__prints ?? 0)) > avant);
 } else {
   ok("certificat : prêt à imprimer", false, "bouton Imprimer inactif");

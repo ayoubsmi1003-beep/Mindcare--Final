@@ -16,7 +16,7 @@
 | D9 | Moyenne | Deux indicateurs « Enregistré » | barre + note | un seul (barre) |
 | D10 | Basse | Identité ambiguë (patiente vs praticienne) | nom seulement dans la barre du haut | nom en titre ; praticienne citée à part |
 | D11 | Info | `MODE_SEANCE.md` décrit un mode nuit inactif | aucune page ne passe `modeSeance` | non modifié (hors périmètre) ; noté dans STATE |
-| D12 | Info | `FormulaireEmission.tsx` sans importeur | ancien parcours `issueDocument` | non supprimé (hors périmètre, noté) |
+| D12 | Info | `FormulaireEmission.tsx` sans importeur | ancien parcours `issueDocument` | supprimé (aucun importeur) |
 | D13 | Info | Brouillons/émissions sans `consultation_id` | schéma | non modifié (règle 9) ; noté dans STATE |
 
 ## Inventaire des fonctions à conserver (§4 du brief)
