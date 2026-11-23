@@ -22,7 +22,7 @@ export function DocumentPreview({preview,onLayout}:{readonly preview:DraftPrevie
  const manualZoom=useRef(false);
 
  useEffect(()=>{const fit=()=>{if(!manualZoom.current)setZoom(fitZoom());};fit();window.addEventListener("resize",fit);return()=>window.removeEventListener("resize",fit);},[]);
- useEffect(()=>{let active=true;setHtml("");setError(false);onLayout(null);if(root.current)void paginateDocument(root.current,preview).then(manifest=>{if(active){setHtml(buildDocumentPages(preview,manifest));onLayout(manifest);}}).catch(()=>{if(active)setError(true);});return()=>{active=false;};},[preview,onLayout]);
+ useEffect(()=>{let active=true;setHtml("");setError(false);onLayout(null);if(root.current)void paginateDocument(root.current,preview).then(manifest=>{if(active){setHtml(buildDocumentPages(preview,manifest));onLayout(manifest);}}).catch((cause:unknown)=>{console.error("[document-apercu] pagination impossible :",cause instanceof Error?cause.message:cause);if(active)setError(true);});return()=>{active=false;};},[preview,onLayout]);
 
  return <div className="doc2-preview-shell">
   <div className="doc2-preview-toolbar">

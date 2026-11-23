@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { BlocErreur, Bouton, EtatVide, PanneauInfo } from "@/components/ui";
 import { fr } from "@/i18n/fr";
@@ -147,10 +147,32 @@ export function SectionEchelles({
     });
   }, [patientId]);
 
+  // Les deux lectures (référentiel + historique) ne partent que quand la section
+  // approche de l'écran — ou quand « Échelles » y fait défiler — pour ne pas
+  // compter dans le budget d'ouverture de la consultation.
+  const racine = useRef<HTMLElement | null>(null);
+  const [proche, setProche] = useState(false);
   useEffect(() => {
+    const noeud = racine.current;
+    if (noeud === null || typeof IntersectionObserver === "undefined") {
+      setProche(true);
+      return;
+    }
+    const observateur = new IntersectionObserver(
+      (entrees) => {
+        if (entrees.some((e) => e.isIntersecting)) setProche(true);
+      },
+      { rootMargin: "300px" },
+    );
+    observateur.observe(noeud);
+    return () => observateur.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!proche) return;
     chargerDispo();
     chargerHistorique();
-  }, [chargerDispo, chargerHistorique]);
+  }, [proche, chargerDispo, chargerHistorique]);
 
   const resultats = echelles.length > 0 ? echelles : depuisHistorique(historique ?? []);
   const definitions = new Map((disponibles ?? []).map((scale) => [scale.code, scale]));
@@ -169,6 +191,7 @@ export function SectionEchelles({
 
   return (
     <section
+      ref={racine}
       id="section-echelles"
       aria-label={textes.titre}
       className="flex scroll-mt-28 flex-col gap-4 rounded-2xl border border-rule bg-card p-5 shadow-douce"

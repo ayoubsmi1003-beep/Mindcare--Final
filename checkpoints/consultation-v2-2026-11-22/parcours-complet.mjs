@@ -21,18 +21,32 @@ page.on("request", (r) => { if (r.url().endsWith("/api/db/rpc")) rpc.push(JSON.p
 page.on("dialog", (d) => { void d.accept(); });
 
 await page.goto(`${BASE}/consultation/${id}`, { waitUntil: "load", timeout: 120000 });
-await page.waitForTimeout(4500);
-ok("ouverture : pas plus de 10 appels (mesuré ; le budget cible de 2 n'est pas tenu, écart préexistant)", rpc.length <= 10, `${rpc.length} : ${rpc.join(", ")}`);
-ok("aucune lecture de documents ni de séances à l'ouverture", !rpc.includes("list_patient_documents") && !rpc.includes("list_patient_timeline"));
+await page.waitForResponse((r) => r.url().endsWith("/api/db/rpc") && (r.request().postData() ?? "").includes("get_patient_workspace"), { timeout: 90000 }); await page.waitForTimeout(2500);
+const lecturesOuverture = [...rpc];
+ok("ouverture : 6 appels au plus (mesuré ; budget cible de 2 non tenu, voir REPORT)", lecturesOuverture.length <= 6, `${lecturesOuverture.length} : ${lecturesOuverture.join(", ")}`);
+const reportes = ["list_patient_documents", "list_patient_timeline", "get_alexa_case_summary", "list_amendments", "list_scales", "get_scale_history"];
+ok("ouverture : documents, séances, résumé du cas, amendements, échelles non lus", reportes.every((n) => !lecturesOuverture.includes(n)), reportes.filter((n) => lecturesOuverture.includes(n)).join(", "));
 
 const hauteurZone = await page.getByRole("textbox", { name: /Subjectif/ }).first().evaluate((e) => { const r = e.getBoundingClientRect(); return { top: Math.round(r.top), visible: Math.round(Math.min(r.bottom, innerHeight) - r.top) }; });
 ok("zone de note ≥ 360 px visibles à 1366×768", hauteurZone.visible >= 360, JSON.stringify(hauteurZone));
 await page.screenshot({ path: `${OUT}/01-ouverte-1366.png` });
 
+// les lectures reportées partent au bon moment
+await page.locator("#section-echelles").scrollIntoViewIfNeeded();
+await page.waitForTimeout(2500);
+ok("échelles lues à l'approche de la section", rpc.includes("list_scales") && rpc.includes("get_scale_history"));
+await page.evaluate(() => window.scrollTo(0, 0));
+await page.locator("main").evaluate((m) => { m.scrollTop = 0; });
+await page.getByRole("tab", { name: "Résumé", exact: true }).click();
+await page.waitForTimeout(3000);
+ok("résumé du cas lu à l'ouverture de l'onglet Résumé", rpc.includes("get_alexa_case_summary"));
+await page.getByRole("tab", { name: "Séance", exact: true }).click();
+await page.waitForTimeout(500);
+
 // tiroir : onglets
 ok("tiroir à 4 onglets", await page.getByRole("tab", { name: /Aperçu|Séances|Traitements|Échelles/ }).count() >= 4);
 await page.getByRole("tab", { name: "Séances", exact: true }).click();
-await page.waitForTimeout(3500);
+await page.locator("aside").getByText(/Synthèse|Résumé factuel|Aucune synthèse/).first().waitFor({ timeout: 60000 }).catch(() => {});
 const synthese = await page.locator("aside").getByText(/Synthèse|Résumé factuel|Aucune synthèse/).count();
 ok("tiroir : synthèse visible sur chaque séance", synthese >= 2, `${synthese}`);
 await page.screenshot({ path: `${OUT}/02-tiroir-seances.png` });
@@ -96,6 +110,15 @@ if (certActif) {
 }
 await page.getByRole("button", { name: "Retour à la note" }).click();
 
+// certificat médical : l'aperçu se prépare (régression « DocumentImageMissing » corrigée)
+await page.getByRole("button", { name: "Imprimer", exact: true }).click();
+await page.getByRole("menuitem", { name: "Certificat médical" }).click();
+await page.waitForSelector(".panneau-impression .doc2-studio");
+await page.waitForTimeout(8000);
+ok("certificat médical : aperçu préparé sans erreur", (await page.locator(".panneau-impression .doc2-page-count").count()) > 0 && (await page.getByText(/n.a pas pu être préparée/).count()) === 0);
+await page.screenshot({ path: `${OUT}/05b-certificat-medical.png` });
+await page.getByRole("button", { name: "Retour à la note" }).click();
+
 // palette
 await page.keyboard.press("Control+Shift+P");
 await page.waitForSelector("[role=dialog] [role=option]");
@@ -107,7 +130,7 @@ await page.getByRole("tab", { name: "Séance", exact: true }).click();
 
 // séance passée → reprendre
 await page.getByRole("tab", { name: "Séances précédentes", exact: true }).click();
-await page.waitForTimeout(4000);
+await page.getByText(/Synthèse|Résumé factuel/).first().waitFor({ timeout: 60000 }).catch(() => {});
 await page.screenshot({ path: `${OUT}/06-seances-maitre-detail.png` });
 ok("maître/détail : synthèse dans la liste", await page.getByText(/Synthèse|Résumé factuel/).count() >= 1);
 const reprendre = page.getByRole("button", { name: /Reprendre le plan|Copier/ }).first();

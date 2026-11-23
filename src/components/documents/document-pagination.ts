@@ -28,6 +28,11 @@ export function buildDocumentPages(preview:DraftPreview,manifest:PageManifest):s
  const number=document.createElement("div");number.className="doc2-page-number";number.textContent=(index+1)+" / "+manifest.pages.length;page.append(number);root.append(page);});
  return root.innerHTML;
 }
+interface ImageLike{readonly classList:{contains(nom:string):boolean};getAttribute(nom:string):string|null}
+/** Les images que le document DOIT charger : ni les marqueurs de curseur de l'éditeur (`ProseMirror-separator`), ni une balise sans source. */
+export function imagesAttendues<T extends ImageLike>(images:readonly T[]):T[]{
+ return images.filter(image=>!image.classList.contains("ProseMirror-separator")&&image.getAttribute("src")!==null);
+}
 export async function documentAssetsReady(doc:Document,version="v1"):Promise<void>{
  const href=documentAssetPath(version);
  let link=doc.querySelector<HTMLLinkElement>(`link[data-document-assets="${version}"]`);
@@ -39,7 +44,8 @@ export async function documentAssetsReady(doc:Document,version="v1"):Promise<voi
  }
  await Promise.all([doc.fonts.load('400 10.5pt "DocumentSans"',"Texte عربي"),doc.fonts.load('600 10.5pt "DocumentSans"',"Texte عربي")]);await doc.fonts.ready;
  if(!doc.fonts.check('400 10.5pt "DocumentSans"',"Texte عربي"))throw new Error("DocumentFontsMissing");
- await Promise.all(Array.from(doc.images).map(async image=>{if(!image.complete)await new Promise<void>((resolve,reject)=>{image.addEventListener("load",()=>resolve(),{once:true});image.addEventListener("error",()=>reject(new Error("DocumentImageMissing")),{once:true});});if(image.naturalWidth===0)throw new Error("DocumentImageMissing");}));
+ // Les `<img class="ProseMirror-separator">` (sans source) sont des marqueurs de curseur de l'éditeur, pas des images du document : les compter faisait échouer l'aperçu (« DocumentImageMissing ») dès que l'éditeur en insérait un, p. ex. sur le certificat médical.
+ await Promise.all(imagesAttendues(Array.from(doc.images)).map(async image=>{if(!image.complete)await new Promise<void>((resolve,reject)=>{image.addEventListener("load",()=>resolve(),{once:true});image.addEventListener("error",()=>reject(new Error("DocumentImageMissing")),{once:true});});if(image.naturalWidth===0)throw new Error("DocumentImageMissing");}));
 }
 export async function paginateDocument(root:HTMLElement,preview:DraftPreview):Promise<PageManifest>{
  await documentAssetsReady(root.ownerDocument,preview.rendererVersion);

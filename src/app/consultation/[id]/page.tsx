@@ -508,8 +508,10 @@ export default function PageConsultation(): React.JSX.Element {
           });
         }
 
+        // Un amendement n'existe que sur une note SIGNÉE : sur un brouillon, la
+        // lecture ne servirait à rien (budget d'ouverture).
         const noteId = result.data.note?.id;
-        if (noteId === undefined) {
+        if (noteId === undefined || result.data.note?.status !== "signed") {
           setAmendements([]);
           return;
         }
@@ -1037,8 +1039,14 @@ export default function PageConsultation(): React.JSX.Element {
 
   useEffect(() => {
     if (dossier === undefined || dossier === null) return;
+    setResumeEtat((s) => ({ ...s, resume: dossier.resume ?? null }));
+  }, [dossier]);
+
+  // La relecture du persisté et le contrôle de fraîcheur ne servent qu'à l'onglet
+  // Résumé : ils ne partent donc qu'à son ouverture (budget d'ouverture, 06-PERF-BUDGET §2).
+  useEffect(() => {
+    if (onglet !== "resume" || dossier === undefined || dossier === null) return;
     const charge = dossier.resume;
-    setResumeEtat((s) => ({ ...s, resume: charge ?? null }));
     if (patientId === null) return;
     let annule = false;
     if (charge !== null) {
@@ -1060,7 +1068,7 @@ export default function PageConsultation(): React.JSX.Element {
     return () => {
       annule = true;
     };
-  }, [dossier, patientId]);
+  }, [onglet, dossier, patientId]);
 
   function genererResume(): void {
     if (patientId === null) return;
