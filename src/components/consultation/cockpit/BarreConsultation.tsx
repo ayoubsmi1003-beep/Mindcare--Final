@@ -1,6 +1,7 @@
 "use client";
 
 import { Bouton, IndicateurEnregistrement } from "@/components/ui";
+import { AnneauCompletion } from "@/components/consultation/cockpit/AnneauCompletion";
 import { fr } from "@/i18n/fr";
 import { frConsultationCockpit } from "@/i18n/consultation-cockpit";
 
@@ -69,6 +70,7 @@ export function BarreConsultation({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <span className={[classePuce, "border-rule bg-layer-surface text-ink-700"].join(" ")}>
+            <AnneauCompletion remplis={soapRemplis} total={soapTotal} />
             <span className="font-semibold">{progression.note}</span>
             <span>
               {soapRemplis}/{soapTotal}

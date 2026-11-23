@@ -15,7 +15,9 @@ await page.goto(`${BASE}/consultation/${id}`, { waitUntil: "load", timeout: 1200
 await page.waitForTimeout(4000);
 const ouverture = lectures;
 
-// séance passée : rien n'est chargé avant le clic
+// séance passée : le tiroir s'ouvre sur l'Aperçu ; la liste des séances ne se lit qu'à l'onglet Séances
+await page.getByRole("tab", { name: "Séances", exact: true }).click();
+await page.waitForTimeout(3000);
 const voir = page.getByRole("button", { name: /Voir le détail/ }).first();
 await voir.waitFor({ timeout: 10000 });
 const avant = lectures;

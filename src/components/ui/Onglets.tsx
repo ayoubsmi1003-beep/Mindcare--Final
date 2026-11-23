@@ -48,12 +48,15 @@ export function Onglets({
   actif,
   onChanger,
   etiquette,
+  dense = false,
 }: {
   readonly onglets: readonly Onglet[];
   readonly actif: string;
   readonly onChanger: (cle: string) => void;
   /** Ce que la barre d'onglets navigue, pour un lecteur d'écran. */
   readonly etiquette: string;
+  /** Onglets serrés (tiroir de 384 px) : moins de marge horizontale, mêmes cibles. */
+  readonly dense?: boolean;
 }): React.JSX.Element {
   const boutons = useRef<Map<string, HTMLButtonElement>>(new Map());
 
@@ -123,7 +126,7 @@ export function Onglets({
             onKeyDown={(e) => auClavier(e, index)}
             className={[
               "inline-flex min-h-target-lg shrink-0 items-center gap-2 whitespace-nowrap",
-              "rounded-t-md px-4 py-3 font-ui text-body transition-colors duration-quick ease-out",
+              dense ? "rounded-t-md px-2.5 py-3 font-ui text-label transition-colors duration-quick ease-out" : "rounded-t-md px-4 py-3 font-ui text-body transition-colors duration-quick ease-out",
               // ⚠️ LE SOULIGNÉ N'EST PAS DÉCORATIF : c'est le second porteur de
               // l'état, à côté de la couleur et de `aria-selected`. La couleur
               // seule ne porte jamais un sens (§4 règle 4).

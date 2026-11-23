@@ -153,6 +153,7 @@ export function RailContexte({
                 actif={`rail-${onglet}`}
                 onChanger={(cle) => setOnglet(cle.slice(5) as OngletRail)}
                 etiquette={t.etiquette}
+                dense
               />
               <div className="p-4">
                 <PanneauOnglet cle={`rail-${onglet}`} compact>

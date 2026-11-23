@@ -24,37 +24,6 @@ import { ecouterCommandes, type CommandeConsultation } from "./commandes-consult
 import { GestionnairePhrases } from "./GestionnairePhrases";
 import { ajouterPiste } from "./modele-cockpit";
 
-/**
- * L'anneau de complétion SOAP : n rubriques remplies sur 4. L'arc grandit en
- * douceur (transition CSS) ; le texte « n/4 » double l'image pour le lecteur
- * d'écran et pour ceux qui ne distinguent pas les couleurs.
- */
-function AnneauCompletion({ remplis, total }: { readonly remplis: number; readonly total: number }): React.JSX.Element {
-  const rayon = 9;
-  const circonference = 2 * Math.PI * rayon;
-  return (
-    <span
-      role="img"
-      aria-label={frConsultationCockpit.anneau(remplis, total)}
-      className="inline-flex items-center gap-1.5 font-ui text-label font-semibold tabular-nums text-ink-700"
-    >
-      <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
-        <g transform="rotate(-90 12 12)" fill="none" strokeWidth="3" strokeLinecap="round">
-          <circle cx="12" cy="12" r={rayon} stroke="currentColor" className="text-rule" />
-          <circle
-            cx="12"
-            cy="12"
-            r={rayon}
-            stroke="currentColor"
-            className="text-action-600 transition-all duration-normal ease-out"
-            strokeDasharray={`${String((circonference * remplis) / total)} ${String(circonference)}`}
-          />
-        </g>
-      </svg>
-      {remplis}/{total}
-    </span>
-  );
-}
 
 /** Une ligne du menu « / » : une phrase (fixe ou de la praticienne) ou un modèle complet. */
 interface Candidat {
@@ -333,7 +302,7 @@ export function NotesStructurees({
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h2 className="sr-only">{cockpit.notesTitre}</h2>
-        <div role="tablist" aria-label={cockpit.notesTitre} className="flex flex-wrap gap-2">
+        <div role="tablist" aria-label={cockpit.notesTitre} className="flex flex-wrap gap-1.5">
           {CHAMPS_SOAP.map((champ, index) => {
             const onglet = ONGLETS[champ];
             const estActif = champ === actif;
@@ -353,7 +322,7 @@ export function NotesStructurees({
                 onClick={() => choisirOnglet(champ, false)}
                 onKeyDown={(event) => surToucheOnglet(event, index)}
                 className={[
-                  "inline-flex min-h-target items-center gap-2 rounded-xl border px-3 py-1.5",
+                  "inline-flex min-h-target items-center gap-1.5 rounded-xl border px-2.5 py-1.5",
                   "font-ui text-body font-semibold",
                   "transition duration-quick ease-out",
                   "outline-none focus-visible:outline focus-visible:outline-action-600 focus-visible:outline-offset",
@@ -380,10 +349,9 @@ export function NotesStructurees({
           })}
         </div>
         <div className="flex items-center gap-3">
-          <AnneauCompletion
-            remplis={CHAMPS_SOAP.filter((c) => soap[c].trim() !== "").length}
-            total={CHAMPS_SOAP.length}
-          />
+          {/* Le micro vit sur la rangée de la rubrique qu'il dicte (son nom est dans
+              son étiquette lue à voix haute) : le libellé du champ n'a plus à se répéter. */}
+          {modifiable ? micro(actif) : null}
           {action ?? null}
         </div>
       </div>
@@ -423,7 +391,7 @@ export function NotesStructurees({
             zoneRef={refs[champ]}
             lignes={14}
             clinique
-            action={modifiable && champ === actif ? micro(champ) : undefined}
+            libelleMasque
           />
           {champ === actif && slash !== null ? (
             <ul

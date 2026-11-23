@@ -51,6 +51,7 @@ function Habillage({
   idChamp,
   idAide,
   action,
+  libelleMasque,
   children,
 }: {
   readonly libelle: string;
@@ -67,19 +68,31 @@ function Habillage({
    * ambiguë au moment précis où elle doit être évidente.
    */
   readonly action?: React.ReactNode;
+  /** Libellé lu par les lecteurs d'écran mais non affiché (un onglet le porte déjà). */
+  readonly libelleMasque?: boolean;
   readonly children: React.ReactNode;
 }): React.JSX.Element {
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex min-h-6 flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <label
-          htmlFor={idChamp}
-          className="font-ui text-label font-semibold tracking-label text-ink-700"
-        >
+      {libelleMasque === true && action === undefined ? (
+        <label htmlFor={idChamp} className="sr-only">
           {libelle}
         </label>
-        {action ?? null}
-      </div>
+      ) : (
+        <div className="flex min-h-6 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <label
+            htmlFor={idChamp}
+            className={
+              libelleMasque === true
+                ? "sr-only"
+                : "font-ui text-label font-semibold tracking-label text-ink-700"
+            }
+          >
+            {libelle}
+          </label>
+          {action ?? null}
+        </div>
+      )}
       {children}
       {indication === undefined && erreur === undefined ? null : (
         <p
@@ -202,8 +215,11 @@ export function ChampZoneTexte({
   erreur,
   disabled = false,
   action,
+  libelleMasque = false,
   zoneRef,
 }: BaseProps & {
+  /** Libellé réservé aux lecteurs d'écran : à n'utiliser que si un onglet porte déjà le nom du champ. */
+  readonly libelleMasque?: boolean;
   readonly valeur: string;
   readonly onChange: (v: string) => void;
   readonly lignes?: number;
@@ -233,6 +249,7 @@ export function ChampZoneTexte({
       {...(indication === undefined ? {} : { indication })}
       {...(erreur === undefined ? {} : { erreur })}
       {...(action === undefined ? {} : { action })}
+      libelleMasque={libelleMasque}
     >
       <textarea
         id={idChamp}

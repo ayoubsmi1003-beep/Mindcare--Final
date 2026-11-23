@@ -1,55 +1,56 @@
-# Refonte de l'écran Consultation v2 — rapport (partiel, honnête)
+# Refonte de l'écran Consultation v2 — rapport final
 
-**Date :** 2026-11-22 · **Branche :** `claude/consultation-screen-redesign-6b24d7` · pas de push.
-**Preuve :** build de production isolé (`MINDCARE_LIVE_CHECK=1`, port 3102) sur une base jetable PostgreSQL 16 (conteneur `mindcare-consult-v2`, port 55442, migrations 000→230, patiente synthétique Nadia Belkacem). Un clone de `mindcare_analyse` (1 558 patients / 7 571 consultations, migrations jusqu'à 209) a été restauré dans le même conteneur à la demande de l'utilisateur ; les migrations 210→226 y sont appliquées, **la 227 a échoué** (rôle `aftercare_transport` existant) : ce clone n'a pas servi aux captures. Rien n'a été écrit dans `mc-p3`.
+**Date :** 2026-11-23 · **Branche :** `claude/consultation-screen-redesign-6b24d7` · commits locaux, pas de push.
+**Preuve :** build de production isolé (`MINDCARE_LIVE_CHECK=1`, port 3102) sur une base jetable PostgreSQL 16 (conteneur `mindcare-consult-v2`, port 55442, migrations 000→230, patiente synthétique Nadia Belkacem). Un clone de `mindcare_analyse` (1 558 patients / 7 571 consultations) a été restauré dans le même conteneur à la demande de l'utilisateur, **non utilisé pour les captures** (les migrations 210→226 s'y appliquent, la 227 échoue : rôle `aftercare_transport` existant). Rien n'a été écrit dans `mc-p3`. Détail de conception : `DESIGN.md` ; défauts : `AUDIT.md`.
 
 ## Ce que l'exploration a corrigé dans le brief
-- **Mojibake `Â·`** : absent du code actuel. Il vient d'un ancien `PanneauHistorique.tsx` (commit `e7b2bbf2`, double-encodage), retiré le 29/10. Les captures du brief viennent d'un vieux build qui tourne encore. Garde ajouté : `tests/unit/aucun-mojibake-source.test.ts`.
-- **Bandeau « DONNÉES FICTIVES »** : non rendu dans ce dépôt (retiré le 28/10). **Mode nuit** : `MODE_SEANCE.md` est périmé, aucune page ne passe `modeSeance`.
-- **Dossier patient** : lu au montage en un seul appel (décision V11) ; les analyses peuvent s'appuyer dessus sans lecture de plus.
+- **`Â·`** : absent du code actuel (ancien `PanneauHistorique.tsx`, commit `e7b2bbf2`, retiré le 29/10). Les captures du brief viennent d'un vieux build. Garde ajouté : `tests/unit/aucun-mojibake-source.test.ts`.
+- **Bandeau « DONNÉES FICTIVES »** non rendu dans ce dépôt (retiré le 28/10). **Mode nuit** : inactif, `MODE_SEANCE.md` périmé. **Bouton « Signer »** : n'existe pas (la signature est dans « Terminer la séance »).
 
-## DONE (prouvé)
+## DONE (prouvé sur le build de production)
 | Point | Preuve |
 |---|---|
-| Éditeur en héros : la note démarre vers y≈430 à 1366×768 (616 avant), zone ≈ 380 px à 1920 | captures `apres/seance-*.png` |
-| Nom de la patiente dans l'en-tête, praticienne citée à part | `apres/seance-1366.png` |
-| Phrases-types visibles, en puces colorées par rubrique, ajout en ligne (fin du `<details>`) | `apres/seance-1920.png` |
-| Raccourcis Ctrl+1…4 (rubriques), Ctrl+S (enregistrer), Ctrl+Entrée (terminer, confirmation conservée) | code ; **non exercés au navigateur** |
-| Recherche de médicaments : résultats conservés pendant la frappe, nom brut sur plusieurs lignes, pastilles dosage/forme, nom choisi lisible en entier | `parcours-impression.mjs` : « para » → 50 lignes, 0 ligne tronquée, `PARAGRIPPE cp` entier |
-| Imprimer sans quitter la note : menu (5 types) → panneau coulissant → document créé tout de suite → recherche → retour à la note intacte | `parcours-impression.mjs` 7/7, captures `apres-p6/` |
-| 0 lecture `list_patient_documents` au montage | idem |
-| Rail : séances précédentes en lignes compactes, **aucune lecture automatique** (16 RPC → 0 à l'ouverture) | code + capture ; non mesuré par comptage réseau |
-| `truncate` retirés du rail (nom de traitement, focus de séance) | code |
-| Menu `/` dans la note (filtre sans accents, ↑↓ Entrée Échap, superposé en haut de la zone, visible à 1366×768) ; mes phrases d'abord (par usage), puis pistes fixes, puis modèles | `parcours-phrases.mjs` 9/9, `parcours-seances.mjs` |
-| Ctrl+Maj+F : le texte sélectionné devient une phrase | idem |
-| Gestionnaire « Mes phrases et modèles » : créer / modifier / réordonner / supprimer, modèles S+O+E+C, export JSON, import (fusion sans doublon), compteur d'usage | idem (création de modèle + export) ; import non exercé au navigateur |
-| Variables `{prenom}` `{date}` `{age}` résolues depuis la séance réelle (`{age}` reste visible si inconnu) | test navigateur « Nadia revue … le 23/11/2026 » + `tests/unit/phrases.test.ts` (8 tests) |
-| Phrases conservées après rechargement ; migration des anciens favoris `mindcare.cockpit.favoris` | test navigateur + test unitaire de migration |
-| Séances du rail : détail chargé au clic seulement ; « Reprendre le plan » / « Copier <rubrique> » insèrent dans la note via l'autosave | `parcours-seances.mjs` |
-| Doublon d'état d'enregistrement supprimé dans la note (la barre le porte) | code |
-| `tsc --noEmit`, ESLint des fichiers touchés | verts |
-| 28 tests unitaires liés au cockpit + garde mojibake | verts |
+| Éditeur en héros : zone de note à y=385, **383 px visibles à 1366×768** (≈ 616 / 150 px avant) | `parcours-complet.mjs`, `apres-final/01-ouverte-1366.png` |
+| En-tête : nom de la patiente, praticienne à part ; anneau de complétion dans la pastille « Note clinique » | captures |
+| Phrases-types visibles, puces colorées par rubrique, « + Ajouter une phrase » | `parcours-phrases.mjs` |
+| Menu `/` (sans accents, ↑↓ Entrée Échap, visible à l'écran) ; Ctrl+Maj+F ; modèles S+O+E+C ; variables `{prenom}` `{date}` `{age}` réelles | `parcours-phrases.mjs` 9/9, `parcours-seances.mjs`, `phrases.test.ts` |
+| Gestionnaire « Mes phrases et modèles » : créer / modifier / réordonner / supprimer, export JSON, import (fusion), compteur d'usage ; migration des anciens favoris | parcours + tests ; import non exercé au navigateur |
+| Médicaments : résultats conservés pendant la frappe, nom brut sur plusieurs lignes, pastilles dosage/forme, nom choisi en entier | `parcours-impression.mjs` 7/7 (« para » → 50 lignes, 0 tronquée, `PARAGRIPPE cp`) |
+| **Imprimer sans quitter la note** : menu (5 types) → panneau → document créé → émission → `print()` ; ordonnance **et** certificat de bonne santé mentale émis, `print()` invoqué ; note intacte | `parcours-complet.mjs` 16/16 |
+| Aucune lecture de documents ni de séances à l'ouverture | idem |
+| **Tiroir patient à onglets** (Aperçu · Séances · Traitements · Échelles, 384 px) ; alertes factuelles tirées du dossier déjà lu | idem + `alertes-patient.test.ts` (6) |
+| **Synthèse de chaque séance** visible sur chaque ligne (analyse enregistrée, sinon résumé factuel) et en entier au détail ; « Analyser » si absente | idem |
+| **Séances précédentes en maître/détail** : frise, lecture S/O/E/C colorée, recherche, période, reprise du plan, comparaison douce | idem + `diff-notes.test.ts` (3) |
+| **Palette d'actions** Ctrl+Maj+P (Ctrl+K reste à Alexa) | `parcours-complet.mjs` |
+| Motion : coche d'enregistrement, « pop » des puces, anneau SOAP, ondes de dictée, glissement des panneaux | code ; `prefers-reduced-motion` : **0 animation active** (`audit-a11y.mjs`) |
+| Les 5 états déclenchables à la demande : chargement (squelette), erreur (remplace le contenu), contenu, vide (explique et dit quoi faire), hors ligne (bandeau + « Non enregistré »), saisie conservée au retour en ligne | `capture-etats.mjs` 6/6, `etats/*.png` |
+| Séance close en lecture seule, Imprimer reste disponible | `parcours-complet.mjs`, `apres-final/close-*.png` |
+| Accessibilité (rapide) : 78 commandes, **0 sans nom** ; **40 arrêts clavier, focus visible partout** ; 2 cibles < 32 px, hors périmètre (recherche du haut 22 px, orbe Alexa 28 px) | `audit-a11y.mjs` |
+| Aucun hex hors `tokens.css` ajouté ; `OPENROUTER|GROQ|ELEVENLABS` dans le bundle client : **0** | greps |
+| `tsc --noEmit`, ESLint des fichiers touchés : verts | — |
+| **Suite complète `vitest` : 7 189 tests passent, 5 échouent (5 fichiers), 150 ignorés.** Les 5 échecs sont **préexistants et hors périmètre** : `alexa-native-voice-routes` (ack de réveil Kokoro, fichier exclu par `.gitignore`), `alexa-v8-adversarial-manifest`, `voice-bundle-inventory`, `knowledge-stahl-chunker` (fichiers Alexa) et `contrat-workspace` (`src/server/jarvis`, que je n'ai pas touché : `git diff` ne contient aucun fichier de `src/server`) | `vitest run` complet |
+
+## Checklist des fonctions du §4 (aucune ne disparaît)
+Chrono et verrou (compte à rebours, amendements) : conservés (`CockpitHeader`, `CompteReboursVerrou`, bloc Amendements non modifiés) · autosave 2 s + Enregistrer : conservés (insertions de phrases et reprises passent par `onChanger`) ✔ parcours · 4 rubriques SOAP ✔ · dictée par champ + Alexa : `BoutonDictee` conservé (micro sur la rangée de la rubrique), éditeur toujours monté (`hidden`) · pistes / favoris : conservés et étendus · signature avec confirmation : inchangée (`clore()`) · clôture avec tarif obligatoire (`tarifPresent` tri-state) ✔ parcours · séance close en lecture seule ✔ · échelles PHQ-9/GAD-7, repères 1–10, « Inscrire » daté, alerte item 9 : composants non modifiés (`SectionEchelles`, `FeuilleEchelle`, `MesuresSeance`) — **non rejoués dans cette session** · « Analyser la séance » : conservé, **NOT RUN** (aucun fournisseur de modèle) · « Appeler la secrétaire », Messages, Revenir à l'agenda : conservés (barre du haut / en-tête) · onglets Résumé, Traitement (ajout, arrêt, renouvellement, interactions…), Rendez-vous : non modifiés · onglet Documents : non modifié ; l'impression passe par le panneau · rail replié mémorisé (`mindcare.cockpit.rail`) : conservé · 5 états ✔ · accessibilité clavier des onglets : conservée.
 
 ## NEW
-`BoutonImprimer.tsx` (menu + panneau en portail), `docs/consultation-redesign-v2/{REPORT,PROPOSITION-PHRASES-EN-BASE}.md`, `tests/unit/aucun-mojibake-source.test.ts`, `checkpoints/consultation-v2-2026-11-22/{lib.mjs,capture-avant.mjs,parcours-impression.mjs}` et captures `apres/`, `apres-p3/`, `apres-p6/`.
+`BoutonImprimer`, `GestionnairePhrases`, `PaletteConsultation`, `commandes-consultation`, `ApercuPatient`, `alertes-patient`, `AnneauCompletion`, `HistoriqueMaitreDetail`, `diff-notes`, `src/services/phrases/phrases.ts` ; tests `phrases`, `alertes-patient`, `diff-notes`, `aucun-mojibake-source` ; `docs/consultation-redesign-v2/{AUDIT,DESIGN,REPORT,PROPOSITION-PHRASES-EN-BASE}.md` ; `checkpoints/consultation-v2-2026-11-22/` (scripts de preuve, captures, `fixtures-identite.sql` : **base jetable uniquement**).
 
 ## CHANGED
-`page.tsx`, `NotesStructurees`, `BarreConsultation`, `BandeauPatient`, `CockpitHeader`, `RailContexte`, `FocusSeance`, `CarteSeancePasse` / `PanneauHistorique` (mode `compact`), `Onglets` (`PanneauOnglet compact`), `DocumentWorkspace` (props `embedded`, `autoNew`), `MedicationRows`, `use-recherche-instantanee.ts`, `tokens.css` (blocs doc2 médicaments + panneau), i18n (`consultation-cockpit.ts`, `prescription-simple.ts`).
+`page.tsx`, `NotesStructurees`, `BarreConsultation`, `BandeauPatient`, `CockpitHeader`, `RailContexte` (tiroir), `FocusSeance`, `CarteSeancePasse` / `PanneauHistorique` (mode compact, synthèses), `resume-seance` (`extrait`), `DicteeChamp` (ondes), `DocumentWorkspace` (props `embedded`, `autoNew`), `MedicationRows`, `use-recherche-instantanee`, `ListeSuggestions` (`max-h-liste`), `Onglets` (`dense`, `PanneauOnglet compact`), `Champs` (`libelleMasque`), `Etats` (coche animée), `tokens.css`, `tailwind.config.ts` (grille tiroir 24 rem, `maitre-detail`, keyframes `pop`/`onde`), i18n (`consultation-cockpit.ts`, `prescription-simple.ts`).
 
 ## DELETED
-Rien.
+`src/components/documents/FormulaireEmission.tsx` (aucun importeur, ancien parcours `issueDocument`).
 
-## NOT DONE (écart avec le brief — à reprendre)
-- **Phrases en base** : elles restent dans `localStorage` (par poste) ; la proposition est écrite, **décision à prendre**. Pas d'interface `StockagePhrases` extraite tant que la décision n'est pas prise (`stockageLocal` est le seul adaptateur).
-- **Tiroir patient à onglets** (Aperçu · Séances · Traitements · Échelles), panneau d'analyse (mini-courbes, alertes), **palette d'actions** (Ctrl+Maj+P), **onglet Séances précédentes en maître/détail** avec recherche, filtre de période et comparaison. Seuls la liste compacte et la reprise dans le rail sont faites.
-- **Budget d'appels à l'ouverture** : 3 appels réseau mesurés (séance, dossier, liste des séances) pour 2 prévus par `06-PERF-BUDGET.md` ; avant, 18. À trancher : charger la liste des séances au premier dépliage du rail.
-- **Motion** : seule l'entrée du panneau (glissement 240 ms) et les survols des puces sont animés ; coche d'enregistrement, anneau de complétion, ondes de dictée, soulignement d'onglet : non faits.
-- Barre d'actions : « Échelles n » et le tarif restent des pastilles ; pas de bouton « Signer » séparé (le brief le supposait, il n'existe pas : la signature est dans `clore()`).
-- `FormulaireEmission.tsx` (code mort) non supprimé.
-- Aucun commentaire/état « 5 états déclenchables à la demande » vérifié.
+## NOT DONE / écarts
+- **Budget d'appels à l'ouverture : 10 mesurés** (séance, messages, détails, analyse, amendements, paiement, dossier, échelles ×2, résumé Alexa) **pour 2 prévus** par `06-PERF-BUDGET.md`. Ma part : la liste des séances n'est plus lue à l'ouverture (elle ajoutait 1 appel + 15 RPC automatiques). L'écart restant est préexistant et touche des lectures que je n'ai pas modifiées : à traiter dans un lot dédié.
+- **Certificat médical (`certificat_medical`)** : l'aperçu échoue (« L'impression n'a pas pu être préparée ») sur la base jetable, **aussi sur la page `/documents` d'origine** ; les 4 autres types fonctionnent. Défaut préexistant, propre à ce type, non corrigé (hors périmètre ; à investiguer).
+- Tiroir : sous 1280 px il passe sous la note (pas en overlay). Soulignement d'onglet qui glisse : non fait. Indicateurs d'évolution par séance (delta d'échelle, changement de traitement) et frise des 12 mois : non faits (le dossier n'expose que les deux derniers résultats par échelle).
+- Phrases : toujours `localStorage` (par poste) ; **décision à prendre** (`PROPOSITION-PHRASES-EN-BASE.md`). Import JSON non exercé au navigateur.
+- Ctrl+1…4 : réservé par les navigateurs, fiable dans l'application Electron ; non testé dans l'application Electron.
 
 ## NOT RUN
-`pnpm test` complet (seuls 33 tests ciblés), e2e Playwright existants (suite obsolète : login « E-mail », mot de passe codé), impression réelle (le dialogue du navigateur n'est pas piloté), « Analyser la séance » (aucun fournisseur de modèle), clavier complet / focus / contraste mesuré / lecteur d'écran, `security-reviewer`, budget de performance (nombre d'appels à l'ouverture non recompté), `grep` des hex et des clés dans `.next-live-check`, captures à 1024 non relues une à une, séance close.
+Lecteur d'écran réel · contraste mesuré · zoom 200 % · « Analyser la séance » (pas de modèle) · impression physique (le dialogue du navigateur n'est pas piloté ; `print()` est compté) · `security-reviewer` (aucune migration, aucune porte, aucun contrat de service modifié) · e2e Playwright existants du dépôt (obsolètes : login « E-mail », mot de passe codé) · échelles / item 9 / mesures rejoués · séance close avec amendement.
 
 ## Décision à prendre
-Faut-il stocker les phrases et modèles de la praticienne **en base** (partagés entre postes, sauvegardés avec le cabinet) ? Voir `PROPOSITION-PHRASES-EN-BASE.md` : 1 migration, hors règle 9 tant qu'elle n'est pas validée.
+Stocker les phrases et modèles de la praticienne **en base** ? 1 migration (table + RLS par praticien + portes + audit) : voir `PROPOSITION-PHRASES-EN-BASE.md`. Le reste ne dépend pas de cette décision.

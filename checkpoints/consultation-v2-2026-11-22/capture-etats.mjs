@@ -16,7 +16,7 @@ const url = `${BASE}/consultation/${id}`;
 await page.route("**/api/db/rpc", async (route) => {
   const nom = JSON.parse(route.request().postData() ?? "{}").name;
   if (nom === "get_consultation") await new Promise((r) => setTimeout(r, 6000));
-  await route.continue();
+  await route.continue().catch(() => undefined);
 });
 void page.goto(url, { waitUntil: "commit", timeout: 120000 });
 await page.waitForTimeout(2500);
@@ -28,7 +28,7 @@ await page.unroute("**/api/db/rpc");
 await page.route("**/api/db/rpc", async (route) => {
   const nom = JSON.parse(route.request().postData() ?? "{}").name;
   if (nom === "get_consultation") return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: false, code: "inattendu" }) });
-  return route.continue();
+  return route.continue().catch(() => undefined);
 });
 await page.goto(url, { waitUntil: "load", timeout: 120000 });
 await page.waitForTimeout(3000);
@@ -50,11 +50,20 @@ ok("vide : explique pourquoi et quoi faire", (await page.getByText(/Aucun traite
 
 // 5. HORS LIGNE : la connexion tombe → bandeau calme ; la note reste lisible
 await context.setOffline(true);
-await page.evaluate(() => window.dispatchEvent(new Event("offline")));
-await page.waitForTimeout(1500);
+// L'écriture échoue réellement : l'enregistrement automatique (2 s) lève le bandeau, la note reste lisible.
+await page.getByRole("textbox", { name: /Subjectif/ }).first().click();
+await page.keyboard.press("Control+End");
+await page.keyboard.type(" (hors ligne)");
+await page.waitForTimeout(5000);
 await page.screenshot({ path: `${OUT}/5-hors-ligne.png` });
-ok("hors ligne : bandeau et note toujours lisible", (await page.getByRole("status").filter({ hasText: /hors ligne|connexion/i }).count()) > 0 && (await page.getByRole("textbox", { name: /Subjectif/ }).count()) > 0);
+ok("hors ligne : bandeau calme affiché, écriture refusée avec sa raison", (await page.getByRole("status").filter({ hasText: /hors ligne/i }).count()) > 0 && (await page.getByText(/Non enregistré/).count()) > 0);
+// Le contrat d'états : un échec de LECTURE remplace l'espace de travail, mais rien n'est perdu — la saisie
+// vit dans l'état de l'écran et revient intacte au rétablissement du réseau.
 await context.setOffline(false);
+const reessayer = page.getByRole("button", { name: /Réessayer/ }).first();
+if (await reessayer.count()) await reessayer.click();
+await page.waitForTimeout(4000);
+ok("retour en ligne : la saisie faite hors ligne est conservée", (await page.getByRole("textbox", { name: /Subjectif/ }).first().inputValue().catch(() => "")).includes("(hors ligne)"));
 
 console.log(JSON.stringify(resultats.filter((r) => !r.ok)));
 await browser.close();
