@@ -107,6 +107,7 @@ export function reduire(m: EtatMachine, e: Evenement): EtatMachine {
 
     case "CHECKING_RUNTIME":
       if (e.type === "RUNTIME_ABSENT") return echec(m, "runtime-absent", e.detail);
+      if (e.type === "RESTAURATION_ECHOUEE") return echec(m, "migration-echouee", e.detail); // reprise d'un premier lancement interrompu refusée
       if (e.type === "CLUSTER_ABSENT") return { ...m, etat: "INITIALIZING_CLUSTER" };
       if (e.type === "CLUSTER_PRESENT") return { ...m, etat: "STARTING_DATABASE" };
       if (e.type === "CLUSTER_VERSION_INCOMPATIBLE") {

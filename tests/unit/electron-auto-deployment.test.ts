@@ -23,7 +23,13 @@ describe('one installer with automatic connection', () => {
   it('ships one product and no canonical patient snapshot to any client', () => {
     const builder = readFileSync(new URL('../../electron-builder.yml', import.meta.url), 'utf8');
     expect(builder).toContain('mindcareDeployment: clinic-auto');
-    expect(builder).not.toMatch(/from: resources\/snapshot(?:\r?\n|\/(?:base\.dump|manifest\.json))/);
+    // ADR-042 : seul l'instantané de RÉFÉRENCE (0 patient, 0 compte) est livré ; le
+    // vérificateur de paquet refuse tout autre base.dump (manifeste + empreinte).
+    expect(builder).not.toMatch(/from: resources\/snapshot\/(?:base\.dump|manifest\.json)/);
+    const verifier = readFileSync(new URL('../../scripts/verifier-paquet.mjs', import.meta.url), 'utf8');
+    expect(verifier).toContain('startsWith("reference-")');
+    expect(verifier).toMatch(/m\.patient_count !== 0/);
+    expect(verifier).toMatch(/m\.sha256 !== dumpSha/);
     const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
     expect(pkg.scripts['build:assistant']).toBeUndefined();
     expect(pkg.scripts['build:desktop']).not.toContain('verifier-instantane');

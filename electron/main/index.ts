@@ -19,7 +19,7 @@
  * secret ne transite vers le renderer.
  */
 
-import { app, BrowserWindow, ipcMain, net, Notification, session, shell } from "electron";
+import { app, BrowserWindow, clipboard, ipcMain, net, Notification, session, shell } from "electron";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { hostname } from 'node:os';
@@ -30,7 +30,7 @@ import { fileURLToPath } from "node:url";
 
 import { configurerOrigineCabinet, urlDepart } from "./config.js";
 import { attendreCabinet, chargerConnexionCabinet, type ConnexionCabinet } from "./connexion-cabinet.js";
-import { attendreConnexionCabinet, connecterBureauCabinet, reconnecterPoste, surveillerCabinet } from "./bureau-cabinet.js";
+import { attendreConnexionCabinet, connecterBureauCabinet, reconnecterPoste, relancerTacheHote, surveillerCabinet } from "./bureau-cabinet.js";
 import { dossierDonnees, fichierEnvironnement, modeCourant } from "./chemins.js";
 import { journalDesktop } from "./journal-desktop.js";
 import { garantirInstallation } from "./installation-auto.js";
@@ -293,7 +293,7 @@ function echapperHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-type ActionEtat = "retry" | "reconnect" | "logs";
+type ActionEtat = "retry" | "reconnect" | "logs" | "repair" | "diagnostic";
 
 interface OptionsEtatLocal {
   readonly message?: string;
@@ -333,7 +333,14 @@ async function afficherEtatLocal(erreur: boolean, options: OptionsEtatLocal = {}
   if (!fenetrePrincipale || fenetrePrincipale.isDestroyed()) fenetrePrincipale = creerFenetrePrincipaleCachee();
   erreurLocale = erreur;
   const nonce = randomBytes(18).toString('base64');
-  const secondaire = options.secondaire === undefined ? "" : `<button id="secondaire" data-action="${options.secondaire.action}">${echapperHtml(options.secondaire.label)}</button>`;
+  const bouton = (action: string, label: string): string => `<button class="secondaire" data-action="${action}">${echapperHtml(label)}</button>`;
+  // En erreur : toujours une issue. PC médecin → Réparer (relance la tâche protégée) + journaux ;
+  // partout → Copier le diagnostic (codes techniques seulement).
+  const hote = connexionCabinet.mode === "host";
+  const secondaire = (options.secondaire === undefined ? "" : bouton(options.secondaire.action, options.secondaire.label))
+    + (erreur && hote ? bouton("repair", messages["repairButton"] ?? "") : "")
+    + (erreur ? bouton("diagnostic", messages["copyDiagnostic"] ?? "") : "")
+    + (erreur && hote && options.secondaire?.action !== "logs" ? bouton("logs", messages["openLogs"] ?? "") : "");
   const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'">
 <title>MindCare OS</title>
@@ -362,11 +369,13 @@ async function afficherEtatLocal(erreur: boolean, options: OptionsEtatLocal = {}
     // à l'écran, et un bouton grisé pour toujours serait le défaut d'origine.
     Promise.resolve(window.mindcare.retryStartup()).finally(() => { setTimeout(() => { bouton.disabled = false; }, 800); });
   };
-  const secondaire = document.getElementById('secondaire');
-  if (secondaire) secondaire.onclick = (event) => {
+  const statut = document.querySelector('[role=status]');
+  for (const secondaire of document.querySelectorAll('button.secondaire')) secondaire.onclick = (event) => {
     const action = event.currentTarget.dataset.action;
     if (action === 'reconnect') window.mindcare.reconnectClinic();
     else if (action === 'logs') window.mindcare.openLogsFolder();
+    else if (action === 'repair') Promise.resolve(window.mindcare.repairStartup()).then((ok) => { if (ok) statut.textContent = ${JSON.stringify(messages["repairStarted"] ?? "")}; });
+    else if (action === 'diagnostic') Promise.resolve(window.mindcare.copyDiagnostic()).then((ok) => { if (ok) statut.textContent = ${JSON.stringify(messages["diagnosticCopied"] ?? "")}; });
   };
 </script></body></html>`;
   await fenetrePrincipale.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`).catch(() => {
@@ -386,6 +395,37 @@ ipcMain.handle('mindcare:retry-startup', async event => {
   if (demarrageEnCours) { reessaiImmediat = true; return; }
   if (!erreurLocale) return;
   await lancerOrchestrationEtFenetre();
+});
+
+/** « Réparer » (PC médecin) : relance la tâche protégée du serveur puis sonde tout de suite. */
+ipcMain.handle('mindcare:reparer-demarrage', async event => {
+  if (event.sender !== fenetrePrincipale?.webContents || fermetureEnCours) return false;
+  if (!event.senderFrame?.url.startsWith('data:text/html;')) return false;
+  if (connexionCabinet.mode !== "host") return false;
+  diagnostic('REPAIR_REQUESTED');
+  await relancerTacheHote();
+  if (demarrageEnCours) reessaiImmediat = true;
+  else if (erreurLocale) void lancerOrchestrationEtFenetre();
+  return true;
+});
+
+/**
+ * « Copier le diagnostic » : version, mode et la chronologie du poste
+ * (`desktop-lifecycle.jsonl`, codes techniques seulement — voir journal-desktop.ts).
+ * Jamais le journal du service (protégé : il peut contenir l'URL de la base).
+ */
+ipcMain.handle('mindcare:copier-diagnostic', event => {
+  if (event.sender !== fenetrePrincipale?.webContents) return false;
+  if (!event.senderFrame?.url.startsWith('data:text/html;')) return false;
+  let lignes: string[] = [];
+  try { lignes = readFileSync(path.join(app.getPath('userData'), 'desktop-lifecycle.jsonl'), 'utf8').trim().split('\n').slice(-80); } catch { /* journal absent */ }
+  clipboard.writeText([
+    `MindCare OS ${app.getVersion()} — diagnostic du ${new Date().toISOString()}`,
+    `mode=${connexionCabinet.mode} windows=${process.getSystemVersion()} erreur=${String(erreurLocale)} dernier=${dernierEtatLocal.split('|')[1] ?? ''}`,
+    ...lignes,
+  ].join('\n'));
+  diagnostic('DIAGNOSTIC_COPIED');
+  return true;
 });
 
 /**

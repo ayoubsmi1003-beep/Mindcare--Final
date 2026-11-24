@@ -71,6 +71,14 @@ const API_MINDCARE = {
   },
   // Dossiers chiffrés + journaux (§D, étape 12) : résultats typés, jamais de
   // secret ni de chemin arbitraire — le renderer ne choisit rien.
+  /** Écran de reprise : relancer le serveur du cabinet (PC médecin). */
+  repairStartup(): Promise<boolean> {
+    return ipcRenderer.invoke("mindcare:reparer-demarrage");
+  },
+  /** Écran de reprise : codes techniques seulement (aucune donnée patient) vers le presse-papiers. */
+  copyDiagnostic(): Promise<boolean> {
+    return ipcRenderer.invoke("mindcare:copier-diagnostic");
+  },
   openLogsFolder(): Promise<ResultatCanal> {
     return ipcRenderer.invoke("mindcare:ouvrir-journaux");
   },

@@ -15,7 +15,7 @@
 
 import { randomBytes } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
-import { appendFileSync, existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { connect } from "node:net";
 import path from "node:path";
 
@@ -23,6 +23,7 @@ import { localiserBinaires, type BinairesPg } from "./pg-binaires.js";
 import {
   NOM_SERVICE,
   VERSION_ATTENDUE,
+  commandeArreterService,
   commandeDemarrerService,
   commandeEnregistrerService,
   commandeInitdb,
@@ -472,6 +473,26 @@ export async function verifierMigrations(
 
 // ── Init cluster (premier lancement) ────────────────────────────────────────
 
+/**
+ * Premier lancement interrompu (coupure, plantage, fichier manquant) : le marqueur
+ * n'est retiré qu'APRÈS la création des comptes, donc personne n'a jamais pu se
+ * connecter ni saisir une donnée. On arrête PostgreSQL, on MET DE CÔTÉ le cluster
+ * partiel (renommé, jamais supprimé) et on recommence. Deux essais au plus : un
+ * échec qui se répète reste bloqué, avec un message clair, au lieu d'empiler des copies.
+ */
+export const ESSAIS_REPRISE_MAX = 2;
+export async function mettreDeCoteInitialisationInterrompue(dataDir: string, marqueur: string): Promise<void> {
+  const parent = path.dirname(dataDir);
+  const prefixe = `${path.basename(dataDir)}.interrompu-`;
+  const essais = readdirSync(parent).filter((n) => n.startsWith(prefixe)).length;
+  if (essais >= ESSAIS_REPRISE_MAX) {
+    throw new Error(`Initialisation du cabinet interrompue ${essais + 1} fois ; reprise automatique arrêtée. Copiez le diagnostic et contactez le support.`);
+  }
+  await executer(commandeArreterService()).catch(() => { /* service absent ou déjà arrêté */ });
+  if (existsSync(dataDir)) renameSync(dataDir, path.join(parent, prefixe + new Date().toISOString().replace(/[:.]/g, "-")));
+  rmSync(marqueur, { force: true });
+}
+
 async function initialiserCluster(
   bin: BinairesPg,
   dataDir: string,
@@ -656,6 +677,18 @@ export async function orchestrerDemarrage(
           machine = reduire(machine, { type: "RUNTIME_ABSENT", detail: `Dossier ${contexte.resourcesPgsqlDir} incomplet` });
           emettre(machine);
           break;
+        }
+        const marqueur = path.join(path.dirname(contexte.dataDir), "clinic-initialization.pending");
+        // superPwdPremierLancement nul : ce n'est pas CE processus qui initialise en ce moment.
+        if (existsSync(marqueur) && superPwdPremierLancement === null) {
+          try {
+            await mettreDeCoteInitialisationInterrompue(contexte.dataDir, marqueur);
+            console.log("[mindcare] premier lancement interrompu : cluster partiel mis de côté, nouvelle initialisation.");
+          } catch (e) {
+            machine = reduire(machine, { type: "RESTAURATION_ECHOUEE", detail: sanitiser((e as Error).message) });
+            emettre(machine);
+            break;
+          }
         }
         const v = versionCluster(contexte.dataDir);
         if (v === null) {

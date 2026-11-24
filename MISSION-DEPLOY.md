@@ -24,7 +24,8 @@ Evidence: `artifacts/deploy/` (git-ignored, local only).
 | P2 one DB, one main | PASS (DB + app) | main-counts-after-copy.txt (= golden), p2-migrate-222-231.txt, golden-counts-after.txt, p2-sonde-main.txt (workspace 113 ms median), p2-ckpt-*.txt, nettoyage-windows.log |
 | P3 Alexa regression (25 questions, owner scope) | PASS 25/25 | p3-c270-deploy25-compare.txt (21/25 first pass), p3-c270-rerun-compare.txt, p3-c270-rerun2-compare.txt |
 | P4 reference seed + empty release | PASS (snapshot + first launch replayed), security review pending | p4-snapshot-reference.txt (336.6 MB, schema 233), p4-snapshot-verify.txt (VERDICT VERT, first launch 273 s on this i3) |
-| P5–P8 | pending | |
+| P5 startup robustness | PASS (code + unit tests), Sandbox run NOT RUN | electron unit tests 168/168 incl. `electron-reprise-initialisation.test.ts` |
+| P6–P8 | pending | |
 
 ## Deleted (2026-11-24)
 - Containers: mc-p3 (old, 15 DBs), mindcare-consult-v2, supabase_db_Final_Mindcare, mindcare-postgres (Docker), mindcare-v8-intelligence-20261027 (old golden home, together with twin `alexa_eval_v9_actions_20261031`).
@@ -67,6 +68,12 @@ No full campaigns. Run 25 single-question C270 cases spread across domains, all 
   - Also `cabinet-letterhead.json` was added to the `resources/cabinet` allow-list.
   - Reserves: 227's aftercare grants now apply on fresh installs (same as golden). A failure in the first-launch accounts step leaves the install blocked with no repair path (P5). The snapshot ships the full text of DSM-5 / Maudsley / Stahl (licence question for the owner).
 - **Finding**: no in-app "change my own password" exists. The doctor can reset the assistant account (`manage_assistant_account`), but nobody can change their own password. Reported, not built (§3.2).
+
+## P5 (2026-11-24)
+- Recovery screen (clinic-auto, the shipped mode): in error it now always offers **Réessayer**, **Copier le diagnostic** (version, mode, Windows build and the last 80 lines of the user-readable `desktop-lifecycle.jsonl`, which holds codes only; never the protected service log, which can hold the DB URL). On the doctor PC it also offers **Réparer** and **Ouvrir les journaux**. Réparer re-runs the protected `MindCare-Clinic-Server` task: users have GRGX on it, and before, the desktop asked only once per session, so a server dead after Windows' 10 restarts was never restarted. Reception PCs keep "Reconnecter ce poste".
+- Interrupted first launch (power cut, crash, missing file) used to block the doctor PC forever (`clinic-initialization.pending` + random superuser password lost). Now `orchestrerDemarrage` stops the service, renames the partial cluster to `data.interrompu-<date>` (never deleted) and starts again; 2 attempts max, then a clear refusal. Safe because the marker is removed only after the accounts exist, so nobody could have logged in.
+- Already handled before (checked, unchanged): unpacked folder in a user-writable place → `installationRefusee` message; PostgreSQL service already running after reboot (`serviceDejaDemarre`); UAC "access denied" message.
+- NOT RUN: Windows Sandbox / Hyper-V clean-machine test (needs the owner to enable a Windows feature + reboot, §7), port-conflict reproduction.
 
 ## Next action
 P3: run-c270.sh hard-codes 127.0.0.1:55445 + passwordless URLs. Point it at 55441 through `C270_DB_HOST` and pass passwords via env (PGPASSWORD / URL). Find the ALEXA_MEANING setting of the 220 run (commit 46a9d91). Then run C202, then C270, alone on the CPU.

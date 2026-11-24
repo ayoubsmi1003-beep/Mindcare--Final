@@ -60,5 +60,9 @@
   "trustInvalid": "L’autorisation de ce poste doit être renouvelée. Demandez une invitation au PC médecin.",
   "thisComputerName": "Nom de ce PC : {nom}",
   "installationRefuseeTitre": "Emplacement du dossier MindCare",
-  "installationRefusee": "Windows a refusé la configuration : le dossier MindCare doit être protégé contre les modifications d’un utilisateur ordinaire. Placez-le dans C:\\Program Files\\MindCare OS, ou dans un dossier créé par un administrateur à la racine du disque (par exemple C:\\MindCare), puis relancez MindCare. Une copie sur le Bureau, dans votre profil ou sur une clé USB ne peut pas être configurée."
+  "installationRefusee": "Windows a refusé la configuration : le dossier MindCare doit être protégé contre les modifications d’un utilisateur ordinaire. Placez-le dans C:\\Program Files\\MindCare OS, ou dans un dossier créé par un administrateur à la racine du disque (par exemple C:\\MindCare), puis relancez MindCare. Une copie sur le Bureau, dans votre profil ou sur une clé USB ne peut pas être configurée.",
+  "repairButton": "Réparer",
+  "copyDiagnostic": "Copier le diagnostic",
+  "diagnosticCopied": "Diagnostic copié. Collez-le dans votre message au support.",
+  "repairStarted": "Redémarrage du service MindCare demandé…"
 }

@@ -76,7 +76,7 @@ export async function descelerSecretTls(fichier: string): Promise<string> {
 
 async function demarrerServeur(fichier: string): Promise<void> {
   const config = chargerServeurCabinet(fichier);
-  if (existsSync(path.join(config.racineDonnees, "clinic-initialization.pending"))) throw new Error("Initialisation du cabinet interrompue; reprise contrôlée requise.");
+  // Premier lancement interrompu (clinic-initialization.pending) : repris par orchestrerDemarrage (cluster partiel mis de côté, 2 essais max).
   const prive = path.dirname(fichier);
   const fichierInvitation = cheminInvitation(prive);
   const fichierAppareils = path.join(prive, "paired-devices.json");
