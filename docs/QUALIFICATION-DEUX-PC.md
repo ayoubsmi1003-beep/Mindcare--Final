@@ -200,3 +200,18 @@ que la mise à niveau de la base et le build décompressé fonctionnent.
 > synthétique ou un arrondi). Ne supprimez jamais une ligne pour « corriger » ce
 > chiffre.
 
+
+## 10. Preuves exécutées le 2026-11-24 (mission de livraison)
+
+Le premier lancement livre désormais deux comptes (ADR-042) : `drlarbi` / `admin`
+sur le PC médecin, `admin` / `admin` pour l'accueil. Le poste d'accueil n'a donc
+qu'à saisir l'invitation du PC médecin, puis se connecter avec `admin`.
+
+| Élément | Résultat | Preuve |
+|---|---|---|
+| Découverte UDP réelle (hôte + client simulés sur la même machine), appairage avec l'invitation vivante | PASS | `tests/unit/electron-discovery.test.ts` (3/3) |
+| Invitation consommée avant réponse, rejeu refusé, paquet invalide compté | PASS | `tests/unit/electron-pairing-hardening.test.ts` |
+| Proxy HTTPS : jeton de poste exigé avant la session | PASS | `tests/unit/electron-cabinet-proxy.test.ts` |
+| Invitations, postes appairés, recherche par nom du PC | PASS | 38/38 tests d'appairage |
+| Écran de reprise : Réessayer, Réparer (PC médecin), Copier le diagnostic | PASS (tests unitaires) | commit P5 `db6bd258` |
+| Deux vraies machines sur le Wi-Fi du cabinet, reboot, pare-feu, réseau invité | NOT RUN | seul le cabinet dispose des deux PC |
