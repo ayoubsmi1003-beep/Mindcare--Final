@@ -1274,6 +1274,29 @@ les citations « ADR-022 » du code désignent §4.2 repris par ADR-025.
 
 ---
 
+### ADR-042 — Comptes livrés par défaut sur un cabinet neuf (`drlarbi`, `admin`)
+**Date.** 2026-11-24. **Statut.** ACTIVE. **Décision du propriétaire du produit**, explicite et répétée : elle n'est pas à rediscuter par un agent.
+
+**Décision.** Un cabinet neuf démarre avec deux comptes :
+- `drlarbi`, rôle `owner` (la médecin) ;
+- `admin`, rôle `assistant` (l'accueil).
+
+Les deux ont le mot de passe `admin`. Le propriétaire lève, **pour ces deux comptes seulement**, le minimum de 10 caractères de `app.provision_owner_account`. La borne bcrypt de 72 octets est conservée. Le changement de mot de passe reste tel qu'il est aujourd'hui : la médecin peut réinitialiser le compte de l'accueil (`manage_assistant_account`), mais aucun utilisateur ne peut changer son propre mot de passe. Ce point est signalé, et non construit.
+
+**Ce que ce choix remplace.** La règle de `docs/deploiement-cabinet.md` : « aucun compte ni mot de passe universel n'est livré ».
+
+**Mise en œuvre.**
+- Migration `232_default_cabinet_accounts.sql` : porte `app.provision_default_accounts(p_doctor_password, p_assistant_password)`. Elle n'est autorisée qu'en `self-hosted` et ne s'exécute qu'une fois (aucun profil réel). Elle exige un cabinet unique, verrouillé.
+- Les mots de passe sont des **paramètres** et sont hachés par `public.crypt(…, gen_salt('bf'))`, comme `manage_assistant_account`. Aucun mot de passe n'apparaît dans une migration, un instantané livré ou du code client.
+- Appel : par le processus principal Electron au premier lancement, après `restaurerInstantaneSiPresent` / `finaliserCabinetNeuf`. L'identité professionnelle (`resources/documents/cabinet-letterhead.json`) est ensuite posée par la porte existante `app.provision_document_identity`.
+- Migration `233_default_accounts_identity.sql` remplace la porte par `app.provision_default_accounts(p_doctor_password, p_assistant_password, p_identity)`. La fiche du cabinet (nom, adresse, téléphone) remplace le substitut de développement de 015. Le médecin reçoit son vrai nom. `provision_document_identity` (225) est ensuite appelée dans la même transaction. Sans cela, 225 refusait (`IdentityTransferConflict`) et le substitut « Cabinet de développement » serait resté imprimé sur les documents.
+- Livres de référence : l'instantané livre `knowledge_sources` sans approbateur (les profils de développement ne sont pas livrés) mais garde `approved_at`. Au même premier lancement, l'approbation est rattachée au compte `drlarbi`, car toutes les portes de recherche exigent `approved_by IS NOT NULL`.
+- Rôle applicatif : `provisionnerBase` crée le rôle nu `mindcare_app` (sans mot de passe ni appartenance) avant les migrations, parce que `228` lui accorde un droit sans garde. Le bootstrap `010` le complète ensuite, comme avant.
+
+**Risque accepté (loi 18-07).** Ce sont des identifiants connus de tous, sur des données psychiatriques. Toute personne qui touche un poste du cabinet, ou un poste appairé, entre avec le rôle `owner` tant que le mot de passe n'est pas changé. Or aucun écran ne permet à la médecin de changer le sien. Atténuations existantes, inchangées : la base n'écoute qu'en boucle locale ; un poste de l'accueil doit être appairé (invitation à usage unique) avant d'atteindre le serveur ; les lectures de dossiers sont journalisées (ADR-019) ; la limitation de débit de connexion reste active (10 échecs / 15 min).
+
+---
+
 ## M08 HUMAN DECISION GATE — Taylor 2021 (ouvert, en attente de décisions humaines)
 
 **Date.** 2026-09-26. **Statut.** GATE OUVERT — aucune décision D1–D8 n'est enregistrée ci-dessous ; aucune n'est présumée.

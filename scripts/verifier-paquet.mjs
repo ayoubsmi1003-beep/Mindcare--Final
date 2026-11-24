@@ -217,7 +217,7 @@ const scriptsNonLivres = inventaire.filter((f) => {
   return relatif !== undefined && !SCRIPTS_LIVRES.has(relatif);
 });
 if (scriptsNonLivres.length > 0) refuser("des scripts hors de la liste livrée sont empaquetés :", scriptsNonLivres.slice(0, 10));
-const FICHIERS_CABINET = new Set(["configurer-cabinet.ps1", "lancer-serveur-cabinet.cmd", "deploiement-cabinet.md", "purge-synthetic.sql", "messages-fr.json"]);
+const FICHIERS_CABINET = new Set(["configurer-cabinet.ps1", "lancer-serveur-cabinet.cmd", "deploiement-cabinet.md", "purge-synthetic.sql", "messages-fr.json", "cabinet-letterhead.json"]);
 const cabinetNonLivres = surDisque.filter(f => f.startsWith("resources/cabinet/") && !FICHIERS_CABINET.has(f.slice("resources/cabinet/".length)));
 if (cabinetNonLivres.length > 0) refuser("ressources cabinet non autorisées :", cabinetNonLivres);
 
@@ -288,8 +288,21 @@ if (migrations.length === 0) {
 }
 
 // L'installateur commun ne transporte aucune base clinique.
-const forbiddenSnapshots = surDisque.filter(f => f.startsWith('resources/snapshot/'));
-if (forbiddenSnapshots.length) refuser('Une base clinique est incluse dans le paquet commun :', forbiddenSnapshots);
+// Seul l'instantané de RÉFÉRENCE (ADR-042) est admis : zéro patient, zéro compte, et un
+// base.dump dont l'empreinte est celle du manifeste (un dump clinique sous ce nom échoue).
+const SNAPSHOT_ADMIS = new Set(["resources/snapshot/base.dump", "resources/snapshot/manifest.json", "resources/snapshot/gates.sql"]);
+const snapshotFichiers = surDisque.filter(f => f.startsWith('resources/snapshot/'));
+const snapshotInterdits = snapshotFichiers.filter(f => !SNAPSHOT_ADMIS.has(f));
+if (snapshotInterdits.length) refuser('Une base clinique est incluse dans le paquet commun :', snapshotInterdits);
+if (snapshotFichiers.length) {
+  let m = null; try { m = JSON.parse(readFileSync(path.join(CIBLE, "resources", "snapshot", "manifest.json"), "utf8")); } catch {}
+  const c = m?.counts ?? {};
+  let dumpSha = ""; try { dumpSha = createHash("sha256").update(readFileSync(path.join(CIBLE, "resources", "snapshot", "base.dump"))).digest("hex"); } catch {}
+  if (!String(m?.snapshot_version ?? "").startsWith("reference-") || m.patient_count !== 0 || c["app.patients"] !== 0
+      || c["app.profiles"] !== 0 || c["auth.users"] !== 0 || m.sha256 !== dumpSha) {
+    refuser("Une base clinique est incluse dans le paquet commun :", ["resources/snapshot/ n'est pas l'instantané de référence vide"]);
+  }
+}
 
 // ── 3. Aucune URL PostgreSQL porteuse d'identifiants ────────────────────────
 

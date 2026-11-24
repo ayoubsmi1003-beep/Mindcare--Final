@@ -152,7 +152,6 @@ export async function provisionnerBase(cible: CibleProvisionnement, racineDepot:
     throw new Error("Ordre de provisionnement incalculable : ancres 015/073 introuvables sur le disque.");
   }
   const fichiers = [
-    path.join(racineDepot, "supabase", "bootstrap", "000_platform_compat.sql"),
     ...avant015,
     // 005 : référentiel déterministe (échelles + 8 médicaments), sans lequel
     // 090 (UUID en dur) échoue sur un cluster frais.
@@ -162,6 +161,19 @@ export async function provisionnerBase(cible: CibleProvisionnement, racineDepot:
     path.join(racineDepot, "supabase", "bootstrap", "005b_medications_fingerprints.sql"),
     ...apres073,
   ];
+  await executer(
+    commandePsqlFichier(cible.bin, path.join(racineDepot, "supabase", "bootstrap", "000_platform_compat.sql")),
+    envPsql(cible),
+  );
+  // Le rôle seul (attributs de 010, sans mot de passe) AVANT les migrations :
+  // 228 lui accorde EXECUTE sans garde, 070/158/227 seulement s'il existe.
+  // Les appartenances et le mot de passe restent à provisionnerRoleApplicatif (010).
+  await executer(
+    { cmd: cible.bin.psql, args: ["-X", "-v", "ON_ERROR_STOP=1", "-q"] },
+    envPsql(cible),
+    "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'mindcare_app') THEN " +
+      "CREATE ROLE mindcare_app LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOREPLICATION; END IF; END $$;\n",
+  );
   for (const fichier of fichiers) {
     await executer(commandePsqlFichier(cible.bin, fichier), envPsql(cible));
   }
@@ -173,6 +185,28 @@ export async function finaliserCabinetNeuf(cible: CibleProvisionnement, fichierP
   await executer({cmd:cible.bin.psql,args:["-X","-v","ON_ERROR_STOP=1","-q"]}, envPsql(cible), "SELECT app.set_deployment_environment('self-hosted', 'Initialisation du cabinet neuf MindCare');\n");
   await executer(commandePsqlFichier(cible.bin,fichierPurge),envPsql(cible));
   await executer({cmd:cible.bin.psql,args:["-X","-v","ON_ERROR_STOP=1","-q"]},envPsql(cible), "SELECT * FROM app.purge_fixtures_015();\nDO $$ BEGIN IF EXISTS (SELECT 1 FROM app.patients) OR EXISTS (SELECT 1 FROM app.profiles) THEN RAISE EXCEPTION 'Le cabinet neuf contient encore des fixtures'; END IF; END $$;\n");
+}
+
+/**
+ * ADR-042 — les deux comptes livrés (`drlarbi` owner, `admin` assistant, mot de
+ * passe `admin`, décision du propriétaire), puis l'identité professionnelle du
+ * papier à en-tête par la porte existante 225. Superutilisateur, premier
+ * lancement seulement ; la porte 232 refuse tout second appel.
+ */
+export async function provisionnerComptesParDefaut(cible: CibleProvisionnement, fichierIdentite: string): Promise<void> {
+  // Par stdin (UTF-8), jamais en argument : la ligne de commande Windows abîme les accents.
+  const identite = JSON.stringify(JSON.parse(readFileSync(fichierIdentite, "utf8")));
+  if (identite.includes("$identite$")) throw new Error("Identité du cabinet invalide.");
+  await executer(
+    // -1 : tout ou rien — la porte refuse un second appel, un échec à mi-chemin serait irréparable.
+    { cmd: cible.bin.psql, args: ["-X", "-1", "-v", "ON_ERROR_STOP=1", "-q"] },
+    envPsql(cible),
+    // 233 : comptes + identité du papier à en-tête (porte 225) dans une seule transaction.
+    `SELECT app.provision_default_accounts('admin','admin',$identite$${identite}$identite$::jsonb) AS medecin \\gset\n` +
+      // Livres livrés approuvés (approved_at) sans approbateur dans l'instantané : la recherche exige approved_by.
+      "UPDATE app.knowledge_sources SET approved_by = :'medecin'::uuid WHERE approved_at IS NOT NULL AND approved_by IS NULL;\n" +
+      "UPDATE app.knowledge_sources SET reviewed_by = :'medecin'::uuid WHERE reviewed_at IS NOT NULL AND reviewed_by IS NULL;\n",
+  );
 }
 
 /**

@@ -87,6 +87,9 @@ extraResources:
     to: cabinet/messages-fr.json
   - from: resources/snapshot/purge-synthetic.sql
     to: cabinet/purge-synthetic.sql
+  # Identité professionnelle du papier à en-tête (ADR-042, porte 225).
+  - from: resources/documents/cabinet-letterhead.json
+    to: cabinet/cabinet-letterhead.json
   - from: scripts/configurer-cabinet.ps1
     to: cabinet/configurer-cabinet.ps1
   - from: scripts/lancer-serveur-cabinet.cmd
@@ -119,7 +122,15 @@ extraResources:
   # README subsiste.
   - from: resources/pgsql
     to: pgsql
-  # Aucun instantané clinique dans l'installateur commun.
+  # Instantané de RÉFÉRENCE seulement (§3.3 du propriétaire) : schéma + livres
+  # (knowledge_*), zéro patient, zéro compte. Construit par
+  # `scripts/snapshot-reference.mjs` ; aucun instantané clinique.
+  - from: resources/snapshot
+    to: snapshot
+    filter:
+      - "base.dump"
+      - "manifest.json"
+      - "gates.sql"
 
 win:
   target:

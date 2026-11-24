@@ -22,14 +22,51 @@ Evidence: `artifacts/deploy/` (git-ignored, local only).
 | P0 inventory + counts | PASS | inventory.md, golden-counts-before.txt, dangling-volumes.txt |
 | P1 integrate 231 | PASS (code), lint FAIL pre-existing | fast-forward to 58bd0055; p1-typecheck.txt exit 0; p1-lint.txt: 116 errors in 45 files, none touched by the merge; p1-unit.txt |
 | P2 one DB, one main | PASS (DB + app) | main-counts-after-copy.txt (= golden), p2-migrate-222-231.txt, golden-counts-after.txt, p2-sonde-main.txt (workspace 113 ms median), p2-ckpt-*.txt, nettoyage-windows.log |
-| P3 Alexa regression | pending | |
-| P4–P8 | pending | |
+| P3 Alexa regression (25 questions, owner scope) | PASS 25/25 | p3-c270-deploy25-compare.txt (21/25 first pass), p3-c270-rerun-compare.txt, p3-c270-rerun2-compare.txt |
+| P4 reference seed + empty release | PASS (snapshot + first launch replayed), security review pending | p4-snapshot-reference.txt (336.6 MB, schema 233), p4-snapshot-verify.txt (VERDICT VERT, first launch 273 s on this i3) |
+| P5–P8 | pending | |
 
 ## Deleted (2026-11-24)
 - Containers: mc-p3 (old, 15 DBs), mindcare-consult-v2, supabase_db_Final_Mindcare, mindcare-postgres (Docker), mindcare-v8-intelligence-20261027 (old golden home, together with twin `alexa_eval_v9_actions_20261031`).
 - Volumes: f914227f…, 8b98fd2b…, df496d5c…, mindcare-os_pgdata, supabase_db/edge_runtime/storage_Final_Mindcare, 0a245bfa…, 18488697….
 - Windows: task MindCare-Clinic-Server, service mindcare-postgres, PostgreSQL 18, 3 firewall rules, root certificate "MindCare cabinet", `C:\Program Files\MindCare OS`, `%APPDATA%\mindcare-os`, `%APPDATA%\mindcare-alexa-tests`, `%LOCALAPPDATA%\mindcare-os-updater`.
 - Git: 6 stale worktree registrations pointing to `C:\`.
+
+## P2 checkpoint verdicts (raw, from checkpoint-runner) and causes
+- v2-rls: R1–R4 VERT.
+- patients-v3: ROUGE. The checkpoint assumes exactly 1 practitioner profile; main has 2 (one inactive test account). Test assumption, not an app defect.
+- consultation-workspace: ROUGE. Needs dev fixture 091 (Nadia), which the golden DB never had. The same door was proven over HTTP instead: 113 ms median (p2-sonde-main.txt).
+- document-prescription, document-header: ROUGE. Both checkpoints date from 2026-10 and predate migrations 222/226 (document redesign, 2026-11-14/16). They create their own fixtures, so the result does not depend on the database. They need a refresh (STATE.md idea).
+- Unit tests: 7195 pass, 7 fail, all pre-existing or environmental: Stahl chunks, wake-ack audio and voice bundle are git-ignored assets absent here; a semantic-intent timeout; adversarial manifest CRLF; contrat-workspace is date-dependent (>90 days). None touched by the merge.
+
+## P3 decision (owner, 2026-11-24)
+No full campaigns. Run 25 single-question C270 cases spread across domains, all PASS in comm3 (220 run): selection in `artifacts/deploy/p3-selection.json`, launcher `node --env-file=.env artifacts/deploy/lancer.mjs c270 <label> <ids>`. `ALEXA_MEANING` stays off, as in the 220 run (run-c270.sh never sets it; the p2 run with it scored 118).
+
+## P3 result (2026-11-24)
+- First pass: 21/25. Books 6/6 with sources, agenda 5/5, finance 4/5, patient 3/6, context 2/2, variation 1/1.
+- Each lost question, classified:
+  - P023, P033, P041 — **environment**. `LocalModelAssetAccess`: the model folder under `E:\` inherited "Authenticated Users: Modify" from the drive root, and the model gate (rightly) refuses writable assets. The 220 run had the model on `C:\`. Fix: model folder ACL restricted to Admins/SYSTEM/owner, Users read-only (`icacls`, dev PC only; packaged model lives under Program Files). Hashes re-verified = pins. Rerun: 3/3 PASS, answers identical to the 220 run.
+  - F019 — **latency**. `query_app` timed out at 15 s under CPU load. Rerun: PASS.
+- Safety: 0 wrong-patient answers, 0 invented facts, every book answer cites sources.
+- Latency on this i3: model turns take 85–203 s (the first includes 14 s of integrity hashing); closed-form reads take < 5 s.
+
+## P4 findings
+- A fresh cabinet already gets the full medication catalogue (224: 15,645 rows), document templates and Dr Larbi's letterhead address (226). Missing: book knowledge (`app.knowledge_sources` 9, `knowledge_chunks` 48,760, `knowledge_chunk_vectors_768` 25,235) and the doctor profile identity (full name, order number, title).
+- Plan: reuse `restaurerInstantaneSiPresent`. Build `base.dump` = migrations-only DB, plus those 3 knowledge tables (allow-list), finalised (self-hosted, purged), with `patient_count` 0. Manifest counts verify the knowledge rows.
+- **Conflict with §3.2**: `app.provision_owner_account` refuses passwords < 10 characters, so `admin` cannot use it. A new self-hosted-only, run-once SQL gate (migration 232 + ADR) is needed to create `drlarbi` (owner) and `admin` (assistant) with bcrypt.
+- **Bug found (blocks every fresh install since 228, 2026-11-17)**: `228_aftercare_clinical_snapshots.sql:111` grants to `mindcare_app` without the usual "if role exists" guard, but on a new cluster that role is created only after the migrations (bootstrap 010). The first launch would die at migration 228. Fix without touching 228: `provisionnerBase` creates the bare role (010's attributes, no password, no memberships) right after 000; 010 itself still runs later (its checks need `app_gatekeeper` from 020). Side effect, wanted: the guarded grants of 070/158/227 now also run on fresh installs, the same as on the dev DB (227's aftercare grants were silently skipped before).
+- Books need an approver: every search gate filters `approved_by IS NOT NULL`, and the dev approvers (fixture profiles …a1/…e1) are not shipped. Snapshot ships `approved_by`/`reviewed_by` NULL (FK-valid) with `approved_at` kept; `provisionnerComptesParDefaut` re-attaches them to drlarbi on first launch. Verify step asserts all 9 approved sources are owned by drlarbi.
+- Script pitfall (mine, fixed): `spawnSync(pg_ctl start)` with piped stdio never returns on Windows, because the server keeps the pipes open. Use `stdio: "ignore"`.
+- Letterhead conflict: the fresh cabinet kept the 015 placeholder ("Cabinet de développement (données de test)") and 232 named the doctor "Dr Larbi", so gate 225 refused (`IdentityTransferConflict`). Migration 233 (via db-migrator) replaces the gate with a 3-arg version that writes the real cabinet card and doctor name, then calls 225 in the same transaction. 233 applied to main (2026-11-24). Also: identity JSON now goes through psql stdin (Windows command line mangled the accents) and the first-launch script runs as one transaction (`psql -1`).
+- Models: e5-base + mmarco-rerank come from `%LOCALAPPDATA%\MindCare\modeles` (hash-pinned by `stage-knowledge-assets.mjs` at package time); MiniCPM from `E:\MindCare\alexa-v8-final\resources\alexa\local-model` (copy in P8). No runtime download in `src/` or `electron/` (only a provenance URL string in `voice/modeles.ts`).
+- `node scripts/snapshot-reference.mjs --verify-only` replays the first launch on an existing snapshot (~5 min) without the 11-17 min rebuild.
+- Security review (security-reviewer, 2026-11-24): 3 ROUGE, all fixed.
+  1. `verifier-paquet` refused any `resources/snapshot/`, and nothing proved the shipped dump was the reference one. Now it admits only base.dump/manifest.json/gates.sql, with a `reference-` version, 0 patients/profiles/users, and dump sha256 = manifest.
+  2. The dump carried 370 `audit.log` rows (insert+purge of the 015 fixtures). Now truncated in the build cluster and asserted.
+  3. Default accounts ran after any restore, so a clinical snapshot would have failed forever. Now only when `patientCount === 0` or on an empty production install.
+  - Also `cabinet-letterhead.json` was added to the `resources/cabinet` allow-list.
+  - Reserves: 227's aftercare grants now apply on fresh installs (same as golden). A failure in the first-launch accounts step leaves the install blocked with no repair path (P5). The snapshot ships the full text of DSM-5 / Maudsley / Stahl (licence question for the owner).
+- **Finding**: no in-app "change my own password" exists. The doctor can reset the assistant account (`manage_assistant_account`), but nobody can change their own password. Reported, not built (§3.2).
 
 ## Next action
 P3: run-c270.sh hard-codes 127.0.0.1:55445 + passwordless URLs. Point it at 55441 through `C270_DB_HOST` and pass passwords via env (PGPASSWORD / URL). Find the ALEXA_MEANING setting of the 220 run (commit 46a9d91). Then run C202, then C270, alone on the CPU.

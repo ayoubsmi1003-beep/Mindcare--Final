@@ -47,6 +47,7 @@ import {
   provisionnerRoleApplicatif,
   restaurerInstantaneSiPresent,
   finaliserCabinetNeuf,
+  provisionnerComptesParDefaut,
 } from "./provisionnement.js";
 import type { Commande } from "./pg-cluster.js";
 import { arreterBackend, observerSortieBackend } from "./processus-backend.js";
@@ -766,6 +767,10 @@ export async function orchestrerDemarrage(
               }
               else if (process.env['MINDCARE_ELECTRON_ENV'] === 'production') {
                 await finaliserCabinetNeuf(cible,path.join(contexte.serveurDir,"..","cabinet","purge-synthetic.sql"),true);
+              }
+              // Référence (0 patient) ou cabinet neuf ; jamais après un instantané clinique, qui a déjà ses comptes.
+              if (res.restaure ? res.patientCount === 0 : process.env['MINDCARE_ELECTRON_ENV'] === 'production') {
+                await provisionnerComptesParDefaut(cible, path.join(contexte.serveurDir, "..", "cabinet", "cabinet-letterhead.json"));
               }
               rmSync(path.join(path.dirname(contexte.dataDir),"clinic-initialization.pending"),{force:true});
             } catch (e) {
