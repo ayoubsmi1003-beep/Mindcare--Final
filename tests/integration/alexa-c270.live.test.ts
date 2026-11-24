@@ -28,7 +28,7 @@ const SET = process.env["MINDCARE_C270_SET"] === "holdout" ? "holdout" : "cases"
 const label = process.env["MINDCARE_C270_LABEL"] ?? "run";
 const url = process.env["MINDCARE_DATABASE_URL"] ?? "";
 const adminUrl = process.env["MINDCARE_ALEXA_EVAL_ADMIN_URL"] ?? "";
-const expectedDb = which === "main" ? "alexa_eval_v8_intelligence_20261027" : "alexa_eval_v9_fixture_20261030";
+const expectedDb = which === "main" ? (process.env["C270_MAIN_DB"] || "alexa_eval_v8_intelligence_20261027") : "alexa_eval_v9_fixture_20261030";
 const ready = mode === "run" && url.endsWith(`/${expectedDb}`);
 
 const root = process.cwd();

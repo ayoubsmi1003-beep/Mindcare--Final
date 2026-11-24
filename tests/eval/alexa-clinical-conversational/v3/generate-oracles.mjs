@@ -25,7 +25,7 @@ import { BOOK_SOURCES } from "./book-sources.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..", "..", "..", "..");
 const OWNER = "00000000-0000-0000-0000-0000000000a1";
-const MAIN_DB = "alexa_eval_v8_intelligence_20261027", FIXTURE_DB = "alexa_eval_v9_fixture_20261030";
+const MAIN_DB = process.env.C270_MAIN_DB || "alexa_eval_v8_intelligence_20261027", FIXTURE_DB = "alexa_eval_v9_fixture_20261030";
 export const DEFAULT_AS_OF = "2026-10-26T09:30:00+01:00";
 const TZ = "Africa/Algiers";
 
