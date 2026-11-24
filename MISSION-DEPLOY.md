@@ -25,7 +25,9 @@ Evidence: `artifacts/deploy/` (git-ignored, local only).
 | P3 Alexa regression (25 questions, owner scope) | PASS 25/25 | p3-c270-deploy25-compare.txt (21/25 first pass), p3-c270-rerun-compare.txt, p3-c270-rerun2-compare.txt |
 | P4 reference seed + empty release | PASS (snapshot + first launch replayed), security review pending | p4-snapshot-reference.txt (336.6 MB, schema 233), p4-snapshot-verify.txt (VERDICT VERT, first launch 273 s on this i3) |
 | P5 startup robustness | PASS (code + unit tests), Sandbox run NOT RUN | electron unit tests 168/168 incl. `electron-reprise-initialisation.test.ts` |
-| P6–P8 | pending | |
+| P6 two-PC pairing | PASS (existing code, 41 tests incl. real UDP host+client), real two PCs NOT RUN | docs/QUALIFICATION-DEUX-PC.md §10 |
+| P7 voice | PASS (voix:verifier 33/33, voix:preuve PASS, 167 voice unit tests), human-ear tests NOT RUN | artifacts/deploy/voice.md |
+| P8 | pending | |
 
 ## Deleted (2026-11-24)
 - Containers: mc-p3 (old, 15 DBs), mindcare-consult-v2, supabase_db_Final_Mindcare, mindcare-postgres (Docker), mindcare-v8-intelligence-20261027 (old golden home, together with twin `alexa_eval_v9_actions_20261031`).

@@ -100,7 +100,8 @@ function ouvrir(sessionId: string): NonNullable<Etat["courant"]> {
     stdio: ["pipe", "pipe", "pipe"],
     env: {
       NODE_ENV: "production",
-      SystemRoot: process.env["SystemRoot"] ?? "",
+      // Worker threads copy env case-sensitively (SYSTEMROOT): without it Python asyncio fails (WinError 10106).
+      SystemRoot: process.env["SystemRoot"] ?? process.env["SYSTEMROOT"] ?? "",
       WINDIR: process.env["WINDIR"] ?? "",
       PATH: process.env["PATH"] ?? "",
       TEMP: process.env["TEMP"] ?? "",
