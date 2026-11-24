@@ -133,8 +133,12 @@ extraResources:
       - "gates.sql"
 
 win:
+  # `dir`, pas `nsis` (mesuré 2026-11-24) : la charge utile (~4,6 Go, dont e5-base
+  # 1,1 Go exigé par les vecteurs 768) dépasse la limite de 2 Go de NSIS (« failed
+  # creating mmap » sur le .7z). On livre le dossier + `Installer-MindCare.cmd`
+  # (extraFiles ci-dessus). Le bloc `nsis:` reste pour le jour où le paquet repasse sous 2 Go.
   target:
-    - target: nsis
+    - target: dir
       arch:
         - x64
   # ⚠️ L'ICÔNE DE L'APPLICATION. Dérivée de `docs/electron.icon.svg`, source

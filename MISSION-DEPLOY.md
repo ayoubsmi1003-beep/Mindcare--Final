@@ -27,7 +27,7 @@ Evidence: `artifacts/deploy/` (git-ignored, local only).
 | P5 startup robustness | PASS (code + unit tests), Sandbox run NOT RUN | electron unit tests 168/168 incl. `electron-reprise-initialisation.test.ts` |
 | P6 two-PC pairing | PASS (existing code, 41 tests incl. real UDP host+client), real two PCs NOT RUN | docs/QUALIFICATION-DEUX-PC.md §10 |
 | P7 voice | PASS (voix:verifier 33/33, voix:preuve PASS, 167 voice unit tests), human-ear tests NOT RUN | artifacts/deploy/voice.md |
-| P8 | pending | |
+| P8 build + hand-over | PASS as unpacked folder (pnpm build:desktop exit 0, verifier-paquet PASS, 16,173 files, 4.6 GB); NSIS Setup.exe FAIL (payload > 2 GB) | p8-build-desktop.txt, p8-verifier-paquet.txt, dist/SHA256SUMS-win-unpacked.txt |
 
 ## Deleted (2026-11-24)
 - Containers: mc-p3 (old, 15 DBs), mindcare-consult-v2, supabase_db_Final_Mindcare, mindcare-postgres (Docker), mindcare-v8-intelligence-20261027 (old golden home, together with twin `alexa_eval_v9_actions_20261031`).
@@ -77,5 +77,12 @@ No full campaigns. Run 25 single-question C270 cases spread across domains, all 
 - Already handled before (checked, unchanged): unpacked folder in a user-writable place → `installationRefusee` message; PostgreSQL service already running after reboot (`serviceDejaDemarre`); UAC "access denied" message.
 - NOT RUN: Windows Sandbox / Hyper-V clean-machine test (needs the owner to enable a Windows feature + reboot, §7), port-conflict reproduction.
 
+## P8 (2026-11-24)
+- NSIS cannot hold the payload: "failed creating mmap" on the 7z (> 2 GB; e5-base alone is 1.1 GB and is required by the 768-d book vectors). electron-builder target is now `dir`; the deliverable is `dist/win-unpacked` + `Installer-MindCare.cmd` (copies to Program Files, one UAC prompt, M = doctor, A = reception).
+- Fixed: Next picked the parent repo as workspace root in a worktree (server.js nested), so `outputFileTracingRoot: process.cwd()` for package builds. Model cache `.cache/alexa/minicpm`, `public/wake-ack-fr.wav`, voice packages copied from the main checkout (copy only).
+- Hashes: `dist/SHA256SUMS-win-unpacked.txt` (sha256 2f9c39a2…). MindCare OS.exe c6637184…, Installer-MindCare.cmd 8d9393cd…, snapshot/base.dump 9b479d22… (= manifest).
+- Scan: no .env, eval output, fixtures, tests, dev scripts or provider keys in the package.
+- Owner guide: docs/DEPLOY-OWNER-GUIDE.md. STATE.md updated by scribe.
+
 ## Next action
-P3: run-c270.sh hard-codes 127.0.0.1:55445 + passwordless URLs. Point it at 55441 through `C270_DB_HOST` and pass passwords via env (PGPASSWORD / URL). Find the ALEXA_MEANING setting of the 220 run (commit 46a9d91). Then run C202, then C270, alone on the CPU.
+Mission finished. Owner steps left: real two-PC test at the cabinet, remove C:ProgramDataMindCare leftovers, decide on the NSIS/password/licence items in STATE.md.

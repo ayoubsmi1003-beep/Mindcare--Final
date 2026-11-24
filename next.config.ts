@@ -87,7 +87,9 @@ const nextConfig: NextConfig = {
    * autonome. Une option globale aurait fait porter à toute l'équipe le coût
    * d'un mode dont seul l'installateur a besoin.
    */
-  ...(process.env["MINDCARE_PAQUET"] === "1" ? { output: "standalone" as const } : {}),
+  // outputFileTracingRoot : dans un worktree git (ou sous un dossier portant un autre
+  // pnpm-lock.yaml), Next choisissait le parent comme racine et imbriquait server.js.
+  ...(process.env["MINDCARE_PAQUET"] === "1" ? { output: "standalone" as const, outputFileTracingRoot: process.cwd() } : {}),
 };
 
 export default nextConfig;

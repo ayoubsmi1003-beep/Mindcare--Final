@@ -1,6 +1,35 @@
 # STATE — MindCare OS
 **V9 · LOTS A + B + C + D(partiel) + E + F — VERT · Consultation en cockpit à onglets · lanceur Alexa flottant unique · civilité réparée de bout en bout · graphiques enfin catégoriels · cloison re-vérifiée**
-Dernière mise à jour : 2026-09-08 (session « transformation V9 »)
+Dernière mise à jour : 2026-11-24 · commit e7e593a1 (P8 à venir) · branche `claude/mindcare-os-deployment-165e1a`
+Session précédente : 2026-09-08 (« transformation V9 »), conservée plus bas.
+
+## ▶ 2026-11-24 — MISSION DEPLOY (P0–P8) — source : `MISSION-DEPLOY.md`
+
+### Fait & vert
+- Base unique `mc-p3` (pgvector, 127.0.0.1:55441, volume `mindcare-main-data`), base `mindcare` = ex-golden, migrations jusqu'à 233 · commit 8835392d
+- Comptes par défaut ADR-042 `drlarbi` (owner) + `admin` (assistant), migrations 232, 233 · commit 3de4dd3e
+- Snapshot de référence sans patient (0 patient, livres approuvés par drlarbi au premier lancement) · `scripts/snapshot-reference.mjs` · P4 PASS, verdict VERT · commit 3de4dd3e
+- Bug installation neuve corrigé : 228 accordait à `mindcare_app` avant sa création · `provisionnerBase` · commit 3de4dd3e
+- P3 Alexa 25/25 (21 au premier passage, 3 environnement ACL, 1 latence) · `artifacts/deploy/p3-*`
+- P5 écran de reprise : Réessayer / Réparer / Copier le diagnostic ; réparation auto d'un premier lancement interrompu · electron 168/168 · commit db6bd258
+- P6 appairage deux PC : 41 tests, UDP réel hôte+client · commit e3698aab
+- P7 voix PASS : LF pour les fichiers voix épinglés par hash, SystemRoot dans les threads worker · voix:verifier 33/33 · commit e7e593a1
+- P8 paquet vérifié (verifier-paquet PASS) en dossier non empaqueté + `Installer-MindCare.cmd` · commit P8 à venir
+
+### Dette assumée, datée (échéance proposée, à confirmer par le propriétaire)
+- Setup.exe NSIS impossible : payload > 2 GB (e5-base 1,1 GB pour vecteurs 768-d). Options : nsis-web (exclu, pas de réseau), installeur scindé, ou e5-base int8 + ré-embedding des livres · échéance 2026-12-15
+- Aucun « changer mon mot de passe » dans l'application ; le propriétaire garde admin/admin (risque loi 18-07, ADR-042) · échéance 2026-12-15
+- 4 checkpoints périmés : patients-v3 (suppose 1 praticien), consultation-workspace (manque fixture 091), document-prescription et document-header (antérieurs à 222/226) · échéance 2026-12-15
+- Lint : 116 erreurs préexistantes dans 45 fichiers · échéance 2026-12-15
+- `DOC-AUTHORITY.md` absent du dépôt alors que CLAUDE.md §9 l'exige ; décisions de cette session non reportées faute de ce fichier · échéance 2026-12-15
+- Licence : le snapshot embarque le texte intégral de DSM-5, Maudsley, Stahl · avis propriétaire, échéance 2026-12-15
+- `C:\ProgramData\MindCare` (anciennes données, sauvegardes, clés privées, `mindcare.env`) à supprimer par le propriétaire · échéance 2026-12-15
+
+### Bloqué, attente humaine
+- Tests NON FAITS : deux vrais PC (P6), Windows Sandbox machine propre (P5, activation Windows + redémarrage), oreille humaine voix (P7)
+
+### Idées hors périmètre (non construites)
+- Base unique `mc-p3` sans sauvegarde ni test de restauration : dérogation du propriétaire, 2026-11-24
 
 ---
 
