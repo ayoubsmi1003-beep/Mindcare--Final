@@ -87,7 +87,11 @@ New-Item -ItemType Directory -Force -Path $cible | Out-Null
 $journal = Join-Path $env:TEMP 'mindcare-installation.log'
 # /R:20 /W:3 : constaté le 2026-11-17, base.dump (337 Mo) « utilisé par un autre processus »
 # (antivirus qui analyse le fichier) ; 2 s d'attente ne suffisaient pas, 1 min suffit.
-$code = (Start-Process -FilePath 'robocopy.exe' -ArgumentList @($source, $cible, '/E', '/COPY:DAT', '/DCOPY:DA', '/R:20', '/W:3', '/NP', "/LOG:$journal") -Wait -PassThru).ExitCode
+# Guillemets explicites : PowerShell 5.1 ne cite pas les éléments de -ArgumentList, et
+# « C:\\Program Files\\MindCare OS » coupé aux espaces donne robocopy 16 sans journal
+# (constaté le 2026-11-26 ; l'écran montrait alors l'ancien journal du 17).
+Remove-Item -LiteralPath $journal -Force -ErrorAction SilentlyContinue
+$code = (Start-Process -FilePath 'robocopy.exe' -ArgumentList @("\`"$source\`"", "\`"$cible\`"", '/E', '/COPY:DAT', '/DCOPY:DA', '/R:20', '/W:3', '/NP', "\`"/LOG:$journal\`"") -Wait -PassThru).ExitCode
 if ($code -ge 8) {
   Write-Host "La copie a echoue (robocopy $code). Detail dans $journal"
   Get-Content -LiteralPath $journal -Tail 20 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "   $_" }
