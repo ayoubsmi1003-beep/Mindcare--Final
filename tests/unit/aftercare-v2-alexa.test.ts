@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import { agentExecutor } from "@/server/alexa/agent-tools";
+import { aftercareRadarRead } from "@/server/alexa/practice-reads";
+import { frenchRequestAdmission } from "@/shared/alexa/request-contract";
+import { ALEXA_CAPABILITIES } from "@/shared/alexa/capabilities";
+
+const asOf = "2026-11-27T10:00:00+01:00";
+const view = (text: string) => frenchRequestAdmission(text, false, asOf);
+const row = (first: string, over: Record<string, unknown> = {}) => ({ patient_id: crypto.randomUUID(), first_name: first, last_name: "Démo", binding_id: crypto.randomUUID(), reasons: [], attention: 0, difficult_recent: 0, doses_missed: 0, unread: 0, days_silent: 1, sleep_recent: "7.2", sleep_baseline: "7.1", ...over });
+
+describe("« Qui a besoin de moi ? » — exact sentences only", () => {
+  it.each(["Alexa, qui a besoin de moi cette semaine ?", "Qui a besoin de moi ?", "Quels patients ont besoin de moi ?", "Montre mon radar", "Affiche le radar du suivi", "Le suivi entre les séances"])("radar: %s", text => {
+    expect(view(text)).toMatchObject({ tools: ["query_app"], applicationView: "aftercare_radar" });
+  });
+  it.each(["Qui a besoin de moi pour Karim ?", "Radar de Nadia", "Envoie le radar à Karim", "Qui a besoin de moi et ouvre l agenda", "Supprime le radar", "Qui a besoin de moi le mois dernier ?"])("not the radar: %s", text => {
+    expect(view(text).applicationView).not.toBe("aftercare_radar");
+  });
+  it("is a clinical read only: reception never gets it", () => {
+    const cap = ALEXA_CAPABILITIES.find(c => c.id === "aftercare.radar");
+    expect(cap).toMatchObject({ mode: "read", gates: ["list_aftercare_radar"] });
+    expect(cap?.roles).not.toContain("assistant");
+  });
+});
+
+describe("radar read", () => {
+  it("words the gate's reason codes, ranks by attention and never diagnoses", () => {
+    const { text, data, empty } = aftercareRadarRead([
+      row("Amel", { reasons: ["silence", "unread"], attention: 2.2, days_silent: 9, unread: 1 }),
+      row("Yacine", { reasons: ["mood_drop", "difficult_days", "sleep_drop", "missed_doses", "effects"], attention: 12, difficult_recent: 6, doses_missed: 4, sleep_recent: "5", sleep_baseline: "7.4" }),
+      row("Sofiane", { reasons: ["improving"], attention: -0.5 }),
+      row("Lina"),
+    ], { days: 7 });
+    expect(empty).toBe(false);
+    expect(text.split("\n")[0]).toBe("2 patients sur 4 à regarder en priorité (7 derniers jours, chacun comparé à lui-même) :");
+    expect(text).toContain("1. Yacine Démo — humeur plus basse que ses semaines précédentes, 6 journées notées difficiles, sommeil à 5 h contre 7,4 h d’habitude, 4 prises oubliées, un effet signalé.");
+    expect(text).toContain("2. Amel Démo — plus de point du jour depuis 9 jours, 1 partage non lu.");
+    expect(text).not.toContain("Sofiane");
+    expect(text).toMatch(/ni un diagnostic ni une surveillance en temps réel/u);
+    expect(text).not.toMatch(/\bscore\b|\bnormal\b|\bmoyenne de la population\b/iu);
+    expect(data).toMatchObject({ total: 4, flagged: 2, patients: ["Yacine Démo", "Amel Démo"] });
+  });
+  it("says so when everyone is within their own habits, and when nobody is linked", () => {
+    expect(aftercareRadarRead([row("Lina"), row("Sofiane", { reasons: ["improving"] })], { days: 14 }).text).toContain("personne ne s’écarte de ses propres habitudes");
+    expect(aftercareRadarRead([], { days: 14 })).toMatchObject({ empty: true });
+  });
+});
+
+describe("the radar gate is reached only by the exact sentence", () => {
+  const run = async (text: string) => {
+    const gates: string[] = [];
+    const db = { rpc: (gate: string) => { gates.push(gate); return Promise.resolve({ ok: true, data: [row("Yacine", { reasons: ["missed_doses"], doses_missed: 2, attention: 2 })] }); } };
+    const knowledge = {};
+    const exec = agentExecutor({ text, conversationId: crypto.randomUUID(), clientTurnId: crypto.randomUUID(), appContext: { patientId: null, page: "/jarvis" } }, db as never, knowledge as never);
+    const result = await exec({ id: "r", name: "query_app", args: { partIds: ["requested_1"], view: "aftercare_radar" } }, asOf, [], new AbortController().signal);
+    return { gates, result };
+  };
+  it("week → 7 days, answer from the gate", async () => {
+    const { gates, result } = await run("Alexa, qui a besoin de moi cette semaine ?");
+    expect(gates).toEqual(["list_aftercare_radar"]);
+    expect(result.text).toContain("7 derniers jours");
+    expect(result.text).toContain("Yacine Démo — 2 prises oubliées");
+  });
+  it.each(["Radar de Nadia", "Qui a besoin de moi pour Karim ?"])("planner offering the radar for %s is refused without calling the gate", async text => {
+    const { gates, result } = await run(text);
+    expect(result.status).toBe("unsupported");
+    expect(gates).toEqual([]);
+  });
+});

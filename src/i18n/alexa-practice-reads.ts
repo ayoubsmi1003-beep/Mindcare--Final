@@ -85,4 +85,22 @@ export const practiceReadCopy = {
     status: (version: number, date: string, current: boolean) =>
       `Résumé du cas : version ${version}, générée le ${date}. ${current ? "Elle correspond aux consultations, notes, traitements, diagnostics et échelles du dossier ; d’autres données, dont les allergies, effets indésirables, l’observance, les mesures et les documents, ne sont pas vérifiées." : "Je ne peux pas la confirmer à jour du dossier."} Ce résumé a été généré par un modèle : je n’en lis pas le contenu ici, ouvrez le dossier pour le vérifier.`,
   },
+  radar: {
+    empty: "Aucun patient lié au suivi entre les séances, ou rien de visible avec votre accès.",
+    calm: (n: number, days: number) => `${n} patient${n > 1 ? "s" : ""} lié${n > 1 ? "s" : ""}. Sur les ${days} derniers jours, personne ne s’écarte de ses propres habitudes.`,
+    heading: (n: number, total: number, days: number) => `${n} patient${n > 1 ? "s" : ""} sur ${total} à regarder en priorité (${days} derniers jours, chacun comparé à lui-même) :`,
+    row: (rank: number, name: string, reasons: string) => `${rank}. ${name} — ${reasons}.`,
+    reasons: {
+      mood_drop: "humeur plus basse que ses semaines précédentes",
+      difficult_days: (n: number) => `${n} journées notées difficiles`,
+      sleep_drop: (recent: string, base: string) => `sommeil à ${recent} h contre ${base} h d’habitude`,
+      missed_doses: (n: number) => `${n} prise${n > 1 ? "s" : ""} oubliée${n > 1 ? "s" : ""}`,
+      effects: "un effet signalé",
+      silence: (n: number) => `plus de point du jour depuis ${n} jours`,
+      unread: (n: number) => `${n} partage${n > 1 ? "s" : ""} non lu${n > 1 ? "s" : ""}`,
+      improving: "mieux que ses semaines précédentes",
+    },
+    more: (n: number) => `Et ${n} autre${n > 1 ? "s" : ""} : l’écran Suivi les liste tous.`,
+    caveat: "Ce classement ordonne l’attention à partir de ce que les patients ont partagé ; ce n’est ni un diagnostic ni une surveillance en temps réel.",
+  },
 } as const;

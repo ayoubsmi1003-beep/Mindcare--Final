@@ -104,3 +104,32 @@ export function caseSummaryStatusRead(raw: unknown): PracticeRead {
   const value = savedSummary.parse(raw);
   return { text: copy.caseSummary.status(value.version, cabinetDay(value.genere_le), value.aJour), complete: true, empty: false, data: { exists: true, version: value.version, current: value.aJour } };
 }
+
+const finite = z.union([z.number(), z.string()]).transform(Number).pipe(z.number().finite());
+const radarRow = z.object({
+  first_name: z.string(), last_name: z.string(), reasons: z.array(z.string()), attention: finite,
+  difficult_recent: count, doses_missed: count, unread: count, days_silent: finite.nullable(), sleep_recent: finite.nullable(), sleep_baseline: finite.nullable(),
+}).passthrough();
+const RADAR_LIMIT = 8;
+/** « Qui a besoin de moi ? » — the gate already compared each patient with their OWN weeks; this only words its reason codes. */
+export function aftercareRadarRead(raw: unknown, options: { readonly days: number }): PracticeRead {
+  const rows = z.array(radarRow).max(500).parse(raw ?? []), r = copy.radar, fmt = (n: number) => n.toLocaleString("fr-DZ");
+  if (!rows.length) return { text: r.empty, complete: true, empty: true, data: { total: 0 } };
+  const flagged = [...rows].sort((a, b) => b.attention - a.attention).filter(row => row.reasons.some(x => x !== "improving"));
+  if (!flagged.length) return { text: [r.calm(rows.length, options.days), r.caveat].join("\n"), complete: true, empty: false, data: { total: rows.length, flagged: 0 } };
+  const word = (row: z.infer<typeof radarRow>, x: string): string | null =>
+    x === "difficult_days" ? r.reasons.difficult_days(row.difficult_recent)
+    : x === "sleep_drop" && row.sleep_recent !== null && row.sleep_baseline !== null ? r.reasons.sleep_drop(fmt(row.sleep_recent), fmt(row.sleep_baseline))
+    : x === "missed_doses" ? r.reasons.missed_doses(row.doses_missed)
+    : x === "silence" && row.days_silent !== null ? r.reasons.silence(row.days_silent)
+    : x === "unread" ? r.reasons.unread(row.unread)
+    : x === "mood_drop" ? r.reasons.mood_drop : x === "effects" ? r.reasons.effects : x === "improving" ? r.reasons.improving : null;
+  const name = (row: z.infer<typeof radarRow>) => `${row.first_name} ${row.last_name}`.trim();
+  const shown = flagged.slice(0, RADAR_LIMIT);
+  return {
+    complete: flagged.length <= RADAR_LIMIT, empty: false,
+    data: { practiceList: true, total: rows.length, flagged: flagged.length, patients: shown.map(name) },
+    text: [r.heading(flagged.length, rows.length, options.days), ...shown.map((row, i) => r.row(i + 1, name(row), row.reasons.map(x => word(row, x)).filter((x): x is string => x !== null).join(", "))),
+      ...(flagged.length > RADAR_LIMIT ? [r.more(flagged.length - RADAR_LIMIT)] : []), r.caveat].join("\n"),
+  };
+}
