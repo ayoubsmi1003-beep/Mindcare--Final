@@ -66,6 +66,9 @@ if ($null -ne $tache -and $tache.State -eq 'Running') {
   Start-Sleep -Seconds 2
 }
 Get-Process -Name 'MindCare OS' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+# Le service PostgreSQL exécute resources\\pgsql DEPUIS ce dossier : sans cet arrêt, l'ancien
+# « resources » survivait à la suppression (constaté le 2026-11-26). Le serveur du cabinet le redémarre.
+Stop-Service -Name 'mindcare-postgres' -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 1
 
 # ═══ 2. REPARTIR D'UN DOSSIER PROPRE ═════════════════════════════════════════
@@ -101,6 +104,10 @@ if ($code -ge 8) {
 
 icacls $cible /setowner '*S-1-5-32-544' /T /C | Out-Null
 icacls $cible /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' | Out-Null
+# Tout le contenu hérite de la racine. Un sous-dossier resté d'une version précédente garde sinon
+# les ACL protégées de configurer-cabinet.ps1 (Utilisateurs RX sans héritage) : ses nouveaux
+# fichiers devenaient illisibles et MindCare ne démarrait plus (app.asar refusé, 2026-11-26).
+icacls (Join-Path $cible '*') /reset /T /C /Q | Out-Null
 
 $bureau = [Environment]::GetFolderPath('CommonDesktopDirectory')
 if ($bureau) {
