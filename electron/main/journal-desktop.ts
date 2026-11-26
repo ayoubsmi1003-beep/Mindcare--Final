@@ -14,3 +14,16 @@ export function journalDesktop(dossier: string, evenement: string, valeur?: numb
     appendFileSync(fichier, JSON.stringify({ at: new Date().toISOString(), pid: process.pid, evenement, ...(valeur === undefined ? {} : { valeur }) }) + '\n');
   } catch { /* Diagnostics must never block application access. */ }
 }
+
+/**
+ * Détail d'un refus de démarrage, réduit au message d'erreur : coupé avant tout contexte SQL
+ * (CONTEXT, DETAIL, STATEMENT, LINE, extrait de postgres.log, libellés français compris) et
+ * valeurs entre guillemets masquées. Les apostrophes du français (« l'empreinte ») restent lisibles.
+ */
+export function masquerDetailDemarrage(detail: string): string {
+  return detail
+    .split(/CONTEXT|D[EÉ]TAIL|STATEMENT|INSTRUCTION|CONTEXTE|LINE \d+:|LIGNE \d+|\| postgres\.log:/)[0]!
+    .replace(/"[^"]*"/g, "«…»")
+    .replace(/(^|[^A-Za-zÀ-ÿ])'[^']*'/g, "$1«…»")
+    .slice(0, 800);
+}

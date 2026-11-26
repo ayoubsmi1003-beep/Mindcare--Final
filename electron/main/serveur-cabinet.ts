@@ -1,5 +1,5 @@
 import { execFile, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { createSecureContext } from "node:tls";
@@ -7,7 +7,7 @@ import { PORT_BACKEND } from "./config.js";
 import { validerOrigineCabinet } from "./connexion-cabinet.js";
 import { orchestrerDemarrage } from "./orchestrateur.js";
 import { arreterBackend } from "./processus-backend.js";
-import { journalDesktop } from "./journal-desktop.js";
+import { journalDesktop, masquerDetailDemarrage } from "./journal-desktop.js";
 import { demarrerProxyCabinet } from "./proxy-cabinet.js";
 import { annoncerCabinet } from "./decouverte-cabinet.js";
 import { cheminInvitation, consommerInvitation, enregistrerEchec, lireInvitation } from "./invitations.js";
@@ -127,7 +127,17 @@ async function demarrerServeur(fichier: string): Promise<void> {
   const resultat = await demarrage;
   backend = resultat.backend;
   if (fermeture) return;
-  if (resultat.etat.etat !== "READY") { journal('STARTUP_REFUSED'); arreter(1); return; }
+  if (resultat.etat.etat !== "READY") {
+    journal('STARTUP_REFUSED');
+    // Sans cette trace, un refus au premier lancement est indiagnosticable (constaté le 2026-11-26).
+    // Dossier logs réservé aux administrateurs ; message seul, contexte SQL coupé (masquerDetailDemarrage).
+    try {
+      const cause = "cause" in resultat.etat ? String(resultat.etat.cause) : resultat.etat.etat;
+      const detail = masquerDetailDemarrage("detail" in resultat.etat ? String(resultat.etat.detail ?? "") : "");
+      writeFileSync(path.join(journalDir, "demarrage-erreur.txt"), `${new Date().toISOString()} ${cause}\n${detail}\n`, "utf8");
+    } catch { /* le diagnostic ne bloque jamais l'arrêt */ }
+    arreter(1); return;
+  }
   try {
     proxy = await demarrerProxyCabinet({
       origin: config.origin,

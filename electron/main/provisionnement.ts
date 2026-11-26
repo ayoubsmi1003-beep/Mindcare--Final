@@ -241,6 +241,12 @@ export async function provisionnerRoleApplicatif(
  * passe de superutilisateur, jamais une clé de fournisseur. Ce fichier est
  * exactement ce que `chemins.ts#fichierEnvironnement` pointe en production.
  */
+/** Compte à qui accorder le fichier d'environnement ; "" pour un compte machine (SYSTEM → « NOMPC$ »). */
+export function compteUtilisateurPourAcl(username: string | undefined): string {
+  const nom = (username ?? "").trim();
+  return nom.endsWith("$") ? "" : nom;
+}
+
 export async function ecrireFichierEnvironnement(
   cheminFichier: string,
   hote: string,
@@ -255,7 +261,9 @@ export async function ecrireFichierEnvironnement(
     `# Engendré par MindCare — NE PAS COMMITER, NE PAS PARTAGER.\nMINDCARE_DATABASE_URL=${url}\n`,
     "utf8",
   );
-  const utilisateur = process.env["USERNAME"] ?? "";
+  // Sous SYSTEM (tâche du cabinet), USERNAME vaut « NOMPC$ », introuvable pour icacls hors domaine
+  // (1332, constaté le 2026-11-26 : premier lancement mort juste après ce fichier). SYSTEM est déjà accordé.
+  const utilisateur = compteUtilisateurPourAcl(process.env["USERNAME"]);
   // SIDs bien connus plutôt que noms localisés : `BUILTIN\Administrators`
   // n'existe pas sous ce nom sur un Windows français (`Administrateurs`) —
   // icacls rendait 1332 et le premier lancement échouait (trouvé par échec
