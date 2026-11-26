@@ -84,5 +84,9 @@ No full campaigns. Run 25 single-question C270 cases spread across domains, all 
 - Scan: no .env, eval output, fixtures, tests, dev scripts or provider keys in the package.
 - Owner guide: docs/DEPLOY-OWNER-GUIDE.md. STATE.md updated by scribe.
 
+## Owner decisions (2026-11-26)
+- No installer: deliver the unpacked folder only. `extraFiles` (Installer-MindCare.cmd/.ps1) removed; `MindCare OS.exe` copies itself to Program Files on first launch (installation-auto.ts). Rebuilt: pnpm build:desktop exit 0, verifier-paquet PASS, 16,171 files, 4.6 GB, `dist/SHA256SUMS-win-unpacked.txt` sha256 143fd95b…; MindCare OS.exe c6637184…, snapshot/base.dump 9b479d22….
+- Passwords drlarbi/admin and admin/admin are final. Book licences are in order. ProgramData cleanup by the owner.
+
 ## Next action
 Mission finished. Owner steps left: real two-PC test at the cabinet, remove C:ProgramDataMindCare leftovers, decide on the NSIS/password/licence items in STATE.md.

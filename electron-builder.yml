@@ -64,16 +64,9 @@ asar: true
 # `node server.js` pour le backend, `psql -f` pour le SQL, `initdb.exe` /
 # `pg_ctl.exe` pour le cluster.
 #
-# `extraFiles` (différent de `extraResources`) place ces deux fichiers À LA
-# RACINE de l'application, à côté de l'exécutable : le script de copie retrouve
-# ainsi `MindCare OS.exe` dans son propre dossier. Ils permettent l'installation
-# sans NSIS : double-clic, choix Médecin/Accueil, raccourci Bureau, permissions
-# protégées — sans toucher à `%ProgramData%\MindCare`.
-extraFiles:
-  - from: scripts/installer-portable.ps1
-    to: Installer-Portable-MindCare.ps1
-  - from: scripts/installer-portable.cmd
-    to: Installer-MindCare.cmd
+# Pas d'`extraFiles` (décision du propriétaire, 2026-11-26) : on livre le dossier décompressé
+# seul. `MindCare OS.exe` lancé depuis n'importe où se copie lui-même vers Program Files
+# (installation-auto.ts) ; les scripts Installer-MindCare.cmd / .ps1 restent dans scripts/.
 
 extraResources:
   - from: resources/alexa/local-model
@@ -135,8 +128,7 @@ extraResources:
 win:
   # `dir`, pas `nsis` (mesuré 2026-11-24) : la charge utile (~4,6 Go, dont e5-base
   # 1,1 Go exigé par les vecteurs 768) dépasse la limite de 2 Go de NSIS (« failed
-  # creating mmap » sur le .7z). On livre le dossier + `Installer-MindCare.cmd`
-  # (extraFiles ci-dessus). Le bloc `nsis:` reste pour le jour où le paquet repasse sous 2 Go.
+  # creating mmap » sur le .7z), et le propriétaire veut le dossier décompressé seul. Le bloc `nsis:` reste pour le jour où le paquet repasse sous 2 Go.
   target:
     - target: dir
       arch:
