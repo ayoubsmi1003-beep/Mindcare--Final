@@ -35,7 +35,7 @@ try {
   sql('SET client_min_messages=warning;\n' + read('supabase/bootstrap/000_platform_compat.sql') + '\n' + dependencies.map(name => read(`supabase/migrations/${name}`)).join('\n') + '\nCREATE ROLE mindcare_app NOLOGIN;\n' + read('supabase/migrations/227_aftercare_master.sql'));
   console.log(`PASS migration227 on fresh PostgreSQL ${sql('SHOW server_version').trim()} with ${dependencies.length} real dependency migrations (seed015 excluded)`);
   if (process.argv.includes('--transport') || process.argv.includes('--serve')) {
-    sql(read('supabase/migrations/074_patient_treatments_state.sql') + '\n' + read('supabase/migrations/228_aftercare_clinical_snapshots.sql') + '\n' + read('supabase/migrations/229_aftercare_support_authority.sql') + '\n' + read('supabase/migrations/230_aftercare_read_receipt.sql'));
+    sql(read('supabase/migrations/074_patient_treatments_state.sql') + '\n' + read('supabase/migrations/228_aftercare_clinical_snapshots.sql') + '\n' + read('supabase/migrations/229_aftercare_support_authority.sql') + '\n' + read('supabase/migrations/230_aftercare_read_receipt.sql') + '\n' + read('supabase/migrations/237_aftercare_v2_signals.sql'));
     if (process.argv.includes('--serve')) {
       assert.equal(env.AFTERCARE_ENABLED, 'synthetic');
       assert.ok((env.AFTERCARE_BRIDGE_KEY ?? '').length >= 32);
@@ -53,6 +53,8 @@ try {
       process.stdin.pause();
     } else {
       sql(read('scripts/aftercare-transport-fixture.sql'));
+      assert.ok(sql(read('scripts/checkpoint-aftercare-v2.sql')).includes('AFTERCARE V2 CHECKPOINT PASS'));
+      console.log('PASS 237 daily signals ingest, radar and series gates, reception denied');
       execFileSync(process.execPath, [path.join(root, 'node_modules/vitest/vitest.mjs'), 'run', 'tests/integration/aftercare-transport.test.ts'], { cwd: root, stdio: 'inherit', windowsHide: true, env: { ...env, AFTERCARE_NATIVE_TEST: 'synthetic', MINDCARE_DATABASE_URL: `postgresql://mindcare_app@127.0.0.1:${port}/mindcare_aftercare_synthetic` }, timeout: 120000 });
     }
   } else {
