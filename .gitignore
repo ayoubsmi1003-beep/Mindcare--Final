@@ -163,3 +163,4 @@ knowledge/eval/
 resources/alexa/local-model/*.gguf
 resources/alexa/local-model/runtime-*/
 resources/alexa/local-model/llama-*.zip
+.aftercare-demo.json
