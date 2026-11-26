@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const bin = process.env.AFTERCARE_TEST_PG_BIN ?? 'C:/Program Files/PostgreSQL/18/bin';
+const bin = process.env.AFTERCARE_TEST_PG_BIN ?? ['C:/Program Files/PostgreSQL/18/bin', 'resources/pgsql/bin', 'E:/MindCare/alexa-v8-final/resources/pgsql/bin'].find(p => existsSync(p)) ?? 'C:/Program Files/PostgreSQL/18/bin';
 const dir = mkdtempSync(path.join(tmpdir(), 'mindcare_aftercare_synthetic_'));
 const data = path.join(dir, 'data');
 mkdirSync(data);
@@ -26,7 +26,7 @@ try {
   run('initdb', ['-D', data, '-U', 'postgres', '-A', 'trust', '--encoding=UTF8', '--locale=C', '--no-instructions', '--no-sync']);
   started = true;
   run('pg_ctl', ['-D', data, '-l', path.join(dir, 'postgres.log'), '-o', `-h 127.0.0.1 -p ${port}`, '-w', 'start']);
-  run('createdb', ['-h', '127.0.0.1', '-p', String(port), '-U', 'postgres', 'mindcare_aftercare_synthetic']);
+  run('psql', ['-X', '-h', '127.0.0.1', '-p', String(port), '-U', 'postgres', '-d', 'postgres', '-qAt', '-v', 'ON_ERROR_STOP=1', '-c', 'CREATE DATABASE mindcare_aftercare_synthetic']);
   assert.equal(realpathSync(sql('SHOW data_directory').trim()).toLowerCase(), realpathSync(data).toLowerCase());
   assert.equal(sql("SELECT current_database()||'|'||count(*) FROM information_schema.tables WHERE table_schema='app'").trim(), 'mindcare_aftercare_synthetic|0');
   const read = name => readFileSync(path.join(root, name), 'utf8').replace(/^\uFEFF/, '');
@@ -35,7 +35,7 @@ try {
   sql('SET client_min_messages=warning;\n' + read('supabase/bootstrap/000_platform_compat.sql') + '\n' + dependencies.map(name => read(`supabase/migrations/${name}`)).join('\n') + '\nCREATE ROLE mindcare_app NOLOGIN;\n' + read('supabase/migrations/227_aftercare_master.sql'));
   console.log(`PASS migration227 on fresh PostgreSQL ${sql('SHOW server_version').trim()} with ${dependencies.length} real dependency migrations (seed015 excluded)`);
   if (process.argv.includes('--transport') || process.argv.includes('--serve')) {
-    sql(read('supabase/migrations/074_patient_treatments_state.sql') + '\n' + read('supabase/migrations/228_aftercare_clinical_snapshots.sql') + '\n' + read('supabase/migrations/229_aftercare_support_authority.sql'));
+    sql(read('supabase/migrations/074_patient_treatments_state.sql') + '\n' + read('supabase/migrations/228_aftercare_clinical_snapshots.sql') + '\n' + read('supabase/migrations/229_aftercare_support_authority.sql') + '\n' + read('supabase/migrations/230_aftercare_read_receipt.sql'));
     if (process.argv.includes('--serve')) {
       assert.equal(env.AFTERCARE_ENABLED, 'synthetic');
       assert.ok((env.AFTERCARE_BRIDGE_KEY ?? '').length >= 32);
