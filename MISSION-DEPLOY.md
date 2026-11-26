@@ -90,3 +90,7 @@ No full campaigns. Run 25 single-question C270 cases spread across domains, all 
 
 ## Next action
 Mission finished. Owner steps left: real two-PC test at the cabinet, remove C:ProgramDataMindCare leftovers, decide on the NSIS/password/licence items in STATE.md.
+
+## 2026-11-26 soir — essais du propriétaire sur ce PC
+- Installation : robocopy 16 sans journal → chemins non cités par `Start-Process -ArgumentList` (PS 5.1) ; corrigé `4b193614`, reconstruit, copie vers Program Files OK.
+- Puis `HOST_TASK_START_FAILED` : `C:\ProgramData\MindCare` garde l'état du 11/03 (`desktop.json` mode host, identité, certificat) alors que `data`, le service et la tâche ont été supprimés. Pas un défaut du paquet : un PC neuf n'a pas ce dossier. L'app refuse volontairement de recréer un cabinet quand une configuration existe sans base. Remède : mettre le dossier de côté (renommer), relancer, choisir « PC médecin ».
