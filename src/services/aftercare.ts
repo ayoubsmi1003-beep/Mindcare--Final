@@ -67,3 +67,34 @@ export async function publishAftercareClinicalSnapshot(input: { bindingId: strin
   const p = parsed.data;
   return checked(() => db().rpc("publish_aftercare_clinical_snapshot", { p_binding: p.bindingId, p_kind: p.kind, p_source: p.sourceId, p_source_version: p.sourceVersion, p_expected_version: p.expectedVersion, p_schedule: JSON.stringify(p.schedule), p_as_needed: p.asNeeded, p_request: p.requestId, p_confirmed: p.confirmed }), AftercareEventSchema, true);
 }
+
+// ── V2 (forward 237): radar and series. Read-only, audited in SQL; ordering only, never a diagnosis. ──
+const num = z.union([z.number(), z.string()]).transform(Number).pipe(z.number().finite());
+const when = z.union([z.string(), z.date()]).transform(v => (v instanceof Date ? v.toISOString() : v));
+export const RADAR_REASONS = ["mood_drop", "difficult_days", "sleep_drop", "missed_doses", "effects", "silence", "unread", "improving"] as const;
+const RadarRow = z.object({
+  patient_id: uuid, first_name: z.string(), last_name: z.string(), binding_id: uuid, last_signal_at: when.nullable(),
+  checkins_recent: num, checkins_baseline: num, mood_recent: num.nullable(), mood_baseline: num.nullable(), sleep_recent: num.nullable(), sleep_baseline: num.nullable(),
+  difficult_recent: num, doses_recorded: num, doses_missed: num, effects_recent: num, unread: num, days_silent: num.nullable(),
+  mood_trend: z.array(z.number().int().min(1).max(3).nullable()).nullable(), reasons: z.array(z.enum(RADAR_REASONS)), attention: num,
+}).passthrough();
+export type AftercareRadarRow = z.infer<typeof RadarRow>;
+/** Ranked by attention, then by the freshest signal. */
+export async function listAftercareRadar(days = 14): Promise<Result<AftercareRadarRow[]>> {
+  if (!z.number().int().min(7).max(30).safeParse(days).success) return invalid();
+  const rows = await checked(() => db().rpc("list_aftercare_radar", { p_days: days }), RadarRow);
+  return rows.ok ? ok([...rows.data].sort((a, b) => b.attention - a.attention || (b.last_signal_at ?? "").localeCompare(a.last_signal_at ?? ""))) : rows;
+}
+const SeriesDay = z.object({ day: z.string(), mood: z.number().int().min(1).max(3).nullable(), emotion: z.string().nullable(), sleep: num.nullable(), taken: num, missed: num });
+const Series = z.object({
+  patientId: uuid, bindingId: uuid, from: z.string(), to: z.string(), days: z.array(SeriesDay),
+  treatments: z.array(z.object({ objectId: uuid, name: z.string().nullable(), dose: z.string().nullable(), status: z.string().nullable(), version: z.number().int(), at: z.string() })),
+  effects: z.array(z.object({ at: when, text: z.string().nullable(), treatmentId: z.string().nullable() })),
+});
+export type AftercareSeries = z.infer<typeof Series>;
+export async function getAftercareSeries(patientId: string, days = 90): Promise<Result<AftercareSeries>> {
+  if (!uuid.safeParse(patientId).success || !z.number().int().min(14).max(180).safeParse(days).success) return invalid();
+  // A scalar jsonb gate comes back as the object itself (http adapter) or wrapped in its column (pg adapter).
+  const rows = await checked(() => db().rpc("get_aftercare_series", { p_patient: patientId, p_days: days }), z.union([Series, z.object({ get_aftercare_series: Series }).transform(v => v.get_aftercare_series)]), true);
+  return rows.ok ? ok(rows.data[0]!) : rows;
+}

@@ -51,6 +51,7 @@ export const RPC_AUTORISES: ReadonlySet<string> = new Set([
   "find_similar_patients",
   "flag_case_summary",
   "get_active_assistant_call",
+  "get_aftercare_series",
   "get_alexa_action_outcome",
   "get_alexa_case_summary",
   "get_alexa_summary_status",
@@ -94,6 +95,7 @@ export const RPC_AUTORISES: ReadonlySet<string> = new Set([
   "list_aftercare_bindings",
   "list_aftercare_clinical_sources",
   "list_aftercare_objects",
+  "list_aftercare_radar",
   "list_agenda",
   "list_amendments",
   "list_cabinet_events_since",
@@ -180,4 +182,4 @@ export const RELATIONS_AUTORISEES: Readonly<Record<string, readonly string[]>> =
 };
 
 /** Nombre d'entrées, pour que le contrôle de démarrage puisse le journaliser. */
-export const NB_RPC = 158;
+export const NB_RPC = 160;

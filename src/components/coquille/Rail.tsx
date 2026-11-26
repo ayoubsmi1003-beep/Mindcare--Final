@@ -90,6 +90,7 @@ const ECRANS_CONSTRUITS: readonly NomEcran[] = [
   "statistiques",
   "parametres",
   "jarvis",
+  "suivi",
 ];
 
 /**
