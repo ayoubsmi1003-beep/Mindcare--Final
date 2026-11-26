@@ -17,7 +17,7 @@ function lisse(points: readonly (readonly [number, number])[]): string {
   return d;
 }
 
-export function Etincelle({ valeurs, largeur = 120, hauteur = 30 }: { valeurs: readonly (number | null)[]; largeur?: number; hauteur?: number }): React.JSX.Element | null {
+export function Etincelle({ valeurs, largeur = 96, hauteur = 30 }: { valeurs: readonly (number | null)[]; largeur?: number; hauteur?: number }): React.JSX.Element | null {
   const pts = valeurs.map((v, i) => (v === null ? null : ([(i / Math.max(1, valeurs.length - 1)) * largeur, hauteur - 4 - ((v - 1) / 2) * (hauteur - 8)] as const))).filter((p): p is readonly [number, number] => p !== null);
   if (pts.length < 2) return <span className="suivi-etincelle-vide" aria-hidden="true" />;
   const dernier = pts[pts.length - 1]!;
@@ -36,10 +36,11 @@ export type Changement = { at: string; label: string };
 export function HumeurTraitement({ jours, changements }: { jours: readonly JourSerie[]; changements: readonly Changement[] }): React.JSX.Element {
   const id = useId().replace(/:/g, "");
   const [survol, setSurvol] = useState<number | null>(null);
-  const L = 760, H = 230, g = 36, d = 14, h = 22, b = 30;
+  const L = 560, H = 230, g = 58, d = 34, h = 26, b = 28;
   const x = (i: number) => g + (i / Math.max(1, jours.length - 1)) * (L - g - d);
   const yHumeur = (v: number) => h + (1 - (v - 1) / 2) * (H - h - b);
-  const ySommeil = (v: number) => h + (1 - Math.min(10, Math.max(3, v)) / 10) * (H - h - b) * 1.25 - 10;
+  // Sleep has its own hour scale (right axis, 4–9 h) so both curves stay readable.
+  const ySommeil = (v: number) => h + (1 - (Math.min(9, Math.max(4, v)) - 4) / 5) * (H - h - b);
   // Moyenne glissante sur 7 jours : lisse le bruit quotidien sans rien inventer (jours manquants ignorés).
   const glisse = (cle: "mood" | "sleep") => jours.map((_, i) => { const f = jours.slice(Math.max(0, i - 6), i + 1).map(j => j[cle]).filter((v): v is number => v !== null); return f.length >= 2 ? f.reduce((a, c) => a + c, 0) / f.length : null; });
   const humeur = glisse("mood"), sommeil = glisse("sleep");
@@ -57,11 +58,12 @@ export function HumeurTraitement({ jours, changements }: { jours: readonly JourS
           <linearGradient id={`a${id}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--suivi-ocean)" stopOpacity=".35" /><stop offset="1" stopColor="var(--suivi-ocean)" stopOpacity="0" /></linearGradient>
         </defs>
         {[1, 2, 3].map(v => <g key={v}><line x1={g} x2={L - d} y1={yHumeur(v)} y2={yHumeur(v)} stroke="var(--suivi-line)" strokeDasharray="3 5" /><text x={4} y={yHumeur(v) + 4} className="suivi-axe">{suivi.graphe.niveaux[v - 1]}</text></g>)}
+        {[5, 7, 9].map(v => <text key={v} x={L - 4} y={ySommeil(v) + 4} textAnchor="end" className="suivi-axe suivi-axe-sommeil">{v} h</text>)}
         {changements.map((c, k) => { const i = indexDe(c.at); if (i < 0) return null; return <g key={k} className="suivi-repere"><line x1={x(i)} x2={x(i)} y1={h - 6} y2={H - b} stroke="var(--suivi-lav-ink)" strokeWidth="1.5" strokeDasharray="4 4" /><rect x={x(i) - 4} y={h - 14} width="8" height="8" rx="2" fill="var(--suivi-lav-ink)" transform={`rotate(45 ${x(i)} ${h - 10})`} /><text x={Math.min(L - 120, x(i) + 8)} y={h - 4} className="suivi-repere-texte">{c.label}</text></g>; })}
         {aire && <path d={aire} fill={`url(#a${id})`} className="suivi-trace" />}
         {ptsS.length > 1 && <path d={lisse(ptsS)} fill="none" stroke="var(--suivi-sage-ink)" strokeWidth="2" strokeDasharray="2 6" strokeLinecap="round" opacity=".8" className="suivi-trace" />}
         {courbe && <path d={courbe} fill="none" stroke="var(--suivi-teal)" strokeWidth="3" strokeLinecap="round" className="suivi-trace" pathLength={1} />}
-        {jours.map((jj, i) => (i % 15 === 0 || i === jours.length - 1) && <text key={jj.day} x={x(i)} y={H - 8} textAnchor="middle" className="suivi-axe">{jj.day.slice(8, 10)}/{jj.day.slice(5, 7)}</text>)}
+        {jours.map((jj, i) => (i % 20 === 0 || i === jours.length - 1) && <text key={jj.day} x={x(i)} y={H - 8} textAnchor="middle" className="suivi-axe">{jj.day.slice(8, 10)}/{jj.day.slice(5, 7)}</text>)}
         {survol !== null && humeur[survol] !== null && <g><line x1={x(survol)} x2={x(survol)} y1={h} y2={H - b} stroke="var(--suivi-teal)" opacity=".25" /><circle cx={x(survol)} cy={yHumeur(humeur[survol]!)} r="6" fill="var(--suivi-card)" stroke="var(--suivi-teal)" strokeWidth="3" /></g>}
       </svg>
       {j && survol !== null && <figcaption className="suivi-bulle" style={{ left: `${(x(survol) / L) * 100}%` }}><strong>{j.day.slice(8, 10)}/{j.day.slice(5, 7)}</strong><span>{j.mood === null ? suivi.graphe.pasDePoint : suivi.graphe.niveaux[j.mood - 1]}</span>{j.sleep !== null && <span>{suivi.graphe.sommeil(j.sleep)}</span>}{j.taken + j.missed > 0 && <span>{suivi.graphe.prises(j.taken, j.taken + j.missed)}</span>}</figcaption>}

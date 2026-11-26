@@ -53,8 +53,9 @@ export function Suivi(): React.JSX.Element {
 
   const somme = (k: keyof AftercareRadarRow) => (lignes ?? []).reduce((a, r) => a + (typeof r[k] === "number" ? r[k] : 0), 0);
   const choisi = lignes?.find(r => r.patient_id === choix) ?? null;
-  const changements = (serie?.treatments ?? []).map(t => ({ at: t.at, label: suivi.graphe.changement(t.name ?? "", t.dose ?? "") }));
-  const dernier = changements.at(-1);
+  const changements = (serie?.treatments ?? []).map(t => ({ at: t.at, version: t.version, label: suivi.graphe.changement(t.name ?? "", t.dose ?? "") }));
+  // "Did it help?" only for a real change (version 2+), never for the first snapshot.
+  const dernier = changements.filter(c => c.version > 1).at(-1);
   const avantApres = (() => {
     if (!serie || !dernier) return null;
     const i = serie.days.findIndex(d => d.day >= dernier.at.slice(0, 10)); if (i < 0) return null;
