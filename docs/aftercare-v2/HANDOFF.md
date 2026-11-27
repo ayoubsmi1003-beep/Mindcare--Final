@@ -89,7 +89,7 @@ Real activation stays closed: `AFTERCARE_ENABLED=synthetic`, loopback-only trans
   - Home 8.5, check-in 9, medication 8.5, Mon fil 8.5, prep 8, doctor Suivi 8.5.
   - What is missing: a richer avatar/illustration set, tighter welcome-card spacing, and the doctor's 390 view (the PC app's rail stays visible).
 - **Not built (ranked "Next" in 01-VISION.md)**:
-  - the voice-note waveform, short-code/QR linking (Mon mois and the relapse plan are now built);
+  - short-code/QR linking (Mon mois, the relapse plan and the voice waveform are now built);
   - Alexa: the recap draft and the mission-prescription voice intent (the next-patient brief and the morning briefing are built);
   - (done since: the consultation « Suivi » tab with the pinned brief)
 - **Phone**: the radar plus read/reply with confirmation is written but **not compiled**. This PC has no JDK or Android SDK; installing one is a download that needs your OK. Replies are recorded through the gate, and the PC dispatches its outbox.
