@@ -93,6 +93,11 @@ BEGIN
    PERFORM 1 FROM app.aftercare_objects WHERE binding_id=b.id AND source='mindcare' AND aftercare_objects.object_id=(v_body->>'missionId')::uuid AND version=(v_body->>'missionVersion')::integer AND aftercare_objects.kind='mission' AND share_state='shared' AND aftercare_objects.body->>'status'='published';
    IF NOT FOUND THEN RAISE EXCEPTION 'AftercareUnavailable'; END IF;
   END IF;
+  -- A dose or an effect may only name a treatment this clinic published to this binding (security review 2026-11-27).
+  IF state='shared' AND kind IN ('adherence','adverse') AND nullif(v_body->>'treatmentId','') IS NOT NULL THEN
+   PERFORM 1 FROM app.aftercare_objects WHERE binding_id=b.id AND source='mindcare' AND aftercare_objects.kind='treatment' AND aftercare_objects.object_id::text=v_body->>'treatmentId';
+   IF NOT FOUND THEN RAISE EXCEPTION 'AftercareUnavailable'; END IF;
+  END IF;
   INSERT INTO app.aftercare_objects(binding_id,patient_id,cabinet_id,practitioner_id,object_id,source,kind,version,body,share_state,effective_at)
   VALUES(b.id,b.patient_id,b.cabinet_id,b.practitioner_id,v_object_id,'sanad',kind,greatest(v,coalesce(o.version,0)),v_body,state,effective)
   ON CONFLICT(binding_id,source,object_id) DO UPDATE SET version=excluded.version,body=excluded.body,share_state=excluded.share_state,effective_at=excluded.effective_at,read_by=NULL,read_at=NULL,updated_at=now();

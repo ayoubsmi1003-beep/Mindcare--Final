@@ -22,6 +22,11 @@ SELECT pg_temp.no($q$SELECT app.aftercare_validate_body('checkin','{"date":"2026
 -- An empty optional note is harmless and must never stall the patient's queue.
 SELECT app.aftercare_validate_body('checkin','{"date":"2026-11-20","mood":"calm","effects":""}','sanad');
 
+-- The treatment the doses refer to is one the clinic published to this binding (doses may only name such a treatment).
+INSERT INTO app.aftercare_objects(binding_id,patient_id,cabinet_id,practitioner_id,object_id,source,kind,version,body,share_state,effective_at,approved_by,approved_at)
+SELECT b.id,b.patient_id,b.cabinet_id,b.practitioner_id,'b8000000-0000-4000-8000-000000000001','mindcare','treatment',1,'{"name":"Synthetic","dose":"10 mg","status":"active"}','shared',now()-interval '60 days',b.practitioner_id,now()-interval '60 days'
+FROM app.aftercare_bindings b WHERE b.id='b3000000-0000-4000-8000-000000000001';
+
 -- Transport ingests 6 weeks of baseline (calm, 7.5 h) then 10 days of decline (difficult, 5 h, missed doses, one effect).
 SET LOCAL ROLE mindcare_app;
 DO $$ DECLARE i integer; today date=(now() AT TIME ZONE 'Africa/Algiers')::date; BEGIN
@@ -33,6 +38,8 @@ DO $$ DECLARE i integer; today date=(now() AT TIME ZONE 'Africa/Algiers')::date;
  PERFORM app.ingest_aftercare_event('b0000000-0000-4000-8000-000000000001',pg_temp.env('adverse','{"text":"Synthetic drowsiness in the morning","treatmentId":"b8000000-0000-4000-8000-000000000001"}'));
 END $$;
 SELECT pg_temp.no($q$SELECT app.ingest_aftercare_event('b0000000-0000-4000-8000-000000000001',pg_temp.env('vitals','{"date":"2026-11-20"}'))$q$,'P0001');
+-- A dose naming a treatment this clinic never published to the binding is refused.
+SELECT pg_temp.no($q$SELECT app.ingest_aftercare_event('b0000000-0000-4000-8000-000000000001',pg_temp.env('adherence',jsonb_build_object('treatmentId','b8000000-0000-4000-8000-0000000000ff','treatmentVersion',1,'scheduledAt','2026-11-20T08:00:00Z','status','taken')))$q$,'P0001');
 SELECT pg_temp.no($q$SELECT app.list_aftercare_radar(14)$q$,'42501');
 RESET ROLE;
 
