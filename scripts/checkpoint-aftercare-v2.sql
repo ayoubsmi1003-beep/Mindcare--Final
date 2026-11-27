@@ -17,6 +17,10 @@ SELECT pg_temp.no($q$SELECT app.aftercare_validate_body('checkin','{"date":"2026
 SELECT pg_temp.no($q$SELECT app.aftercare_validate_body('adherence','{"treatmentId":"b8000000-0000-4000-8000-000000000001","treatmentVersion":1,"status":"maybe"}','sanad')$q$,'P0001');
 SELECT pg_temp.no($q$SELECT app.aftercare_validate_body('adverse','{"text":"x","diagnosis":"y"}','sanad')$q$,'P0001');
 SELECT pg_temp.no($q$SELECT app.aftercare_validate_body('checkin','{"date":"2026-11-20"}','mindcare')$q$,'P0001');
+SELECT pg_temp.no($q$SELECT app.aftercare_validate_body('checkin','{"date":"2026-02-30","mood":"calm"}','sanad')$q$,'P0001');
+SELECT pg_temp.no($q$SELECT app.aftercare_validate_body('checkin','{"date":"2026-11-20"}','sanad')$q$,'P0001');
+-- An empty optional note is harmless and must never stall the patient's queue.
+SELECT app.aftercare_validate_body('checkin','{"date":"2026-11-20","mood":"calm","effects":""}','sanad');
 
 -- Transport ingests 6 weeks of baseline (calm, 7.5 h) then 10 days of decline (difficult, 5 h, missed doses, one effect).
 SET LOCAL ROLE mindcare_app;
@@ -24,6 +28,8 @@ DO $$ DECLARE i integer; today date=(now() AT TIME ZONE 'Africa/Algiers')::date;
  FOR i IN 15..50 LOOP PERFORM app.ingest_aftercare_event('b0000000-0000-4000-8000-000000000001',pg_temp.env('checkin',jsonb_build_object('date',(today-i)::text,'mood','calm','emotion','calm','sleepHours',7.5),gen_random_uuid(),now()-make_interval(days=>i))); END LOOP;
  FOR i IN 0..9 LOOP PERFORM app.ingest_aftercare_event('b0000000-0000-4000-8000-000000000001',pg_temp.env('checkin',jsonb_build_object('date',(today-i)::text,'mood','difficult','emotion','sad','sleepHours',5,'contextTags',jsonb_build_array('work')),gen_random_uuid(),now()-make_interval(days=>i))); END LOOP;
  FOR i IN 1..3 LOOP PERFORM app.ingest_aftercare_event('b0000000-0000-4000-8000-000000000001',pg_temp.env('adherence',jsonb_build_object('treatmentId','b8000000-0000-4000-8000-000000000001','treatmentVersion',1,'scheduledAt',to_char((now()-make_interval(days=>i)) AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"'),'status','forgotten'))); END LOOP;
+ -- The same dose recorded twice (two revisions/objects) counts once.
+ PERFORM app.ingest_aftercare_event('b0000000-0000-4000-8000-000000000001',pg_temp.env('adherence',jsonb_build_object('treatmentId','b8000000-0000-4000-8000-000000000001','treatmentVersion',1,'scheduledAt',to_char((now()-make_interval(days=>1)) AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"'),'status','forgotten')));
  PERFORM app.ingest_aftercare_event('b0000000-0000-4000-8000-000000000001',pg_temp.env('adverse','{"text":"Synthetic drowsiness in the morning","treatmentId":"b8000000-0000-4000-8000-000000000001"}'));
 END $$;
 SELECT pg_temp.no($q$SELECT app.ingest_aftercare_event('b0000000-0000-4000-8000-000000000001',pg_temp.env('vitals','{"date":"2026-11-20"}'))$q$,'P0001');
@@ -44,6 +50,7 @@ CREATE TEMP TABLE series AS SELECT app.get_aftercare_series('b2000000-0000-4000-
 SELECT pg_temp.ok((SELECT jsonb_array_length(s->'days')=30 FROM series),'30 daily points');
 SELECT pg_temp.ok((SELECT (s->'days'->-1->>'mood')::integer=1 AND (s->'days'->-1->>'sleep')::numeric=5 FROM series),'today is the patient''s own value');
 SELECT pg_temp.ok((SELECT jsonb_array_length(s->'effects')>=1 FROM series),'effects listed');
+SELECT pg_temp.ok((SELECT count(*) FROM app.list_aftercare_objects('b2000000-0000-4000-8000-000000000001',50,0) WHERE kind IN ('checkin','adherence'))=0,'patient-file list is not flooded by daily signals');
 SELECT pg_temp.no($q$SELECT app.get_aftercare_series('b2000000-0000-4000-8000-0000000000ff',30)$q$,'P0001');
 RESET ROLE;
 SELECT pg_temp.ok((SELECT count(*) FROM audit.log)>current_setting('v2.audit_before')::bigint,'radar and series reads are audited');

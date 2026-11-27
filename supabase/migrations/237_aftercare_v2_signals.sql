@@ -19,7 +19,9 @@ BEGIN
   IF p_kind='checkin' THEN
    IF NOT p_body?'date' OR jsonb_typeof(p_body->'date')<>'string' OR p_body->>'date' !~ '^\d{4}-\d{2}-\d{2}$'
       OR EXISTS(SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x NOT IN ('date','mood','anxiety','stress','energy','sleepHours','sleepQuality','emotion','intensity','contextTags','effects','note')) THEN RAISE EXCEPTION 'AftercareInvalidBody'; END IF;
-   PERFORM (p_body->>'date')::date;
+   BEGIN PERFORM (p_body->>'date')::date; EXCEPTION WHEN others THEN RAISE EXCEPTION 'AftercareInvalidBody'; END;
+   -- A check-in carries at least one signal besides its date.
+   IF NOT p_body ?| ARRAY['mood','anxiety','stress','energy','sleepHours','sleepQuality','emotion','intensity','contextTags','effects','note'] THEN RAISE EXCEPTION 'AftercareInvalidBody'; END IF;
    IF p_body?'mood' AND (jsonb_typeof(p_body->'mood')<>'string' OR p_body->>'mood' NOT IN ('difficult','mixed','calm')) THEN RAISE EXCEPTION 'AftercareInvalidBody'; END IF;
    FOREACH k IN ARRAY ARRAY['anxiety','stress','energy'] LOOP
     IF p_body?k AND (jsonb_typeof(p_body->k)<>'string' OR p_body->>k NOT IN ('low','medium','high')) THEN RAISE EXCEPTION 'AftercareInvalidBody'; END IF;
@@ -35,7 +37,7 @@ BEGIN
     END LOOP;
    END IF;
    FOREACH k IN ARRAY ARRAY['effects','note'] LOOP
-    IF p_body?k AND (jsonb_typeof(p_body->k)<>'string' OR length(btrim(p_body->>k)) NOT BETWEEN 1 AND 6000) THEN RAISE EXCEPTION 'AftercareInvalidBody'; END IF;
+    IF p_body?k AND (jsonb_typeof(p_body->k)<>'string' OR length(p_body->>k)>6000) THEN RAISE EXCEPTION 'AftercareInvalidBody'; END IF;
    END LOOP;
   ELSIF p_kind='adherence' THEN
    IF NOT p_body?&ARRAY['treatmentId','treatmentVersion','status']
@@ -47,7 +49,7 @@ BEGIN
     IF jsonb_typeof(p_body->'scheduledAt')<>'string' OR p_body->>'scheduledAt' !~ '(Z|[+-]\d{2}:\d{2})$' THEN RAISE EXCEPTION 'AftercareInvalidBody'; END IF;
     PERFORM (p_body->>'scheduledAt')::timestamptz;
    END IF;
-   IF p_body?'reason' AND (jsonb_typeof(p_body->'reason')<>'string' OR length(btrim(p_body->>'reason')) NOT BETWEEN 1 AND 6000) THEN RAISE EXCEPTION 'AftercareInvalidBody'; END IF;
+   IF p_body?'reason' AND (jsonb_typeof(p_body->'reason')<>'string' OR length(p_body->>'reason')>6000) THEN RAISE EXCEPTION 'AftercareInvalidBody'; END IF;
   ELSE
    IF NOT p_body?'text' OR jsonb_typeof(p_body->'text')<>'string' OR length(btrim(p_body->>'text')) NOT BETWEEN 1 AND 6000
       OR EXISTS(SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x NOT IN ('text','treatmentId')) THEN RAISE EXCEPTION 'AftercareInvalidBody'; END IF;
@@ -115,6 +117,8 @@ BEGIN
   patient_id=p.id; first_name=p.first_name; last_name=p.last_name; binding_id=r.id;
   -- One scan of this binding's shared signals (RLS evaluated once per row); every figure below reads from it.
   WITH obj AS MATERIALIZED (SELECT o.kind,o.body,o.effective_at,o.updated_at,o.read_at FROM app.aftercare_objects o WHERE o.binding_id=r.id AND o.source='sanad' AND o.share_state='shared'),
+  -- One dose = one (treatment, scheduled time): re-recording it never counts twice.
+  dz AS (SELECT DISTINCT ON (obj.body->>'treatmentId',obj.body->>'scheduledAt') obj.body,obj.effective_at FROM obj WHERE obj.kind='adherence' ORDER BY obj.body->>'treatmentId',obj.body->>'scheduledAt',obj.updated_at DESC),
   c AS (SELECT DISTINCT ON (obj.body->>'date') (obj.body->>'date')::date AS day,CASE obj.body->>'mood' WHEN 'difficult' THEN 1 WHEN 'mixed' THEN 2 WHEN 'calm' THEN 3 END AS mood,
          CASE WHEN jsonb_typeof(obj.body->'sleepHours')='number' THEN (obj.body->>'sleepHours')::numeric END AS sleep,obj.body?'effects' AS eff
         FROM obj WHERE obj.kind='checkin' AND (obj.body->>'date')::date>today-56 AND (obj.body->>'date')::date<=today ORDER BY obj.body->>'date',obj.updated_at DESC)
@@ -123,9 +127,9 @@ BEGIN
          (SELECT round(avg(c.sleep),1) FROM c WHERE c.day>today-d),(SELECT round(avg(c.sleep),1) FROM c WHERE c.day<=today-d),
          (SELECT count(*) FROM c WHERE c.day>today-d AND c.mood=1),
          (SELECT count(*) FROM c WHERE c.day>today-d AND c.eff)+(SELECT count(*) FROM obj WHERE obj.kind='adverse' AND obj.effective_at>=since),
-         (SELECT max(c.day) FROM c),
-         (SELECT count(*) FROM obj WHERE obj.kind='adherence' AND coalesce((obj.body->>'scheduledAt')::timestamptz,obj.effective_at)>=since),
-         (SELECT count(*) FROM obj WHERE obj.kind='adherence' AND obj.body->>'status' IN ('forgotten','not_taken') AND coalesce((obj.body->>'scheduledAt')::timestamptz,obj.effective_at)>=since),
+         (SELECT max((obj.body->>'date')::date) FROM obj WHERE obj.kind='checkin'),
+         (SELECT count(*) FROM dz WHERE coalesce((dz.body->>'scheduledAt')::timestamptz,dz.effective_at)>=since),
+         (SELECT count(*) FROM dz WHERE dz.body->>'status' IN ('forgotten','not_taken') AND coalesce((dz.body->>'scheduledAt')::timestamptz,dz.effective_at)>=since),
          (SELECT count(*) FROM obj WHERE obj.read_at IS NULL AND obj.kind NOT IN ('checkin','adherence')),
          (SELECT max(obj.effective_at) FROM obj),
          (SELECT jsonb_agg(c2.mood ORDER BY g.day) FROM generate_series(today-13,today,interval '1 day') AS g(day) LEFT JOIN c c2 ON c2.day=g.day::date)
@@ -160,7 +164,8 @@ BEGIN
  WITH obj AS MATERIALIZED (SELECT o.kind,o.body,o.effective_at,o.updated_at FROM app.aftercare_objects o WHERE o.binding_id=b AND o.source='sanad' AND o.share_state='shared' AND o.kind IN ('checkin','adherence')),
  c AS (SELECT DISTINCT ON (obj.body->>'date') (obj.body->>'date')::date AS day,CASE obj.body->>'mood' WHEN 'difficult' THEN 1 WHEN 'mixed' THEN 2 WHEN 'calm' THEN 3 END AS mood,obj.body->>'emotion' AS emotion,
    CASE WHEN jsonb_typeof(obj.body->'sleepHours')='number' THEN (obj.body->>'sleepHours')::numeric END AS sleep FROM obj WHERE obj.kind='checkin' ORDER BY obj.body->>'date',obj.updated_at DESC),
- a AS (SELECT (coalesce((obj.body->>'scheduledAt')::timestamptz,obj.effective_at) AT TIME ZONE 'Africa/Algiers')::date AS day,count(*) FILTER(WHERE obj.body->>'status'='taken') AS taken,count(*) FILTER(WHERE obj.body->>'status' IN ('forgotten','not_taken')) AS missed FROM obj WHERE obj.kind='adherence' GROUP BY 1)
+ dz AS (SELECT DISTINCT ON (obj.body->>'treatmentId',obj.body->>'scheduledAt') obj.body,obj.effective_at FROM obj WHERE obj.kind='adherence' ORDER BY obj.body->>'treatmentId',obj.body->>'scheduledAt',obj.updated_at DESC),
+ a AS (SELECT (coalesce((dz.body->>'scheduledAt')::timestamptz,dz.effective_at) AT TIME ZONE 'Africa/Algiers')::date AS day,count(*) FILTER(WHERE dz.body->>'status'='taken') AS taken,count(*) FILTER(WHERE dz.body->>'status' IN ('forgotten','not_taken')) AS missed FROM dz GROUP BY 1)
  SELECT jsonb_agg(jsonb_build_object('day',g.day::date,'mood',c.mood,'emotion',c.emotion,'sleep',c.sleep,'taken',coalesce(a.taken,0),'missed',coalesce(a.missed,0)) ORDER BY g.day) INTO out_days
  FROM generate_series(today-d+1,today,interval '1 day') AS g(day) LEFT JOIN c ON c.day=g.day::date LEFT JOIN a ON a.day=g.day::date;
  SELECT coalesce(jsonb_agg(jsonb_build_object('objectId',e.object_id,'name',e.envelope#>>'{object,body,name}','dose',e.envelope#>>'{object,body,dose}','status',e.envelope#>>'{object,body,status}','version',(e.envelope->>'version')::integer,'at',e.envelope->>'effectiveAt') ORDER BY e.envelope->>'effectiveAt'),'[]')
@@ -168,6 +173,14 @@ BEGIN
  SELECT coalesce(jsonb_agg(jsonb_build_object('at',o.effective_at,'text',coalesce(o.body->>'text',o.body->>'effects'),'treatmentId',o.body->>'treatmentId') ORDER BY o.effective_at DESC),'[]') INTO out_effects
  FROM app.aftercare_objects o WHERE o.binding_id=b AND o.source='sanad' AND o.share_state='shared' AND (o.kind='adverse' OR (o.kind='checkin' AND o.body?'effects')) AND o.effective_at>=(today-d+1)::timestamp AT TIME ZONE 'Africa/Algiers';
  RETURN jsonb_build_object('patientId',p.id,'bindingId',b,'from',today-d+1,'to',today,'days',coalesce(out_days,'[]'),'treatments',out_treatments,'effects',out_effects);
+END $$;
+
+-- 2c. The patient-file list (227) keeps its contract but no longer pages through daily signals: they are read in Suivi.
+CREATE OR REPLACE FUNCTION app.list_aftercare_objects(p_patient uuid,p_limit integer DEFAULT 25,p_offset integer DEFAULT 0)
+RETURNS SETOF app.aftercare_objects LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app AS $$
+BEGIN
+ PERFORM app.get_patient(p_patient);
+ RETURN QUERY SELECT o.* FROM app.aftercare_objects o JOIN app.aftercare_bindings b ON b.id=o.binding_id WHERE o.patient_id=p_patient AND b.revoked_at IS NULL AND o.share_state='shared' AND o.kind NOT IN ('checkin','adherence') ORDER BY o.updated_at DESC,o.id LIMIT least(greatest(coalesce(p_limit,25),1),50) OFFSET greatest(coalesce(p_offset,0),0);
 END $$;
 
 ALTER FUNCTION app.list_aftercare_radar(integer) OWNER TO app_gatekeeper;
