@@ -46,6 +46,16 @@ export const suivi = {
     dossier: "Ouvrir son espace Aftercare", mission: "Prescrire une mission",
     choisir: "Choisissez un patient dans le radar.",
   },
+  consultation: {
+    aucun: "Pas de suivi Aftercare lié pour ce patient.",
+    depuis: "14 derniers jours, comparés à ses 4 semaines d’avant",
+    brief: "Avant ma séance — envoyé par le patient",
+    pasDeBrief: "Pas de brief envoyé pour cette séance.",
+    ouvrir: "Ouvrir le brief (lecture tracée)",
+    mieux: "Ce qui s’est amélioré :",
+    difficile: "Ce qui a été difficile :",
+    separe: "Soumission du patient, séparée du dossier officiel. Cocher une question ne l’enregistre pas.",
+  },
   grille: { titre: "Régularité des prises · 13 semaines", rien: "rien de noté" },
   heures: (iso: string) => new Intl.DateTimeFormat("fr-DZ", { timeZone: "Africa/Algiers", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso)),
 } as const;

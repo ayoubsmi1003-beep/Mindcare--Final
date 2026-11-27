@@ -19,6 +19,7 @@ import { ApercuPatient } from "@/components/consultation/cockpit/ApercuPatient";
 import { DepuisDerniere } from "@/components/consultation/cockpit/DepuisDerniere";
 import { dateCivile } from "@/components/patients/format";
 import { PanneauTraitements } from "@/components/patients/PanneauTraitements";
+import { SuiviConsultation } from "@/components/suivi/SuiviConsultation";
 import { fr } from "@/i18n/fr";
 import { frConsultationCockpit } from "@/i18n/consultation-cockpit";
 import type { PatientWorkspace } from "@/services/patients";
@@ -78,7 +79,7 @@ function AppercuTraitement({
   );
 }
 
-type OngletRail = "apercu" | "seances" | "traitements" | "echelles";
+type OngletRail = "apercu" | "seances" | "traitements" | "echelles" | "suivi";
 
 /**
  * Le tiroir patient — un contexte à la demande, pas une pile de cartes.
@@ -149,6 +150,7 @@ export function RailContexte({
                   { cle: "rail-seances", libelle: t.seances },
                   { cle: "rail-traitements", libelle: t.traitements },
                   { cle: "rail-echelles", libelle: t.echelles },
+                  { cle: "rail-suivi", libelle: t.suivi },
                 ]}
                 actif={`rail-${onglet}`}
                 onChanger={(cle) => setOnglet(cle.slice(5) as OngletRail)}
@@ -179,6 +181,12 @@ export function RailContexte({
                       <EtatVide message={cockpit.contexteInaccessible} icone="traitements" />
                     ) : (
                       <AppercuTraitement dossier={dossier} patientId={patientId} onRefresh={onReessayer} />
+                    )
+                  ) : onglet === "suivi" ? (
+                    patientId === null ? (
+                      <EtatVide message={cockpit.contexteInaccessible} icone="patients" />
+                    ) : (
+                      <SuiviConsultation patientId={patientId} />
                     )
                   ) : (
                     <div className="flex flex-col gap-3">
