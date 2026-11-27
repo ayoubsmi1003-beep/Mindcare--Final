@@ -5,7 +5,8 @@
  * l'ouverture explicite (read_aftercare_object = lecture humaine tracée). Les cases cochées restent locales.
  */
 import { useEffect, useState } from "react";
-import { getAftercareSeries, listAftercareObjects, readAftercareObject, type AftercareSeries } from "@/services/aftercare";
+import { getAftercareSeries, listAftercareObjects, publishAftercareObject, readAftercareObject, type AftercareSeries } from "@/services/aftercare";
+import { transmettreAftercare } from "@/services/db/http";
 import type { AftercareObject } from "@/services/aftercare-contracts";
 import { suivi } from "@/i18n/suivi";
 import { HumeurTraitement, Delta } from "./Graphes";
@@ -17,6 +18,17 @@ export function SuiviConsultation({ patientId }: { readonly patientId: string })
   const [etat, setEtat] = useState<Etat | null>(null);
   const [ouvert, setOuvert] = useState<AftercareObject | null>(null);
   const [coches, setCoches] = useState<Record<number, boolean>>({});
+  // Recap: written by the doctor, published only after the explicit confirmation; one request id per draft so a retry never sends twice.
+  const [recap, setRecap] = useState(""), [confirme, setConfirme] = useState(false), [envoi, setEnvoi] = useState<"idle" | "busy" | "sent" | "error">("idle");
+  const [ids] = useState(() => ({ objet: crypto.randomUUID(), requete: crypto.randomUUID() }));
+  async function publier(bindingId: string): Promise<void> {
+    if (!confirme || !recap.trim()) return;
+    setEnvoi("busy");
+    const r = await publishAftercareObject({ bindingId, objectId: ids.objet, expectedVersion: 0, requestId: ids.requete, confirmed: true, publication: { kind: "doctorNote", body: { text: recap.trim(), status: "published" } } });
+    if (!r.ok) { setEnvoi("error"); return; }
+    await transmettreAftercare(patientId);
+    setEnvoi("sent");
+  }
   useEffect(() => {
     let actif = true;
     void Promise.all([getAftercareSeries(patientId, 90), listAftercareObjects(patientId, 50, 0)]).then(([s, o]) => {
@@ -50,6 +62,13 @@ export function SuiviConsultation({ patientId }: { readonly patientId: string })
           {questions.length > 0 && <ul className="suivi-questions">{questions.map((q, i) => <li key={i}><label><input type="checkbox" checked={coches[i] === true} onChange={e => setCoches(c => ({ ...c, [i]: e.target.checked }))} /><span>{q}</span></label></li>)}</ul>}
           <p className="suivi-muet">{suivi.consultation.separe}</p>
         </div>}
+      <h3>{suivi.consultation.recap}</h3>
+      {envoi === "sent" ? <p className="suivi-muet">{suivi.consultation.recapEnvoye}</p> : <div className="suivi-brief">
+        <textarea className="suivi-recap" rows={4} maxLength={6000} value={recap} placeholder={suivi.consultation.recapAide} onChange={e => { setRecap(e.target.value); setConfirme(false); }} />
+        <label className="suivi-confirme"><input type="checkbox" checked={confirme} onChange={e => setConfirme(e.target.checked)} /><span>{suivi.consultation.recapConfirme}</span></label>
+        <button type="button" className="suivi-bouton" disabled={!confirme || !recap.trim() || envoi === "busy"} onClick={() => void publier(s.bindingId)}>{suivi.consultation.recapEnvoyer}</button>
+        {envoi === "error" && <p role="alert" className="suivi-muet">{suivi.erreur}</p>}
+      </div>}
     </div>
   );
 }

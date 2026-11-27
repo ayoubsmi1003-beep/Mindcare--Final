@@ -76,3 +76,7 @@ path.suivi-trace[pathLength]{stroke-dasharray:1;stroke-dashoffset:1;animation:su
 .suivi-questions label{display:flex;gap:8px;align-items:flex-start;font-size:14px;cursor:pointer}
 .suivi-questions input{width:18px;height:18px;accent-color:var(--suivi-teal);margin-top:2px}
 .suivi-questions input:checked+span{text-decoration:line-through;color:var(--suivi-muted)}
+.suivi-recap{width:100%;border-radius:14px;border:1px solid var(--suivi-line);background:var(--suivi-card);color:var(--suivi-ink);padding:10px 12px;font:inherit;resize:vertical}
+.suivi-confirme{display:flex;gap:8px;align-items:flex-start;font-size:13px;cursor:pointer}.suivi-confirme input{accent-color:var(--suivi-teal);width:18px;height:18px}
+.suivi-bouton:disabled{opacity:.45;cursor:not-allowed}
+button.suivi-bouton{border:0;cursor:pointer;font:inherit;font-weight:650}
