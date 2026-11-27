@@ -61,5 +61,17 @@ SET LOCAL ROLE authenticated;
 SELECT pg_temp.ok((SELECT count(*) FROM app.list_aftercare_radar(14))=0,'reception sees no radar row');
 SELECT pg_temp.no($q$SELECT app.get_aftercare_series('b2000000-0000-4000-8000-000000000001',30)$q$,'P0001');
 RESET ROLE;
+
+-- Practitioner isolation: another practitioner of the same cabinet, then an owner of another cabinet, see nothing.
+SELECT set_config('request.jwt.claim.sub','b1000000-0000-4000-8000-000000000002',true);
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.ok((SELECT count(*) FROM app.list_aftercare_radar(14))=0,'other practitioner sees no radar row');
+SELECT pg_temp.no($q$SELECT app.get_aftercare_series('b2000000-0000-4000-8000-000000000001',30)$q$,'P0001');
+RESET ROLE;
+SELECT set_config('request.jwt.claim.sub','b1000000-0000-4000-8000-000000000004',true);
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.ok((SELECT count(*) FROM app.list_aftercare_radar(14))=0,'foreign cabinet sees no radar row');
+SELECT pg_temp.no($q$SELECT app.get_aftercare_series('b2000000-0000-4000-8000-000000000001',30)$q$,'P0001');
+RESET ROLE;
 SELECT 'AFTERCARE V2 CHECKPOINT PASS';
 ROLLBACK;
