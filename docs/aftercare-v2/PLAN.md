@@ -38,9 +38,11 @@ The owner runs this autonomously: no gates, and the references decide the look.
 - Consultation « Suivi » tab: own 14-day comparison, mood × treatment curve, brief opened through the read gate with checkable questions, and the doctor-written recap (confirmed, then published + dispatched).
 - Alexa: « qui a besoin de moi », « messages non lus », « prépare-moi ma prochaine patiente », « mon briefing du matin » (deterministic, exact sentences, 266/266 eval).
 - Patient: Mon signal d'alerte (relapse plan), Mon mois (stories), live voice waveform.
+- Voice: « Dicter » on the recap and on the mission title and instructions (local faster-whisper), then confirmation before sending. Kokoro → Whisper round trip, word recall 1.0.
+- Patient app: Home server-rendered, the Arabic font only for Arabic text. Lighthouse: LCP 4.3–4.9 s, perf 48–65 (still below 85: hydration blocking time).
 
-## Blocked on an owner decision (not coded)
-- QR / short-code linking: needs either a QR library (new dependency) or a new Sanad bridge action + link-code table (schema change). Today the doctor still types the portal account id in « Vérifier une liaison ».
-- Alexa voice drafting (recap, « prescris la mission sommeil ») : needs new Jarvis write action types in the registry (enum/schema change, rule 9) — the doctor-side confirmed recap and mission publication already exist.
-- Phone build: JDK 17 + Android SDK download.
-- Lighthouse mobile score: needs the lighthouse package download.
+## Owner decisions 2026-11-27
+- QR / short-code linking: dropped for now.
+- Voice drafting by the doctor: done through « Dicter » (no new Jarvis write action type needed).
+- Lighthouse: measured (above). 85 needs a structural split of the patient shell.
+- Phone build: allowed, but this session's downloads are blocked by the project's network guard. `E:MindCare	oolsinstaller-android.ps1` installs JDK 17 + the Android SDK when run by hand; the build resumes as soon as `E:MindCare	oolsINSTALL-OK.txt` exists.

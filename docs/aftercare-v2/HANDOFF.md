@@ -89,11 +89,19 @@ Real activation stays closed: `AFTERCARE_ENABLED=synthetic`, loopback-only trans
   - Home 8.5, check-in 9, medication 8.5, Mon fil 8.5, prep 8, doctor Suivi 8.5.
   - What is missing: a richer avatar/illustration set, tighter welcome-card spacing, and the doctor's 390 view (the PC app's rail stays visible).
 - **Not built (ranked "Next" in 01-VISION.md)**:
-  - short-code/QR linking (Mon mois, the relapse plan and the voice waveform are now built);
-  - Alexa: drafting the recap by voice and the mission-prescription voice intent (the doctor-written recap with confirmation, the next-patient brief and the morning briefing are built);
+  - short-code/QR linking: **dropped for now by the owner (2026-11-27)**. The doctor still types the portal account id in « Vérifier une liaison »;
+  - an Alexa write intent for the recap/mission (« prescris la mission sommeil »): it would need new Jarvis action types (rule 9). The owner's ask, voice drafting, is met instead by « Dicter » on the recap and mission fields, with on-screen confirmation before sending;
   - (done since: the consultation « Suivi » tab with the pinned brief)
 - **Phone**: the radar plus read/reply with confirmation is written but **not compiled**. This PC has no JDK or Android SDK; installing one is a download that needs your OK. Replies are recorded through the gate, and the PC dispatches its outbox.
-- **Lighthouse mobile** (built patient app, synthetic session; reports in `docs/aftercare-v2/lighthouse/`): performance 50–63, accessibility 96–100, CLS about 0. **Below the 85 target.** Total blocking time dropped (lazy screens, no per-card blur), but LCP stays around 4.5 s because the app renders on the client after its session fetch. Reaching 85 means server-rendering Home: a structural change, not a tweak.
+- **Lighthouse mobile** (built patient app, synthetic session, 2026-11-27; reports in `docs/aftercare-v2/lighthouse/`):
+  | Screen | Perf | LCP | TBT | CLS |
+  |---|---|---|---|---|
+  | home | 53 | 4.5 s | 2,220 ms | 0.009 |
+  | checkin | 65 | 4.3 s | 810 ms | 0 |
+  | treatment | 53 | 4.5 s | 2,630 ms | 0.015 |
+  | thread | 48 | 4.9 s | 4,010 ms | 0.065 |
+
+  Accessibility 96–100. **Below the 85 target.** Done: lazy screens, Home server-rendered (first paint no longer waits for the session fetch), entrances visible on first paint, and the Arabic font fetched only for Arabic text (it was 845 KB on French pages). LCP went from 6.4 s to 4.5 s on Home. What is left is hydration cost: 0.8–4 s of blocking time under Lighthouse's 4× CPU throttle, varying a lot between runs on this PC. The next levers are structural: split the patient shell into server components and keep `motion` off the first screen.
 - **Not measured**: the full Sanad Playwright suite under the new UI (the older scripts target the old selectors and need updating).
 - **Voice**: « Dicter » works on the consultation recap and on the mission fields (local faster-whisper, nothing leaves the PC). Verified with `scripts/aftercare-voice-roundtrip.mjs` (word recall 1.0) and through the real button with a fake microphone.
 - **Pre-existing gap, left alone (out of scope)**: the doctor's patient-file aftercare tab shows in every build without an env gate.
