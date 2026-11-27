@@ -93,5 +93,7 @@ Real activation stays closed: `AFTERCARE_ENABLED=synthetic`, loopback-only trans
   - Alexa: drafting the recap by voice and the mission-prescription voice intent (the doctor-written recap with confirmation, the next-patient brief and the morning briefing are built);
   - (done since: the consultation « Suivi » tab with the pinned brief)
 - **Phone**: the radar plus read/reply with confirmation is written but **not compiled**. This PC has no JDK or Android SDK; installing one is a download that needs your OK. Replies are recorded through the gate, and the PC dispatches its outbox.
-- **Not measured**: Lighthouse mobile score (not run), and the full Sanad Playwright suite under the new UI (the older scripts target the old selectors and need updating).
+- **Lighthouse mobile** (built patient app, synthetic session; reports in `docs/aftercare-v2/lighthouse/`): performance 50–63, accessibility 96–100, CLS about 0. **Below the 85 target.** Total blocking time dropped (lazy screens, no per-card blur), but LCP stays around 4.5 s because the app renders on the client after its session fetch. Reaching 85 means server-rendering Home: a structural change, not a tweak.
+- **Not measured**: the full Sanad Playwright suite under the new UI (the older scripts target the old selectors and need updating).
+- **Voice**: « Dicter » works on the consultation recap and on the mission fields (local faster-whisper, nothing leaves the PC). Verified with `scripts/aftercare-voice-roundtrip.mjs` (word recall 1.0) and through the real button with a fake microphone.
 - **Pre-existing gap, left alone (out of scope)**: the doctor's patient-file aftercare tab shows in every build without an env gate.
