@@ -90,7 +90,7 @@ Real activation stays closed: `AFTERCARE_ENABLED=synthetic`, loopback-only trans
   - What is missing: a richer avatar/illustration set, tighter welcome-card spacing, and the doctor's 390 view (the PC app's rail stays visible).
 - **Not built (ranked "Next" in 01-VISION.md)**:
   - the voice-note waveform, short-code/QR linking (Mon mois and the relapse plan are now built);
-  - Alexa « prépare-moi ma prochaine patiente », the recap draft, the morning briefing, and the mission-prescription voice intent;
+  - Alexa: the recap draft, the morning briefing and the mission-prescription voice intent (« prépare-moi ma prochaine patiente » is built);
   - (done since: the consultation « Suivi » tab with the pinned brief)
 - **Phone**: the radar plus read/reply with confirmation is written but **not compiled**. This PC has no JDK or Android SDK; installing one is a download that needs your OK. Replies are recorded through the gate, and the PC dispatches its outbox.
 - **Not measured**: Lighthouse mobile score (not run), and the full Sanad Playwright suite under the new UI (the older scripts target the old selectors and need updating).
