@@ -27,10 +27,10 @@
 .suivi-avatar.grand{flex-basis:52px;height:52px;font-size:17px}
 .suivi-raisons{display:flex;flex-wrap:wrap;gap:4px}
 .raison{font-size:11.5px;font-weight:650;padding:3px 8px;border-radius:999px;background:var(--suivi-page);color:var(--suivi-muted);white-space:nowrap}
-.r-mood_drop,.r-difficult_days{background:var(--suivi-coral);color:var(--suivi-teal)}.r-sleep_drop,.r-silence{background:var(--suivi-ocean-soft);color:var(--suivi-teal)}
+.r-mood_drop,.r-difficult_days{background:var(--suivi-coral);color:var(--suivi-on-coral)}.r-sleep_drop,.r-silence{background:var(--suivi-ocean-soft);color:var(--suivi-teal)}
 .r-missed_doses,.r-effects{background:var(--suivi-lav);color:var(--suivi-lav-ink)}.r-unread{background:var(--suivi-page);color:var(--suivi-ink)}.r-improving{background:var(--suivi-sage);color:var(--suivi-sage-ink)}
 .suivi-delta{display:inline-flex;font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px}
-.suivi-delta.hausse{background:var(--suivi-sage);color:var(--suivi-sage-ink)}.suivi-delta.baisse{background:var(--suivi-coral);color:var(--suivi-teal)}.suivi-delta.neutre{background:var(--suivi-page);color:var(--suivi-muted)}
+.suivi-delta.hausse{background:var(--suivi-sage);color:var(--suivi-sage-ink)}.suivi-delta.baisse{background:var(--suivi-coral);color:var(--suivi-on-coral)}.suivi-delta.neutre{background:var(--suivi-page);color:var(--suivi-muted)}
 .suivi-etincelle-vide{display:inline-block;width:120px;height:2px;background:var(--suivi-line);border-radius:2px}
 .suivi-detail header{display:flex;gap:14px;align-items:center}.suivi-detail header h2{margin:0}.suivi-detail header p{margin:2px 0 0;color:var(--suivi-muted);font-size:13px}
 .suivi-graphe{position:relative;margin:0}.suivi-graphe svg{width:100%;height:auto;display:block;overflow:visible}
