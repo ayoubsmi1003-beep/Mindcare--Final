@@ -41,6 +41,10 @@ The owner runs this autonomously: no gates, and the references decide the look.
 - Voice: « Dicter » on the recap and on the mission title and instructions (local faster-whisper), then confirmation before sending. Kokoro → Whisper round trip, word recall 1.0.
 - Patient app: Home server-rendered, the Arabic font only for Arabic text. Lighthouse: LCP 4.3–4.9 s, perf 48–65 (still below 85: hydration blocking time).
 
+- Patient login « Démêler le fil » (Sanad 223db19): two profiles, a 3D thread that untangles into a heart as the patient arrives; replaces the orb draft the owner rejected.
+- Doctor « Suivi » rebuilt (5cde8916): orbital radar, illustrated tiles, grouped list, richer patient panel (comparison, mood calendar, week pattern, emotions, treatment timeline). Same two gates, no new SQL.
+- Sanad V2 published to Vercel production (owner's request, 2026-11-27) from branch claude/aftercare-v2. Hosted DB still at the pre-010 schema: 010/011 need an operator run of scripts/sanad-upgrade.mjs with the owner connection (the runtime URL is a sensitive variable).
+
 ## Owner decisions 2026-11-27
 - QR / short-code linking: dropped for now.
 - Voice drafting by the doctor: done through « Dicter » (no new Jarvis write action type needed).
