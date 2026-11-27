@@ -17,11 +17,11 @@ The owner runs this autonomously: no gates, and the references decide the look.
 - [x] D4: Mon fil timeline (lenses replace History/Events/Moments/Constellation).
 - [x] D5: Doctor migration 237 (checkin/adherence incoming, radar + series gates) + Sanad 011 (shareDaily).
 - [x] D6: Doctor **Suivi** screen: radar, patient panel (mood × treatment, heat-grid), rail entry live.
-- [~] D7: Alexa — radar intent done + 18 tests; brief / unread / mission draft / recap draft / morning briefing NOT done (Next).
-- [~] D8: Avant ma séance done; recap shows in Mon fil; Alexa recap draft not done.
+- [x] D7: Alexa — radar, unread, next-patient brief, morning briefing (exact sentences, 266/266 eval). Recap/mission drafting is done by voice (« Dicter ») with on-screen confirmation, per the owner.
+- [x] D8: Avant ma séance, consultation « Suivi » tab with the pinned brief, doctor recap and missions (dictated, confirmed, sent).
 - [x] D9: Mon mois stories + Mon signal d’alerte (relapse plan with own-baseline gentle offer).
 - [x] E1: `scripts/aftercare-demo.mjs` with 90-day synthetic history on both sides.
-- [x] E2: Phone radar/reply (code only, unverified: no JDK here).
+- [x] E2: Phone radar/reply — builds (debug APK) and 20/21 unit tests pass on JDK 21 (the last needs Robolectric's native graphics runtime, unavailable on Windows). Not yet run on a device.
 - [x] E3: Gallery after/refs, `HANDOFF.md`.
 
 ## Backlog / out of scope (noted, not coded)
@@ -48,6 +48,8 @@ The owner runs this autonomously: no gates, and the references decide the look.
 - Hosted Sanad DB (Neon sanad_portal): backup branch backup-before-sanad-v2-010-011-2026-11-27, then the operator upgrade applied versions 5–11 (it was at 4); status check ready. Demo account password reset to the owner's choice (operator_reset, audited); owner's number maps to it in code (hash only).
 - Sanad recoloured to the website identity (sage, beige, caramel), colours only.
 - Phone app: first successful build (debug APK, app/build/outputs/apk/debug/app-debug.apk) with JDK 17 + Android SDK 36 + Gradle 9.3.1; debug keystore generated locally (git-ignored). Not yet run on a device.
+
+- Closed loop (2026-11-27, owner: « finish everything »): dose/effect treatmentId cross-checked in 237 (+ checkpoint); Sanad unit + DB + API tests green; legacy browser suites updated for V2 (hydration waits, new entry points) — they found and fixed two real V2 bugs (relapse plan not reloading/duplicating; no way left to record a moment); gallery refreshed; Lighthouse re-measured.
 
 ## Owner decisions 2026-11-27
 - QR / short-code linking: dropped for now.

@@ -69,8 +69,8 @@ No blocker. All findings are fixed and covered by the 237 checkpoint or the Sana
 - **Fixed: sharing opt-in.** The choice is now per account and visible where the share happens.
 - **Fixed: radar accuracy.** Silence is measured over all check-ins, and a dose is counted once per (treatment, time).
 - **Fixed: patient-file tab.** It is no longer flooded by daily signals.
-- **Still open: treatment ownership.** An adherence treatmentId is not cross-checked against the binding's treatment snapshots, because Sanad already checks it against its own copy.
-- **Still open: audit wording.** Radar reads log "fiche" for every linked patient; a dedicated audit reason would read better.
+- **Fixed (2026-11-27): treatment ownership.** A shared dose or effect may only name a treatment the clinic published to that binding; the 237 checkpoint proves the refusal.
+- **Still open (needs an owner decision): audit wording.** Radar reads log "fiche" for every linked patient; a dedicated reason means a new audit enum value (schema change, rule 9).
 - **Checkpoint coverage (closed 2026-11-27).** The 237 checkpoint now proves that another practitioner of the same cabinet and an owner of another cabinet see no radar row and are refused the series.
 
 ## Synthetic-only, and what flips for real use (not done; it needs the owner)
@@ -92,16 +92,16 @@ Real activation stays closed: `AFTERCARE_ENABLED=synthetic`, loopback-only trans
   - short-code/QR linking: **dropped for now by the owner (2026-11-27)**. The doctor still types the portal account id in « Vérifier une liaison »;
   - an Alexa write intent for the recap/mission (« prescris la mission sommeil »): it would need new Jarvis action types (rule 9). The owner's ask, voice drafting, is met instead by « Dicter » on the recap and mission fields, with on-screen confirmation before sending;
   - (done since: the consultation « Suivi » tab with the pinned brief)
-- **Phone**: the radar plus read/reply with confirmation is written but **not compiled**. This PC has no JDK or Android SDK; installing one is a download that needs your OK. Replies are recorded through the gate, and the PC dispatches its outbox.
+- **Phone**: builds on this PC (JDK 17 + Android SDK 36 + Gradle 9.3.1, debug APK `app/build/outputs/apk/debug/app-debug.apk`). Unit tests run on a JDK 21 toolchain (Robolectric needs it for the SDK 36 pins): 20/21 pass; the last needs Robolectric's native graphics runtime, which does not load on Windows. Not yet installed on a device.
 - **Lighthouse mobile** (built patient app, synthetic session, 2026-11-27; reports in `docs/aftercare-v2/lighthouse/`):
   | Screen | Perf | LCP | TBT | CLS |
   |---|---|---|---|---|
-  | home | 53 | 4.5 s | 2,220 ms | 0.009 |
-  | checkin | 65 | 4.3 s | 810 ms | 0 |
-  | treatment | 53 | 4.5 s | 2,630 ms | 0.015 |
-  | thread | 48 | 4.9 s | 4,010 ms | 0.065 |
+  | home | 54 | 4.5 s | 2,100 ms | 0.007 |
+  | checkin | 64 | 4.2 s | 880 ms | 0 |
+  | treatment | 55 | 4.3 s | 2,190 ms | 0.022 |
+  | thread | 51 | 4.4 s | 3,570 ms | 0.053 |
 
   Accessibility 96–100. **Below the 85 target.** Done: lazy screens, Home server-rendered (first paint no longer waits for the session fetch), entrances visible on first paint, and the Arabic font fetched only for Arabic text (it was 845 KB on French pages). LCP went from 6.4 s to 4.5 s on Home. What is left is hydration cost: 0.8–4 s of blocking time under Lighthouse's 4× CPU throttle, varying a lot between runs on this PC. The next levers are structural: split the patient shell into server components and keep `motion` off the first screen.
-- **Not measured**: the full Sanad Playwright suite under the new UI (the older scripts target the old selectors and need updating).
+- **Sanad browser suites** (built app, 2026-11-27): navigation 3/3, actions 11/12, analytics, conflict, media/offline 4/4, support, motion pass. The suites now wait for hydration and use the V2 entry points. They caught two V2 bugs, both fixed: the relapse plan did not reload what was saved (and the next save made a second plan), and there was no longer a way to record a moment (« Garder un moment » is back on Mon fil). Still failing: the care-rooms step stalls on a fill only inside the full suite (the flow passes when driven alone). Retired with V1's history screen: the two-period comparison (owner may want it back inside Mon fil). Unit, DB and API tests: all pass.
 - **Voice**: « Dicter » works on the consultation recap and on the mission fields (local faster-whisper, nothing leaves the PC). Verified with `scripts/aftercare-voice-roundtrip.mjs` (word recall 1.0) and through the real button with a fake microphone.
 - **Pre-existing gap, left alone (out of scope)**: the doctor's patient-file aftercare tab shows in every build without an env gate.
