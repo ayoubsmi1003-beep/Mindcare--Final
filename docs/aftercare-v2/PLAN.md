@@ -19,7 +19,7 @@ The owner runs this autonomously: no gates, and the references decide the look.
 - [x] D6: Doctor **Suivi** screen: radar, patient panel (mood × treatment, heat-grid), rail entry live.
 - [~] D7: Alexa — radar intent done + 18 tests; brief / unread / mission draft / recap draft / morning briefing NOT done (Next).
 - [~] D8: Avant ma séance done; recap shows in Mon fil; Alexa recap draft not done.
-- [ ] D9: Mon mois stories, relapse plan (Next).
+- [x] D9: Mon mois stories + Mon signal d’alerte (relapse plan with own-baseline gentle offer).
 - [x] E1: `scripts/aftercare-demo.mjs` with 90-day synthetic history on both sides.
 - [x] E2: Phone radar/reply (code only, unverified: no JDK here).
 - [x] E3: Gallery after/refs, `HANDOFF.md`.
