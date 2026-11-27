@@ -91,7 +91,7 @@ Real activation stays closed: `AFTERCARE_ENABLED=synthetic`, loopback-only trans
 - **Not built (ranked "Next" in 01-VISION.md)**:
   - the voice-note waveform, short-code/QR linking (Mon mois and the relapse plan are now built);
   - Alexa « prépare-moi ma prochaine patiente », the recap draft, the morning briefing, and the mission-prescription voice intent;
-  - an aftercare tab inside the consultation screen.
+  - (done since: the consultation « Suivi » tab with the pinned brief)
 - **Phone**: the radar plus read/reply with confirmation is written but **not compiled**. This PC has no JDK or Android SDK; installing one is a download that needs your OK. Replies are recorded through the gate, and the PC dispatches its outbox.
 - **Not measured**: Lighthouse mobile score (not run), and the full Sanad Playwright suite under the new UI (the older scripts target the old selectors and need updating).
 - **Pre-existing gap, left alone (out of scope)**: the doctor's patient-file aftercare tab shows in every build without an env gate.
