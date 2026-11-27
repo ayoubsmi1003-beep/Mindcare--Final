@@ -133,3 +133,16 @@ export function aftercareRadarRead(raw: unknown, options: { readonly days: numbe
       ...(flagged.length > RADAR_LIMIT ? [r.more(flagged.length - RADAR_LIMIT)] : []), r.caveat].join("\n"),
   };
 }
+
+/** « Quels messages aftercare je n'ai pas lus ? » — names and counts only; the content stays behind the explicit read gate. */
+export function aftercareUnreadRead(raw: unknown): PracticeRead {
+  const rows = z.array(radarRow).max(500).parse(raw ?? []), r = copy.radar;
+  const waiting = rows.filter(row => row.unread > 0).sort((a, b) => b.unread - a.unread);
+  if (!waiting.length) return { text: r.noUnread, complete: true, empty: true, data: { total: 0 } };
+  const total = waiting.reduce((sum, row) => sum + row.unread, 0);
+  return {
+    complete: true, empty: false,
+    data: { practiceList: true, total, patients: waiting.map(row => `${row.first_name} ${row.last_name}`.trim()) },
+    text: [r.unreadHeading(total, waiting.length), ...waiting.map(row => r.unreadRow(`${row.first_name} ${row.last_name}`.trim(), row.unread)), r.unreadHint].join("\n"),
+  };
+}

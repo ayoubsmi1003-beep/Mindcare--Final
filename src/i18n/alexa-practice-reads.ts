@@ -101,6 +101,10 @@ export const practiceReadCopy = {
       improving: "mieux que ses semaines précédentes",
     },
     more: (n: number) => `Et ${n} autre${n > 1 ? "s" : ""} : l’écran Suivi les liste tous.`,
+    noUnread: "Aucun partage non lu dans le suivi entre les séances.",
+    unreadHeading: (n: number, p: number) => `${n} partage${n > 1 ? "s" : ""} non lu${n > 1 ? "s" : ""}, de ${p} patient${p > 1 ? "s" : ""} :`,
+    unreadRow: (name: string, n: number) => `— ${name} : ${n}`,
+    unreadHint: "Je ne lis pas leur contenu : ouvrez-les dans Suivi, c’est votre ouverture qui compte comme lecture.",
     caveat: "Ce classement ordonne l’attention à partir de ce que les patients ont partagé ; ce n’est ni un diagnostic ni une surveillance en temps réel.",
   },
 } as const;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { agentExecutor } from "@/server/alexa/agent-tools";
-import { aftercareRadarRead } from "@/server/alexa/practice-reads";
+import { aftercareRadarRead, aftercareUnreadRead } from "@/server/alexa/practice-reads";
 import { frenchRequestAdmission } from "@/shared/alexa/request-contract";
 import { ALEXA_CAPABILITIES } from "@/shared/alexa/capabilities";
 
@@ -64,5 +64,20 @@ describe("the radar gate is reached only by the exact sentence", () => {
     const { gates, result } = await run(text);
     expect(result.status).toBe("unsupported");
     expect(gates).toEqual([]);
+  });
+});
+
+describe("« Quels messages aftercare je n'ai pas lus ? »", () => {
+  it.each(["Quels messages aftercare je n'ai pas lus ?", "Mes partages non lus", "Alexa, quels messages des patients que je n ai pas lus ?"])("unread: %s", text => {
+    expect(view(text)).toMatchObject({ tools: ["query_app"], applicationView: "aftercare_radar" });
+  });
+  it.each(["Lis les messages non lus de Karim", "Réponds aux messages non lus", "Supprime les messages non lus"])("not the unread list: %s", text => {
+    expect(view(text).applicationView).not.toBe("aftercare_radar");
+  });
+  it("names and counts only, never the content, and says why", () => {
+    const { text, data } = aftercareUnreadRead([row("Amel", { unread: 1 }), row("Yacine", { unread: 2 }), row("Lina")]);
+    expect(text.split("\n")).toEqual(["3 partages non lus, de 2 patients :", "— Yacine Démo : 2", "— Amel Démo : 1", "Je ne lis pas leur contenu : ouvrez-les dans Suivi, c’est votre ouverture qui compte comme lecture."]);
+    expect(data).toMatchObject({ total: 3 });
+    expect(aftercareUnreadRead([row("Lina")])).toMatchObject({ empty: true });
   });
 });

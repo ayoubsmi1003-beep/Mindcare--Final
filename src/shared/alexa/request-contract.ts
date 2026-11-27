@@ -545,6 +545,8 @@ const MONTHS='janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre
 const STATISTICS_REQUEST=new RegExp(`^${SHOW_VERB}(?:(?:quelles sont )?(?:mes|les|nos) )?statistiques(?: (?:du cabinet|d.activite|de l.activite(?: du cabinet)?))?(?: (?:de ce mois|ce mois|de cette semaine|cette semaine|de cette annee|cette annee|(?:de |d.|en )?(?:${MONTHS}) \\d{4}|du \\d{1,2} (?:${MONTHS}) \\d{4} au \\d{1,2} (?:${MONTHS}) \\d{4}))?(?: par rapport (?:au mois dernier|a (?:${MONTHS}) \\d{4}))?$`,'u');
 // Aftercare V2 radar: the whole question, nothing else. A name, another period or a write keeps its usual route.
 const AFTERCARE_RADAR_REQUEST=new RegExp(`^${SHOW_VERB}(?:qui a besoin de moi(?: cette semaine| en ce moment| aujourd ?hui)?|quels? patients? (?:ont|a) besoin de moi(?: cette semaine| en ce moment)?|(?:mon |le )?radar(?: du suivi| de suivi| aftercare)?|(?:mon |le )?suivi entre les seances)$`,'u');
+// Same gate, unread view: who shared something not yet opened (never the content: opening is a human read).
+const AFTERCARE_UNREAD_REQUEST=new RegExp(`^${SHOW_VERB}(?:quels |quelles |mes |les )?(?:messages|partages)(?: aftercare| du suivi| des patients)? (?:(?:que )?je n.?ai pas (?:encore )?lus?|non lus?|pas encore lus?)$`,'u');
 const MEDICATION_WORKLOAD_REQUEST=new RegExp(`^${SHOW_VERB}(?:quels |quelles |mes |les |la )?(?:traitements a revoir|traitements a reviser|traitements sans posologie|posologies manquantes|posologies incompletes|charge des traitements|revue des traitements)$`,'u');
 const MEDICATION_TIMELINE_REQUEST=new RegExp(`^${SHOW_VERB}(?:la |sa )?(?:chronologie|frise) (?:des|de ses) traitements (?:de |du )${PATIENT_TAIL}$`,'u');
 const CASE_SUMMARY_STATUS_REQUEST=new RegExp(`^(?:alexa\\W+)?le resume du cas (?:de |du )${PATIENT_TAIL} est[- ]il (?:a jour|perime)$`,'u');
@@ -579,7 +581,7 @@ function frenchReadTargets(text:string,asOf?:string):FrenchReadTarget[]{
  const exactRead=plain.replace(/[?.!]+\s*$/u,'').trim();
  if(STATISTICS_REQUEST.test(exactRead))return [{tool:'query_app',applicationView:'statistics'}];
  if(MEDICATION_WORKLOAD_REQUEST.test(exactRead))return [{tool:'query_app',applicationView:'medication_workload'}];
- if(AFTERCARE_RADAR_REQUEST.test(exactRead))return [{tool:'query_app',applicationView:'aftercare_radar'}];
+ if(AFTERCARE_RADAR_REQUEST.test(exactRead)||AFTERCARE_UNREAD_REQUEST.test(exactRead))return [{tool:'query_app',applicationView:'aftercare_radar'}];
  // The parser that resolves the name decides it is one. Otherwise the read would fall back to the selected patient.
  const selectedPatient=/\b(?:de|du|pour) (?:ce patient|cette patiente|(?:le |la )?patiente? selectionnee?)(?: est[- ]il (?:a jour|perime))?$/u.test(exactRead);
  const parsedName=mention.status==='named'&&!/\bpatient(?:e)?s?\b/u.test(exactRead)&&new RegExp(`(?:de|du|pour) ${fold(mention.name).replace(/[.*+?^${}()|[\]\\]/gu,'\\$&')}(?: est[- ]il (?:a jour|perime))?$`,'u').test(exactRead);
@@ -746,6 +748,9 @@ function preparationTarget(text:string,selectedDocumentId?:string|null):Pick<Fre
 const WRITE_VERB=/\b(?:creer|cree|ajouter|ajoute|ajoutez|enregistrer|enregistrez|modifier|modifie|modifiez|changer|change|changez|ajuster|ajuste|ajustez|augmenter|augmente|augmentez|diminuer|diminue|diminuez|arreter|arrete|arretez|cesser|cesse|cessez|interrompre|interrompt|interrompez|stopper|stoppe|stoppez|corriger|corrige|corrigez|rectifier|rectifie|rectifiez|passer|passe|passez|annuler|annule|annulez|supprimer|supprime|supprimez|signer|signe|signez|encaisser|encaissez|deplacer|deplace|deplacez|preparer|prepare|preparez|generer|generez|genere(?=\s+(?:un|une|le|la|les|des|du|ce|cette|mon|ma|mes|son|sa|ses)\b)|proposer|propose|proposez|envoyer|envoie|envoyez|transmettre|transmets)\b/gu;
 export function frenchRequestAdmission(text:string,publicAllowed:boolean,asOf?:string,selectedDocumentId?:string|null):FrenchRequestAdmission{
  const plain=fold(text),chronology=/\b(?:chronologie|evenements?(?: cliniques?| du dossier))\b/u.test(plain)&&/\b(?:presente|resum\w*|synthetis\w*|ordre chronologique)\b/u.test(plain),chronologicalOrder=/\b(?:ordre chronologique|chronologiquement|du plus ancien au plus recent)\b/u.test(plain);
+ // Aftercare radar / unread: whole-sentence matches only, checked first so the generic "requested outputs" parse can't swallow them.
+ const exactAftercare=plain.replace(/\s+/gu,' ').replace(/[?.!]+\s*$/u,'').trim();
+ if(AFTERCARE_RADAR_REQUEST.test(exactAftercare)||AFTERCARE_UNREAD_REQUEST.test(exactAftercare))return {tools:['query_app'],profileOnly:false,applicationView:'aftercare_radar'};
  const messageKind=messageDraftTarget(text);
  if(messageKind&&!/\b(?:et|puis|ainsi que|mais|ou)\b|[;\n]/u.test(plain))return {tools:['query_app'],profileOnly:false,applicationView:'message_draft',messageKind};
  const compoundChronology=/\b(?:et|puis|ainsi que)\b|[;\n]/u.test(plain);
