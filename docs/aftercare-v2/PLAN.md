@@ -45,6 +45,10 @@ The owner runs this autonomously: no gates, and the references decide the look.
 - Doctor « Suivi » rebuilt (5cde8916): orbital radar, illustrated tiles, grouped list, richer patient panel (comparison, mood calendar, week pattern, emotions, treatment timeline). Same two gates, no new SQL.
 - Sanad V2 published to Vercel production (owner's request, 2026-11-27) from branch claude/aftercare-v2. Hosted DB still at the pre-010 schema: 010/011 need an operator run of scripts/sanad-upgrade.mjs with the owner connection (the runtime URL is a sensitive variable).
 
+- Hosted Sanad DB (Neon sanad_portal): backup branch backup-before-sanad-v2-010-011-2026-11-27, then the operator upgrade applied versions 5–11 (it was at 4); status check ready. Demo account password reset to the owner's choice (operator_reset, audited); owner's number maps to it in code (hash only).
+- Sanad recoloured to the website identity (sage, beige, caramel), colours only.
+- Phone app: first successful build (debug APK, app/build/outputs/apk/debug/app-debug.apk) with JDK 17 + Android SDK 36 + Gradle 9.3.1; debug keystore generated locally (git-ignored). Not yet run on a device.
+
 ## Owner decisions 2026-11-27
 - QR / short-code linking: dropped for now.
 - Voice drafting by the doctor: done through « Dicter » (no new Jarvis write action type needed).
