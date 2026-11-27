@@ -31,8 +31,9 @@ const freePort = () => new Promise((res, rej) => { const s = net.createServer();
 const port = await freePort();
 const psql = (sql, db = DB) => execFileSync(exe("psql"), ["-X", "-h", "127.0.0.1", "-p", String(port), "-U", "postgres", "-d", db, "-qAt", "-v", "ON_ERROR_STOP=1"], { input: sql, encoding: "utf8", env, windowsHide: true, maxBuffer: 64 * 1024 * 1024, timeout: 600000 });
 const psqlFile = file => execFileSync(exe("psql"), ["-X", "-h", "127.0.0.1", "-p", String(port), "-U", "postgres", "-d", DB, "-q", "-v", "ON_ERROR_STOP=1", "-f", file], { encoding: "utf8", env, windowsHide: true, maxBuffer: 64 * 1024 * 1024, timeout: 600000 });
-let started = false, server = null;
+let started = false, server = null, sanad = null;
 function stop(code = 0) {
+  if (sanad?.stdin?.writable) sanad.stdin.write("STOP\n");
   if (server?.pid) { try { execFileSync("taskkill", ["/PID", String(server.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true }); } catch { /* already gone */ } }
   if (started) { try { execFileSync(exe("pg_ctl"), ["-D", data, "-m", "fast", "-w", "stop"], { stdio: "ignore", windowsHide: true }); } catch { /* already stopped */ } started = false; }
   if (path.basename(dir).startsWith("mindcare_aftercare_demo_")) rmSync(dir, { recursive: true, force: true });
@@ -125,18 +126,30 @@ try {
   console.log(`PASS ${files.length} migrations sur un cluster jetable (${Math.round((Date.now() - t0) / 1000)} s)`);
   psql("GRANT authenticated,anon TO mindcare_app; ALTER ROLE mindcare_app LOGIN NOINHERIT;");
   psqlFile(path.join(root, "resources/snapshot/purge-synthetic.sql"));
+  // --with-sanad: the patient app starts first (its own throwaway cluster and 90-day story), so Lina's clinic binding
+  // points at that fictional portal account and both apps share one HMAC key on loopback.
+  const key = process.env.AFTERCARE_DEMO_BRIDGE_KEY ?? randomBytes(32).toString("hex"), web = Number(arg("port", "3297"));
+  let portal = arg("sanad-url");
+  if (process.argv.includes("--with-sanad")) {
+    const sanadRoot = arg("sanad-root", [path.resolve(root, "../../../../sanad-aftercare-v2"), "E:/MindCare/sanad-aftercare-v2"].find(p => existsSync(path.join(p, "scripts/sanad-master-local.mjs"))));
+    if (!sanadRoot) throw new Error("Dépôt Sanad introuvable (--sanad-root).");
+    sanad = spawn(process.execPath, ["scripts/sanad-master-local.mjs", "--synthetic", "--demo"], { cwd: sanadRoot, windowsHide: true, stdio: ["pipe", "pipe", "inherit"], env: { ...env, SANAD_LINK_BRIDGE_KEY: key, SANAD_LINK_CLINIC_PORT: String(web), SANAD_CLINIC_ROOT: root } });
+    const runtime = await new Promise((resolve, reject) => { let buf = ""; sanad.stdout.on("data", c => { process.stdout.write(c); buf += c; const m = buf.match(/SYNTHETIC_BROWSER_RUNTIME ({.*})/); if (m) resolve(JSON.parse(m[1])); }); sanad.once("exit", () => reject(new Error("Sanad n'a pas démarré."))); });
+    patients[0].portal = runtime.profileId; portal = new URL(runtime.portal).origin;
+    console.log(`SANAD_DEMO_URL=${runtime.portal}`);
+  }
   const today = algiers(), sqlPath = path.join(dir, "demo.sql");
   writeFileSync(sqlPath, "BEGIN;\n" + clinicSql(today) + "\nCOMMIT;\n");
   psqlFile(sqlPath);
+  // The patient app already holds these snapshots (its own demo story): mark them delivered so no conflicting copy is sent.
+  if (portal) psql("UPDATE app.aftercare_events SET delivered_at=now(),status='applied' WHERE direction='outgoing';");
   const counts = psql("SELECT (SELECT count(*) FROM app.aftercare_bindings)||' liaisons, '||(SELECT count(*) FROM app.aftercare_objects WHERE source='sanad')||' signaux patients';").trim();
   console.log(`PASS démo : ${counts}`);
   if (process.argv.includes("--no-server")) stop(0);
-  const web = Number(arg("port", "3297"));
-  const key = randomBytes(32).toString("hex");
   server = spawn(process.execPath, [path.join(root, "scripts/start-aftercare-qualification.mjs")], { cwd: root, windowsHide: true, stdio: ["ignore", "inherit", "inherit"],
     env: { ...env, NEXT_TELEMETRY_DISABLED: "1", AFTERCARE_NATIVE_QUALIFICATION: "synthetic", AFTERCARE_DEMO: "synthetic", MINDCARE_LIVE_CHECK: "1", AFTERCARE_CLINIC_PORT: String(web), HOSTNAME: "127.0.0.1",
       MINDCARE_DATABASE_URL: `postgresql://mindcare_app@127.0.0.1:${port}/${DB}`,
-      ...(arg("sanad-url") ? { AFTERCARE_ENABLED: "synthetic", AFTERCARE_BRIDGE_URL: `${arg("sanad-url")}/api/sanad/bridge`, AFTERCARE_BRIDGE_KEY: process.env.AFTERCARE_DEMO_BRIDGE_KEY ?? key, AFTERCARE_CLINIC_ID: CAB } : {}) } });
+      ...(portal ? { AFTERCARE_ENABLED: "synthetic", AFTERCARE_BRIDGE_URL: `${portal}/api/sanad/bridge`, AFTERCARE_BRIDGE_KEY: key, AFTERCARE_CLINIC_ID: CAB } : {}) } });
   writeFileSync(path.join(root, ".aftercare-demo.json"), JSON.stringify({ clinic: `http://127.0.0.1:${web}/suivi`, login: "demo.docteure@aftercare.invalid", reception: "demo.accueil@aftercare.invalid", note: "Mot de passe fictif : voir scripts/aftercare-demo.mjs (données synthétiques uniquement)", pid: process.pid, pgPort: port, dataDir: data }, null, 2));
   console.log(`AFTERCARE_DEMO_URL=http://127.0.0.1:${web}/suivi`);
   process.once("SIGINT", () => stop(0)); process.stdin.setEncoding("utf8"); process.stdin.on("data", c => { if (String(c).includes("STOP")) stop(0); });
