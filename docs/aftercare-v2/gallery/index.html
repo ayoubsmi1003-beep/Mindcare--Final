@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aftercare V2 — galerie</title>
+<style>
+:root{--bg:#F5F3F1;--card:#fff;--ink:#1F1B3A;--muted:#6E6A85;--line:#E6E2DC;--accent:#6F63F6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121022;--card:#1B1736;--ink:#F1EEFF;--muted:#B3ADD3;--line:#2A2550}}
+:root[data-theme="dark"]{--bg:#121022;--card:#1B1736;--ink:#F1EEFF;--muted:#B3ADD3;--line:#2A2550}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:1280px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:28px;margin:0 0 4px}p.lead{color:var(--muted);margin:0 0 24px}
+section{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:18px;margin:0 0 20px}
+section h2{margin:0 0 4px;font-size:20px}.score{display:inline-block;margin-inline-start:8px;padding:2px 10px;border-radius:999px;background:var(--accent);color:#fff;font-size:13px;vertical-align:middle}
+.notes{color:var(--muted);margin:0 0 12px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}
+figure{margin:0}figure img{width:100%;border-radius:16px;border:1px solid var(--line);display:block}figcaption{font-size:12px;color:var(--muted);margin-top:4px}
+.wide{grid-column:1/-1}
+</style>
+</head>
+<body><main>
+<h1>Aftercare V2 — chaque écran à côté de sa référence</h1>
+<p class="lead">Captures réelles (Playwright) sur des clusters jetables et des données entièrement fictives. Notes honnêtes /10 ; tout ce qui est sous 9 est listé dans HANDOFF.md.</p>
+
+<section><h2>Patient · Accueil « Aujourd’hui »<span class="score">8,5/10</span></h2>
+<p class="notes">ref-4 : tuiles stat à pastille, carte objectif en dégradé + barre, liste ronde, barre pilule flottante avec FAB. Reste : illustration d’avatar plus riche, carte d’accueil plus compacte.</p>
+<div class="row"><figure><img src="refs/ref-4.webp" alt="Référence 4"><figcaption>Référence ref-4</figcaption></figure>
+<figure><img src="before/before-today-390-light-fr.png" alt="Avant"><figcaption>Avant (modale floue, 0/0/—)</figcaption></figure>
+<figure><img src="after/after-today-390-light-fr.png" alt="Après 390"><figcaption>Après · 390</figcaption></figure>
+<figure><img src="after/after-today-390-light-fr-end.png" alt="Après 390 bas"><figcaption>Après · 390, bas de page</figcaption></figure>
+<figure><img src="after/after-today-390-night-fr.png" alt="Nuit"><figcaption>Nuit</figcaption></figure>
+<figure><img src="after/after-today-390-light-ar.png" alt="Arabe RTL"><figcaption>Arabe, RTL</figcaption></figure>
+<figure class="wide"><img src="after/after-today-1440-light-fr.png" alt="Après 1440"><figcaption>Après · 1440</figcaption></figure></div></section>
+
+<section><h2>Patient · Point du jour avec le blob<span class="score">9/10</span></h2>
+<p class="notes">ref-9 : blob vivant dont le visage et la forme suivent l’émotion, question en serif, onde, carrousel à aimantation. Se termine par un constat tiré de son propre historique.</p>
+<div class="row"><figure><img src="refs/ref-9.png" alt="Référence 9"><figcaption>Référence ref-9</figcaption></figure>
+<figure><img src="before/before-checkin-390-light-fr.png" alt="Avant"><figcaption>Avant</figcaption></figure>
+<figure><img src="after/after-checkin-390-light-fr.png" alt="Après"><figcaption>Après · 390</figcaption></figure>
+<figure><img src="after/after-checkin-390-night-fr.png" alt="Nuit"><figcaption>Nuit</figcaption></figure>
+<figure><img src="after/after-rm-checkin-390-light-fr.png" alt="Mouvement réduit"><figcaption>Mouvement réduit</figcaption></figure></div></section>
+
+<section><h2>Patient · Compagnon de traitement<span class="score">8,5/10</span></h2>
+<p class="notes">ref-1 / ref-2 : bande de jours (jour choisi en pilule pleine), matin / midi / soir, « 0 sur 2 pris » avec barre rayée, chronologie des prises et puces d’état, régularité sur 14 jours, question d’effet J3/J7/J14.</p>
+<div class="row"><figure><img src="refs/ref-1.png" alt="Référence 1"><figcaption>Référence ref-1</figcaption></figure>
+<figure><img src="refs/ref-2.png" alt="Référence 2"><figcaption>Référence ref-2</figcaption></figure>
+<figure><img src="before/before-treatment-390-light-fr.png" alt="Avant"><figcaption>Avant</figcaption></figure>
+<figure><img src="after/after-treatment-390-light-fr.png" alt="Après"><figcaption>Après · 390</figcaption></figure>
+<figure><img src="after/after-treatment-390-light-fr-end.png" alt="Après bas"><figcaption>Après · bas de page</figcaption></figure></div></section>
+
+<section><h2>Patient · Mon fil<span class="score">8,5/10</span></h2>
+<p class="notes">ref-3 (chronologie à nœuds, une seule carte sombre) + ref-6 (barres capsules, valeur mise en bulle). Remplace Historique / Événements / Moments / Constellation.</p>
+<div class="row"><figure><img src="refs/ref-3.png" alt="Référence 3"><figcaption>Référence ref-3</figcaption></figure>
+<figure><img src="refs/ref-6.png" alt="Référence 6"><figcaption>Référence ref-6</figcaption></figure>
+<figure><img src="before/before-history-390-light-fr.png" alt="Avant"><figcaption>Avant (Historique)</figcaption></figure>
+<figure><img src="after/after-followup-390-light-fr.png" alt="Après"><figcaption>Après · 390</figcaption></figure>
+<figure><img src="after/after-followup-390-light-fr-end.png" alt="Après bas"><figcaption>Après · bas</figcaption></figure></div></section>
+
+<section><h2>Patient · Avant ma séance<span class="score">8/10</span></h2>
+<p class="notes">Brouillon écrit à partir de ses propres données des 4 dernières semaines + bocal à questions ; envoyé seulement quand le patient appuie.</p>
+<div class="row"><figure><img src="refs/ref-5.png" alt="Référence 5"><figcaption>Référence ref-5 (assistant)</figcaption></figure>
+<figure><img src="after/after-prepare-390-light-fr.png" alt="Après"><figcaption>Après · 390</figcaption></figure>
+<figure><img src="after/after-prepare-390-light-fr-end.png" alt="Après bas"><figcaption>Après · bas</figcaption></figure></div></section>
+
+<section><h2>Docteure · Suivi entre les séances<span class="score">8,5/10</span></h2>
+<p class="notes">ref-7 / ref-8 : tuiles pastel, radar classé avec puces de raisons et étincelles, delta par rapport à soi, courbe humeur × traitement avec repères et info-bulle, grille de régularité.</p>
+<div class="row"><figure><img src="refs/ref-7.png" alt="Référence 7"><figcaption>Référence ref-7</figcaption></figure>
+<figure><img src="refs/ref-8.png" alt="Référence 8"><figcaption>Référence ref-8</figcaption></figure>
+<figure class="wide"><img src="after/suivi-1440.png" alt="Suivi 1440"><figcaption>Après · 1440</figcaption></figure>
+<figure class="wide"><img src="after/suivi-1440-dark.png" alt="Suivi sombre"><figcaption>Après · sombre</figcaption></figure>
+<figure><img src="after/suivi-768.png" alt="Suivi 768"><figcaption>Après · 768</figcaption></figure>
+<figure><img src="after/suivi-390.png" alt="Suivi 390"><figcaption>Après · 390</figcaption></figure></div></section>
+</main></body></html>
