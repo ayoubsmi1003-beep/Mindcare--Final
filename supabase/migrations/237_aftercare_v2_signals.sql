@@ -113,23 +113,24 @@ BEGIN
   SELECT * INTO p FROM app.get_patient(r.patient_id);
   CONTINUE WHEN p.id IS NULL;
   patient_id=p.id; first_name=p.first_name; last_name=p.last_name; binding_id=r.id;
-  WITH c AS (
-   SELECT (o.body->>'date')::date AS day,CASE o.body->>'mood' WHEN 'difficult' THEN 1 WHEN 'mixed' THEN 2 WHEN 'calm' THEN 3 END AS mood,
-          CASE WHEN jsonb_typeof(o.body->'sleepHours')='number' THEN (o.body->>'sleepHours')::numeric END AS sleep,o.body?'effects' AS eff
-   FROM app.aftercare_objects o WHERE o.binding_id=r.id AND o.source='sanad' AND o.kind='checkin' AND o.share_state='shared' AND (o.body->>'date')::date>today-56 AND (o.body->>'date')::date<=today)
-  SELECT count(*) FILTER(WHERE c.day>today-d),count(*) FILTER(WHERE c.day<=today-d),
-         round(avg(c.mood) FILTER(WHERE c.day>today-d),2),round(avg(c.mood) FILTER(WHERE c.day<=today-d),2),
-         round(avg(c.sleep) FILTER(WHERE c.day>today-d),1),round(avg(c.sleep) FILTER(WHERE c.day<=today-d),1),
-         count(*) FILTER(WHERE c.day>today-d AND c.mood=1),count(*) FILTER(WHERE c.day>today-d AND c.eff),max(c.day)
-  INTO checkins_recent,checkins_baseline,mood_recent,mood_baseline,sleep_recent,sleep_baseline,difficult_recent,effects_recent,last_day FROM c;
-  SELECT count(*),count(*) FILTER(WHERE o.body->>'status' IN ('forgotten','not_taken')) INTO doses_recorded,doses_missed
-   FROM app.aftercare_objects o WHERE o.binding_id=r.id AND o.source='sanad' AND o.kind='adherence' AND o.share_state='shared' AND coalesce((o.body->>'scheduledAt')::timestamptz,o.effective_at)>=since;
-  effects_recent=effects_recent+(SELECT count(*) FROM app.aftercare_objects o WHERE o.binding_id=r.id AND o.source='sanad' AND o.kind='adverse' AND o.share_state='shared' AND o.effective_at>=since)::integer;
-  SELECT count(*) INTO unread FROM app.aftercare_objects o WHERE o.binding_id=r.id AND o.source='sanad' AND o.share_state='shared' AND o.read_at IS NULL AND o.kind NOT IN ('checkin','adherence');
-  SELECT max(o.effective_at) INTO last_signal_at FROM app.aftercare_objects o WHERE o.binding_id=r.id AND o.source='sanad' AND o.share_state='shared';
+  -- One scan of this binding's shared signals (RLS evaluated once per row); every figure below reads from it.
+  WITH obj AS MATERIALIZED (SELECT o.kind,o.body,o.effective_at,o.updated_at,o.read_at FROM app.aftercare_objects o WHERE o.binding_id=r.id AND o.source='sanad' AND o.share_state='shared'),
+  c AS (SELECT DISTINCT ON (obj.body->>'date') (obj.body->>'date')::date AS day,CASE obj.body->>'mood' WHEN 'difficult' THEN 1 WHEN 'mixed' THEN 2 WHEN 'calm' THEN 3 END AS mood,
+         CASE WHEN jsonb_typeof(obj.body->'sleepHours')='number' THEN (obj.body->>'sleepHours')::numeric END AS sleep,obj.body?'effects' AS eff
+        FROM obj WHERE obj.kind='checkin' AND (obj.body->>'date')::date>today-56 AND (obj.body->>'date')::date<=today ORDER BY obj.body->>'date',obj.updated_at DESC)
+  SELECT (SELECT count(*) FROM c WHERE c.day>today-d),(SELECT count(*) FROM c WHERE c.day<=today-d),
+         (SELECT round(avg(c.mood),2) FROM c WHERE c.day>today-d),(SELECT round(avg(c.mood),2) FROM c WHERE c.day<=today-d),
+         (SELECT round(avg(c.sleep),1) FROM c WHERE c.day>today-d),(SELECT round(avg(c.sleep),1) FROM c WHERE c.day<=today-d),
+         (SELECT count(*) FROM c WHERE c.day>today-d AND c.mood=1),
+         (SELECT count(*) FROM c WHERE c.day>today-d AND c.eff)+(SELECT count(*) FROM obj WHERE obj.kind='adverse' AND obj.effective_at>=since),
+         (SELECT max(c.day) FROM c),
+         (SELECT count(*) FROM obj WHERE obj.kind='adherence' AND coalesce((obj.body->>'scheduledAt')::timestamptz,obj.effective_at)>=since),
+         (SELECT count(*) FROM obj WHERE obj.kind='adherence' AND obj.body->>'status' IN ('forgotten','not_taken') AND coalesce((obj.body->>'scheduledAt')::timestamptz,obj.effective_at)>=since),
+         (SELECT count(*) FROM obj WHERE obj.read_at IS NULL AND obj.kind NOT IN ('checkin','adherence')),
+         (SELECT max(obj.effective_at) FROM obj),
+         (SELECT jsonb_agg(c2.mood ORDER BY g.day) FROM generate_series(today-13,today,interval '1 day') AS g(day) LEFT JOIN c c2 ON c2.day=g.day::date)
+  INTO checkins_recent,checkins_baseline,mood_recent,mood_baseline,sleep_recent,sleep_baseline,difficult_recent,effects_recent,last_day,doses_recorded,doses_missed,unread,last_signal_at,mood_trend;
   days_silent=CASE WHEN last_day IS NULL THEN NULL ELSE today-last_day END;
-  SELECT jsonb_agg(m.mood ORDER BY g.day) INTO mood_trend FROM generate_series(today-13,today,interval '1 day') AS g(day)
-   LEFT JOIN LATERAL (SELECT CASE o.body->>'mood' WHEN 'difficult' THEN 1 WHEN 'mixed' THEN 2 WHEN 'calm' THEN 3 END AS mood FROM app.aftercare_objects o WHERE o.binding_id=r.id AND o.source='sanad' AND o.kind='checkin' AND o.share_state='shared' AND o.body->>'date'=g.day::date::text ORDER BY o.updated_at DESC LIMIT 1) m ON true;
   reasons=ARRAY[]::text[];
   IF checkins_recent>=3 AND checkins_baseline>=5 AND mood_recent<=mood_baseline-0.4 THEN reasons=array_append(reasons,'mood_drop'); END IF;
   IF difficult_recent>=3 THEN reasons=array_append(reasons,'difficult_days'); END IF;
