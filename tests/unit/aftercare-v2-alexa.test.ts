@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { agentExecutor } from "@/server/alexa/agent-tools";
-import { aftercareRadarRead, aftercareUnreadRead } from "@/server/alexa/practice-reads";
+import { aftercareBriefRead, aftercareRadarRead, aftercareUnreadRead } from "@/server/alexa/practice-reads";
 import { frenchRequestAdmission } from "@/shared/alexa/request-contract";
 import { ALEXA_CAPABILITIES } from "@/shared/alexa/capabilities";
 
@@ -79,5 +79,37 @@ describe("« Quels messages aftercare je n'ai pas lus ? »", () => {
     expect(text.split("\n")).toEqual(["3 partages non lus, de 2 patients :", "— Yacine Démo : 2", "— Amel Démo : 1", "Je ne lis pas leur contenu : ouvrez-les dans Suivi, c’est votre ouverture qui compte comme lecture."]);
     expect(data).toMatchObject({ total: 3 });
     expect(aftercareUnreadRead([row("Lina")])).toMatchObject({ empty: true });
+  });
+});
+
+describe("« Prépare-moi ma prochaine patiente »", () => {
+  const slot = { patient_id: "p-lina", first_name: "Lina", last_name: "Démo", starts_at: "2026-11-28T09:30:00Z" };
+  it.each(["Alexa, prépare-moi ma prochaine patiente", "Prépare moi mon prochain patient.", "Briefe-moi sur ma prochaine séance"])("brief: %s", text => {
+    expect(view(text)).toMatchObject({ tools: ["query_app"], applicationView: "aftercare_brief" });
+  });
+  it.each(["Prépare-moi une ordonnance pour ma prochaine patiente", "Prépare-moi la prochaine patiente et envoie-lui un message", "Prépare un message pour ma prochaine patiente"])("not the brief: %s", text => {
+    expect(view(text).applicationView).not.toBe("aftercare_brief");
+  });
+  it("who, when, her own-baseline reasons, and a shared brief announced but never read", () => {
+    const { text } = aftercareBriefRead(slot, [row("Lina", { patient_id: "p-lina", reasons: ["improving", "unread"], unread: 1 })], { tomorrow: true });
+    expect(text.split("\n")).toEqual([
+      "Prochaine séance : Lina Démo, demain à 10:30.",
+      "Sur les 14 derniers jours, comparé à ses semaines précédentes : mieux que ses semaines précédentes.",
+      "1 partage non lu, dont peut-être son brief « Avant ma séance » : ouvrez-le dans l’onglet Suivi de la consultation.",
+      "Ce classement ordonne l’attention à partir de ce que les patients ont partagé ; ce n’est ni un diagnostic ni une surveillance en temps réel.",
+    ]);
+  });
+  it("says so when nobody is booked, or when the patient isn't linked", () => {
+    expect(aftercareBriefRead(null, [], { tomorrow: false })).toMatchObject({ empty: true, text: "Aucune séance à venir aujourd’hui ni demain." });
+    expect(aftercareBriefRead(slot, [], { tomorrow: false }).text).toContain("Pas de suivi entre les séances lié pour ce patient.");
+  });
+  it("reads today's then tomorrow's board, then the radar — nothing else", async () => {
+    const gates: string[] = [];
+    const db = { rpc: (gate: string, args: { p_day?: string }) => { gates.push(gate); return Promise.resolve({ ok: true, data: gate === "dashboard_today" ? [{ suivant: args.p_day === "2026-11-28" ? slot : null }] : [row("Lina", { patient_id: "p-lina" })] }); } };
+    const knowledge = {};
+    const exec = agentExecutor({ text: "Prépare-moi ma prochaine patiente", conversationId: crypto.randomUUID(), clientTurnId: crypto.randomUUID(), appContext: { patientId: null, page: "/jarvis" } }, db as never, knowledge as never);
+    const result = await exec({ id: "b", name: "query_app", args: { partIds: ["requested_1"], view: "aftercare_brief" } }, asOf, [], new AbortController().signal);
+    expect(gates).toEqual(["dashboard_today", "dashboard_today", "list_aftercare_radar"]);
+    expect(result.text).toContain("Lina Démo, demain à 10:30");
   });
 });

@@ -1,6 +1,6 @@
 import { noteTurnCode } from "./turn-trace";
 import { alexaGoalCopy } from "@/i18n/alexa-practice-reads";
-import { aftercareRadarRead, aftercareUnreadRead, caseSummaryStatusRead, medicationTimelineRead, medicationWorkloadRead, statisticsComparisonRead, statisticsRead } from "./practice-reads";
+import { aftercareBriefRead, aftercareRadarRead, aftercareUnreadRead, caseSummaryStatusRead, medicationTimelineRead, medicationWorkloadRead, statisticsComparisonRead, statisticsRead } from "./practice-reads";
 import { practiceReadCopy } from "@/i18n/alexa-practice-reads";
 import { ajouterJours, aujourdHuiCabinet } from "@/services/finance-calendrier";
 import { isPatientSafetySection, PATIENT_SAFETY_GATES, patientSafetyRead } from "./patient-safety-reads";
@@ -326,6 +326,16 @@ export function agentExecutor(input:TurnInput, db:Pick<DbPort,"rpc">, knowledge:
    }
 
    if(a['view']==='medication_catalog'&&typeof a['query']==='string'&&!requestText.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().includes(a['query'].normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase()))return failure(call,'unsupported',copy.unsupported,'unrequested-catalogue-query');
+   if(a['view']==='aftercare_brief'){
+    const exactSentence=frenchRequestAdmission(input.text,false,asOf).applicationView==='aftercare_brief'?input.text:frenchRequestAdmission(requestText,false,asOf).applicationView==='aftercare_brief'?requestText:null;
+    if(exactSentence===null)return failure(call,'unsupported',copy.unsupported,'aftercare-brief-not-exact');
+    // Next appointment today, else tomorrow: the dashboard gate already scopes it to this practitioner.
+    const today=aujourdHuiCabinet(new Date(asOf));let slot:unknown=null,tomorrow=false;
+    for(const [day,next] of [[today,false],[ajouterJours(today,1),true]] as const){const board=await rpc('dashboard_today',{p_day:day},signal,true) as {suivant?:unknown}|null;if(board?.suivant){slot=board.suivant;tomorrow=next;break;}}
+    const radar=slot?await rpc('list_aftercare_radar',{p_days:14},signal,false,true):[];
+    const read=aftercareBriefRead(slot,radar,{tomorrow});
+    return {...result,status:read.empty?'empty':'ok',complete:true,text:read.text,data:read.data,evidence:[{id:call.id,type:'query',label:'dashboard_today',provenance:{gate:'dashboard_today'}},{id:call.id,type:'query',label:'list_aftercare_radar',provenance:{gate:'list_aftercare_radar'}}]};
+   }
    if(a['view']==='aftercare_radar'){
     // Same rule as the practice reads: only the exact radar sentence reaches the radar gate.
     const exactSentence=frenchRequestAdmission(input.text,false,asOf).applicationView==='aftercare_radar'?input.text:frenchRequestAdmission(requestText,false,asOf).applicationView==='aftercare_radar'?requestText:null;
