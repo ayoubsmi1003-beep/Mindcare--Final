@@ -69,7 +69,7 @@ No blocker. All findings are fixed and covered by the 237 checkpoint or the Sana
 - **Fixed: sharing opt-in.** The choice is now per account and visible where the share happens.
 - **Fixed: radar accuracy.** Silence is measured over all check-ins, and a dose is counted once per (treatment, time).
 - **Fixed: patient-file tab.** It is no longer flooded by daily signals.
-- **Still open: treatment ownership.** An adherence  is not cross-checked against the binding's treatment snapshots, because Sanad already checks it against its own copy.
+- **Still open: treatment ownership.** An adherence treatmentId is not cross-checked against the binding's treatment snapshots, because Sanad already checks it against its own copy.
 - **Still open: audit wording.** Radar reads log "fiche" for every linked patient; a dedicated audit reason would read better.
 - **Still open: checkpoint coverage.** The 237 checkpoint does not yet test practitioner-to-practitioner isolation. The reviewer probed it: it holds.
 
