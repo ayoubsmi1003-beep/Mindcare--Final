@@ -149,6 +149,8 @@ try {
   server = spawn(process.execPath, [path.join(root, "scripts/start-aftercare-qualification.mjs")], { cwd: root, windowsHide: true, stdio: ["ignore", "inherit", "inherit"],
     env: { ...env, NEXT_TELEMETRY_DISABLED: "1", AFTERCARE_NATIVE_QUALIFICATION: "synthetic", AFTERCARE_DEMO: "synthetic", MINDCARE_LIVE_CHECK: "1", AFTERCARE_CLINIC_PORT: String(web), HOSTNAME: "127.0.0.1",
       MINDCARE_DATABASE_URL: `postgresql://mindcare_app@127.0.0.1:${port}/${DB}`,
+      // Local voice (dictation): the worktree has the models but not the Python runtime; use the main checkout's.
+      ...(() => { const v = process.env.ALEXA_VOICE_ROOT ?? [path.join(root, "resources/voix"), "E:/MindCare/alexa-v8-final/resources/voix"].find(p => existsSync(path.join(p, "python", "python.exe"))); return v ? { ALEXA_VOICE_ROOT: v } : {}; })(),
       ...(portal ? { AFTERCARE_ENABLED: "synthetic", AFTERCARE_BRIDGE_URL: `${portal}/api/sanad/bridge`, AFTERCARE_BRIDGE_KEY: key, AFTERCARE_CLINIC_ID: CAB } : {}) } });
   writeFileSync(path.join(root, ".aftercare-demo.json"), JSON.stringify({ clinic: `http://127.0.0.1:${web}/suivi`, login: "demo.docteure@aftercare.invalid", reception: "demo.accueil@aftercare.invalid", note: "Mot de passe fictif : voir scripts/aftercare-demo.mjs (données synthétiques uniquement)", pid: process.pid, pgPort: port, dataDir: data }, null, 2));
   console.log(`AFTERCARE_DEMO_URL=http://127.0.0.1:${web}/suivi`);

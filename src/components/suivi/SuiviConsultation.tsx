@@ -1,34 +1,83 @@
 "use client";
 /**
- * Onglet « Suivi » du rail de consultation (Aftercare V2) : ce que la patiente a partagé entre les séances.
- * Lecture seule : la courbe vient de get_aftercare_series ; le brief « Avant ma séance » ne s'affiche qu'après
- * l'ouverture explicite (read_aftercare_object = lecture humaine tracée). Les cases cochées restent locales.
+ * Onglet « Suivi » du rail de consultation (Aftercare V2) : ce que la patiente a partagé entre les séances,
+ * puis ce que la docteure lui renvoie.
+ * - Lecture : la courbe vient de get_aftercare_series ; le brief « Avant ma séance » ne s'affiche qu'après
+ *   l'ouverture explicite (read_aftercare_object = lecture humaine tracée). Les cases cochées restent locales.
+ * - Écriture : récapitulatif et mission se dictent (même dictée locale que la note, via jarvis-voix) ou se tapent,
+ *   puis partent seulement après la case de confirmation : publish_aftercare_object, puis envoi de l'outbox.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getAftercareSeries, listAftercareObjects, publishAftercareObject, readAftercareObject, type AftercareSeries } from "@/services/aftercare";
 import { transmettreAftercare } from "@/services/db/http";
-import type { AftercareObject } from "@/services/aftercare-contracts";
+import type { AftercareObject, AftercarePublication } from "@/services/aftercare-contracts";
+import { insererDictee } from "@/services/insertion-dictee";
+import { BoutonDictee, useDicteeChamps } from "@/components/consultation/DicteeChamp";
 import { suivi } from "@/i18n/suivi";
 import { HumeurTraitement, Delta } from "./Graphes";
 import "./suivi.css";
 
 type Etat = { serie: AftercareSeries | null; brief: AftercareObject | null; indisponible: boolean };
+type Champ = "recap" | "missionTitre" | "missionConsignes";
+type Envoi = "idle" | "busy" | "sent" | "error";
+
+/** One confirmed publication: one request id per draft, so a retry never sends twice. */
+function usePublication(patientId: string, bindingId: string) {
+  const [envoi, setEnvoi] = useState<Envoi>("idle");
+  const ids = useRef({ objet: crypto.randomUUID(), requete: crypto.randomUUID() });
+  async function publier(publication: AftercarePublication): Promise<void> {
+    setEnvoi("busy");
+    const r = await publishAftercareObject({ bindingId, objectId: ids.current.objet, expectedVersion: 0, requestId: ids.current.requete, confirmed: true, publication });
+    if (!r.ok) { setEnvoi("error"); return; }
+    await transmettreAftercare(patientId);
+    setEnvoi("sent");
+  }
+  function nouvelle(): void { ids.current = { objet: crypto.randomUUID(), requete: crypto.randomUUID() }; setEnvoi("idle"); }
+  return { envoi, publier, nouvelle };
+}
+
+function Ecriture({ patientId, bindingId }: { readonly patientId: string; readonly bindingId: string }): React.JSX.Element {
+  const [texte, setTexte] = useState<Record<Champ, string>>({ recap: "", missionTitre: "", missionConsignes: "" });
+  const [duree, setDuree] = useState(20), [confirmeRecap, setConfirmeRecap] = useState(false), [confirmeMission, setConfirmeMission] = useState(false), [alerte, setAlerte] = useState("");
+  const refs = { recap: useRef<HTMLTextAreaElement>(null), missionTitre: useRef<HTMLInputElement>(null), missionConsignes: useRef<HTMLTextAreaElement>(null) };
+  const recap = usePublication(patientId, bindingId), mission = usePublication(patientId, bindingId);
+  // Dictated text is inserted where the cursor was, in the field whose microphone was pressed; any edit clears the confirmation.
+  const dictee = useDicteeChamps<Champ>((cible, reconnu) => {
+    setTexte(t => ({ ...t, [cible]: insererDictee(t[cible], reconnu, refs[cible].current?.selectionStart ?? null).texte }));
+    if (cible === "recap") setConfirmeRecap(false); else setConfirmeMission(false);
+  }, setAlerte);
+  const changer = (champ: Champ, valeur: string) => { setTexte(t => ({ ...t, [champ]: valeur })); if (champ === "recap") setConfirmeRecap(false); else setConfirmeMission(false); };
+  const c = suivi.consultation;
+  return (
+    <>
+      {alerte && <p role="status" className="suivi-muet">{alerte}</p>}
+      <h3>{c.recap}</h3>
+      {recap.envoi === "sent" ? <p className="suivi-muet">{c.recapEnvoye}</p> : <div className="suivi-brief">
+        <div className="suivi-champ-tete"><span>{c.recapLibelle}</span><BoutonDictee champ="recap" libelleChamp={c.recapLibelle} dictee={dictee} /></div>
+        <textarea ref={refs.recap} className="suivi-recap" rows={4} maxLength={6000} value={texte.recap} placeholder={c.recapAide} onChange={e => changer("recap", e.target.value)} />
+        <label className="suivi-confirme"><input type="checkbox" checked={confirmeRecap} onChange={e => setConfirmeRecap(e.target.checked)} /><span>{c.recapConfirme}</span></label>
+        <button type="button" className="suivi-bouton" disabled={!confirmeRecap || !texte.recap.trim() || recap.envoi === "busy" || dictee.phase !== "repos"} onClick={() => void recap.publier({ kind: "doctorNote", body: { text: texte.recap.trim(), status: "published" } })}>{c.recapEnvoyer}</button>
+        {recap.envoi === "error" && <p role="alert" className="suivi-muet">{suivi.erreur}</p>}
+      </div>}
+      <h3>{c.mission}</h3>
+      {mission.envoi === "sent" ? <div className="suivi-brief"><p className="suivi-muet">{c.missionEnvoyee}</p><button type="button" className="suivi-bouton clair" onClick={() => { mission.nouvelle(); setTexte(t => ({ ...t, missionTitre: "", missionConsignes: "" })); setConfirmeMission(false); }}>{c.missionAutre}</button></div> : <div className="suivi-brief">
+        <div className="suivi-champ-tete"><span>{c.missionTitre}</span><BoutonDictee champ="missionTitre" libelleChamp={c.missionTitre} dictee={dictee} /></div>
+        <input ref={refs.missionTitre} className="suivi-recap" maxLength={200} value={texte.missionTitre} placeholder={c.missionTitreAide} onChange={e => changer("missionTitre", e.target.value)} />
+        <div className="suivi-champ-tete"><span>{c.missionConsignes}</span><BoutonDictee champ="missionConsignes" libelleChamp={c.missionConsignes} dictee={dictee} /></div>
+        <textarea ref={refs.missionConsignes} className="suivi-recap" rows={3} maxLength={6000} value={texte.missionConsignes} placeholder={c.missionConsignesAide} onChange={e => changer("missionConsignes", e.target.value)} />
+        <label className="suivi-champ-tete"><span>{c.missionDuree}</span><input type="number" className="suivi-duree" min={1} max={180} value={duree} onChange={e => { setDuree(Math.max(1, Math.min(180, Number(e.target.value) || 1))); setConfirmeMission(false); }} /></label>
+        <label className="suivi-confirme"><input type="checkbox" checked={confirmeMission} onChange={e => setConfirmeMission(e.target.checked)} /><span>{c.missionConfirme}</span></label>
+        <button type="button" className="suivi-bouton" disabled={!confirmeMission || !texte.missionTitre.trim() || !texte.missionConsignes.trim() || mission.envoi === "busy" || dictee.phase !== "repos"} onClick={() => void mission.publier({ kind: "mission", body: { title: texte.missionTitre.trim(), purpose: c.missionBut, instructions: texte.missionConsignes.trim(), durationMinutes: duree, status: "published" } })}>{c.missionEnvoyer}</button>
+        {mission.envoi === "error" && <p role="alert" className="suivi-muet">{suivi.erreur}</p>}
+      </div>}
+    </>
+  );
+}
 
 export function SuiviConsultation({ patientId }: { readonly patientId: string }): React.JSX.Element {
   const [etat, setEtat] = useState<Etat | null>(null);
   const [ouvert, setOuvert] = useState<AftercareObject | null>(null);
   const [coches, setCoches] = useState<Record<number, boolean>>({});
-  // Recap: written by the doctor, published only after the explicit confirmation; one request id per draft so a retry never sends twice.
-  const [recap, setRecap] = useState(""), [confirme, setConfirme] = useState(false), [envoi, setEnvoi] = useState<"idle" | "busy" | "sent" | "error">("idle");
-  const [ids] = useState(() => ({ objet: crypto.randomUUID(), requete: crypto.randomUUID() }));
-  async function publier(bindingId: string): Promise<void> {
-    if (!confirme || !recap.trim()) return;
-    setEnvoi("busy");
-    const r = await publishAftercareObject({ bindingId, objectId: ids.objet, expectedVersion: 0, requestId: ids.requete, confirmed: true, publication: { kind: "doctorNote", body: { text: recap.trim(), status: "published" } } });
-    if (!r.ok) { setEnvoi("error"); return; }
-    await transmettreAftercare(patientId);
-    setEnvoi("sent");
-  }
   useEffect(() => {
     let actif = true;
     void Promise.all([getAftercareSeries(patientId, 90), listAftercareObjects(patientId, 50, 0)]).then(([s, o]) => {
@@ -62,13 +111,7 @@ export function SuiviConsultation({ patientId }: { readonly patientId: string })
           {questions.length > 0 && <ul className="suivi-questions">{questions.map((q, i) => <li key={i}><label><input type="checkbox" checked={coches[i] === true} onChange={e => setCoches(c => ({ ...c, [i]: e.target.checked }))} /><span>{q}</span></label></li>)}</ul>}
           <p className="suivi-muet">{suivi.consultation.separe}</p>
         </div>}
-      <h3>{suivi.consultation.recap}</h3>
-      {envoi === "sent" ? <p className="suivi-muet">{suivi.consultation.recapEnvoye}</p> : <div className="suivi-brief">
-        <textarea className="suivi-recap" rows={4} maxLength={6000} value={recap} placeholder={suivi.consultation.recapAide} onChange={e => { setRecap(e.target.value); setConfirme(false); }} />
-        <label className="suivi-confirme"><input type="checkbox" checked={confirme} onChange={e => setConfirme(e.target.checked)} /><span>{suivi.consultation.recapConfirme}</span></label>
-        <button type="button" className="suivi-bouton" disabled={!confirme || !recap.trim() || envoi === "busy"} onClick={() => void publier(s.bindingId)}>{suivi.consultation.recapEnvoyer}</button>
-        {envoi === "error" && <p role="alert" className="suivi-muet">{suivi.erreur}</p>}
-      </div>}
+      <Ecriture patientId={patientId} bindingId={s.bindingId} />
     </div>
   );
 }

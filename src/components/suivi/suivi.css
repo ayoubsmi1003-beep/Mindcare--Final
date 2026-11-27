@@ -80,3 +80,6 @@ path.suivi-trace[pathLength]{stroke-dasharray:1;stroke-dashoffset:1;animation:su
 .suivi-confirme{display:flex;gap:8px;align-items:flex-start;font-size:13px;cursor:pointer}.suivi-confirme input{accent-color:var(--suivi-teal);width:18px;height:18px}
 .suivi-bouton:disabled{opacity:.45;cursor:not-allowed}
 button.suivi-bouton{border:0;cursor:pointer;font:inherit;font-weight:650}
+.suivi-champ-tete{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:650;color:var(--suivi-ink)}
+.suivi-duree{width:84px;border-radius:10px;border:1px solid var(--suivi-line);background:var(--suivi-card);color:var(--suivi-ink);padding:6px 8px;font:inherit}
+input.suivi-recap{min-height:40px}
