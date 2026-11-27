@@ -10,6 +10,8 @@ const raisons: Record<string, string> = {
 };
 const courtes: Record<string, string> = { mood_drop: "Humeur ↓", difficult_days: "Jours difficiles", sleep_drop: "Sommeil ↓", missed_doses: "Oublis", effects: "Effet", silence: "Silence", unread: "Non lu", improving: "Mieux ↑" };
 
+const emotions: Record<string, string> = { calm: "Calme", happy: "Joie", tired: "Fatigue", anxious: "Anxiété", sad: "Tristesse", angry: "Colère", grateful: "Gratitude", hopeful: "Espoir", lonely: "Solitude", stressed: "Stress" };
+
 /** Écran « Suivi entre les séances » (Aftercare V2). Français seul, comme toute l'app praticienne. */
 export const suivi = {
   titre: "Suivi entre les séances",
@@ -34,7 +36,7 @@ export const suivi = {
     pasDePoint: "Pas de point ce jour",
     sommeil: (h: number) => `Sommeil ${h.toLocaleString("fr-DZ")} h`,
     prises: (a: number, b: number) => `${a}/${b} prises`,
-    legendeHumeur: "Humeur (moyenne 7 j)", legendeSommeil: "Sommeil (moyenne 7 j)", legendeTraitement: "Changement publié",
+    legendeHumeur: "Humeur (moyenne 7 j)", legendeSommeil: "Sommeil (moyenne 7 j)", legendeTraitement: "Changement publié", legendeEffet: "Effet signalé", legendeOubli: "Prise oubliée",
     changement: (nom: string, dose: string) => `${nom} ${dose}`.trim(),
   },
   detail: {
@@ -74,5 +76,31 @@ export const suivi = {
     separe: "Soumission du patient, séparée du dossier officiel. Cocher une question ne l’enregistre pas.",
   },
   grille: { titre: "Régularité des prises · 13 semaines", rien: "rien de noté" },
+  hero: {
+    salut: (h: number) => (h < 12 ? "Bonjour, Docteure" : h < 18 ? "Bon après-midi, Docteure" : "Bonsoir, Docteure"),
+    resume: (regarder: number, suivre: number, mieux: number) => [
+      regarder ? `${regarder} patient${regarder > 1 ? "s" : ""} à regarder aujourd’hui` : "Personne ne demande d’attention particulière",
+      suivre ? `${suivre} à suivre` : null,
+      mieux ? `${mieux} en progrès` : null,
+    ].filter(Boolean).join(" · "),
+    note: "Chaque patient est comparé à ses propres semaines. Ce n’est ni un diagnostic, ni une surveillance en temps réel.",
+  },
+  orbite: { titre: "Radar orbital des patients liés", centre: "à regarder", bandes: { regarder: "À regarder", suivre: "À suivre", stable: "Dans ses habitudes" } },
+  groupes: { regarder: "À regarder aujourd’hui", suivre: "À suivre", stable: "Dans ses habitudes" },
+  tuilesV2: {
+    repartition: "Répartition", parJour: "Points reçus par jour · 14 j", regularite: "Régularité des prises", regulariteTitre: (p: number) => `${p} % des prises notées comme prises`,
+    nonLusAucun: "Tout est lu", nonLusDe: (n: number) => `chez ${n} patient${n > 1 ? "s" : ""}`,
+  },
+  comparaison: {
+    titre: "Comparé à elle-même · 14 derniers jours vs 4 semaines d’avant",
+    humeur: "Humeur", sommeil: "Sommeil", regularite: "Régularité", points: "Points notés",
+    surQuatorze: (n: number) => `${n}/14 j`, peu: "Pas assez de points",
+  },
+  plages: { titre: "Période du graphe", jours: (n: number) => `${n} j` },
+  calendrier: { titre: "Humeur jour par jour · 13 semaines", sansPoint: "Pas de point" },
+  semaine: { titre: "Sa semaine type", aide: "Humeur moyenne par jour de la semaine, sur ses propres points.", jours: ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"], peu: "Pas assez de points ce jour-là" },
+  emotionsTitre: "Ses mots · émotions notées sur 30 jours",
+  emotions,
+  chronologie: { titre: "Changements de traitement", premier: "Premier partage", effet: (avant: string, apres: string) => `Humeur ${avant} → ${apres}`, peu: "Pas assez de points pour comparer" },
   heures: (iso: string) => new Intl.DateTimeFormat("fr-DZ", { timeZone: "Africa/Algiers", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso)),
 } as const;
