@@ -166,3 +166,24 @@ export function aftercareBriefRead(slotRaw: unknown, radarRaw: unknown, options:
   lines.push(r.caveat);
   return { complete: true, empty: false, data: { patients: [name], linked: Boolean(row) }, text: lines.join("\n") };
 }
+
+const LISTED = 8;
+/** « Mon briefing du matin » — today's appointments in order, each with that patient's own-baseline signals, then
+ * flagged linked patients who are not booked today. Shared content is never read here. */
+export function aftercareBriefingRead(slotsRaw: unknown, radarRaw: unknown): PracticeRead {
+  const r = copy.radar, slots = z.array(nextSlot).max(200).parse(slotsRaw ?? []), rows = z.array(radarRow).max(500).parse(radarRaw ?? []);
+  const id = (x: z.infer<typeof radarRow>) => (x as { patient_id?: string }).patient_id;
+  const hour = (iso: string) => new Intl.DateTimeFormat("fr-DZ", { timeZone: "Africa/Algiers", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
+  const short = (row: z.infer<typeof radarRow>) => row.reasons.map(x => x === "missed_doses" ? r.reasons.missed_doses(row.doses_missed) : x === "unread" ? r.reasons.unread(row.unread) : x === "difficult_days" ? r.reasons.difficult_days(row.difficult_recent) : x === "silence" && row.days_silent !== null ? r.reasons.silence(row.days_silent) : x === "mood_drop" ? r.reasons.mood_drop : x === "sleep_drop" ? r.briefingSleep : x === "effects" ? r.reasons.effects : x === "improving" ? r.reasons.improving : null).filter((x): x is string => x !== null).join(", ");
+  const lines = [slots.length ? r.briefingHeading(slots.length) : r.briefingNoAgenda];
+  for (const slot of slots.slice(0, LISTED)) {
+    const row = rows.find(x => id(x) === slot.patient_id), name = `${slot.first_name} ${slot.last_name}`.trim();
+    lines.push(r.briefingRow(hour(slot.starts_at), name, row ? (short(row) || r.briefingCalm) : r.briefingNotLinked));
+  }
+  if (slots.length > LISTED) lines.push(r.briefingMore(slots.length - LISTED));
+  const booked = new Set(slots.map(s => s.patient_id));
+  const outside = [...rows].sort((a, b) => b.attention - a.attention).filter(x => !booked.has(id(x) ?? "") && x.reasons.some(c => c !== "improving" && c !== "unread"));
+  if (outside.length) lines.push(r.briefingOutside(outside.slice(0, 3).map(x => `${x.first_name} ${x.last_name}`.trim()).join(", "), outside.length));
+  lines.push(r.caveat);
+  return { complete: slots.length <= LISTED, empty: !slots.length && !outside.length, data: { appointments: slots.length, outside: outside.length }, text: lines.join("\n") };
+}

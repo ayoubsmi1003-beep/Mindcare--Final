@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { agentExecutor } from "@/server/alexa/agent-tools";
-import { aftercareBriefRead, aftercareRadarRead, aftercareUnreadRead } from "@/server/alexa/practice-reads";
+import { aftercareBriefRead, aftercareBriefingRead, aftercareRadarRead, aftercareUnreadRead } from "@/server/alexa/practice-reads";
 import { frenchRequestAdmission } from "@/shared/alexa/request-contract";
 import { ALEXA_CAPABILITIES } from "@/shared/alexa/capabilities";
 
@@ -111,5 +111,28 @@ describe("« Prépare-moi ma prochaine patiente »", () => {
     const result = await exec({ id: "b", name: "query_app", args: { partIds: ["requested_1"], view: "aftercare_brief" } }, asOf, [], new AbortController().signal);
     expect(gates).toEqual(["dashboard_today", "dashboard_today", "list_aftercare_radar"]);
     expect(result.text).toContain("Lina Démo, demain à 10:30");
+  });
+});
+
+describe("« Mon briefing du matin »", () => {
+  const slot = (id: string, first: string, iso: string) => ({ patient_id: id, first_name: first, last_name: "Démo", starts_at: iso });
+  it.each(["Alexa, mon briefing du matin", "Donne-moi le point du jour", "Mon brief de la journée"])("briefing: %s", text => {
+    expect(view(text)).toMatchObject({ tools: ["query_app"], applicationView: "aftercare_briefing" });
+  });
+  it.each(["Mon briefing du matin pour Karim", "Envoie mon briefing du matin", "Point du jour de Lina"])("not the briefing: %s", text => {
+    expect(view(text).applicationView).not.toBe("aftercare_briefing");
+  });
+  it("agenda in order with each patient's own signals, then flagged patients outside the agenda", () => {
+    const { text, data } = aftercareBriefingRead(
+      [slot("p-lina", "Lina", "2026-11-27T08:30:00Z"), slot("p-karim", "Karim", "2026-11-27T10:00:00Z")],
+      [row("Lina", { patient_id: "p-lina", reasons: ["improving"] }), row("Yacine", { patient_id: "p-yacine", reasons: ["mood_drop", "missed_doses"], doses_missed: 3, attention: 5 }), row("Amel", { patient_id: "p-amel", reasons: ["unread"], unread: 1 })],
+    );
+    expect(text.split("\n").slice(0, 4)).toEqual([
+      "Aujourd’hui, 2 rendez-vous :",
+      "09:30 — Lina Démo : mieux que ses semaines précédentes.",
+      "11:00 — Karim Démo : pas de suivi lié.",
+      "Hors agenda, 1 patient à regarder : Yacine Démo.",
+    ]);
+    expect(data).toMatchObject({ appointments: 2, outside: 1 });
   });
 });

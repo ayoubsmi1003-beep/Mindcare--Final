@@ -1,6 +1,6 @@
 import { noteTurnCode } from "./turn-trace";
 import { alexaGoalCopy } from "@/i18n/alexa-practice-reads";
-import { aftercareBriefRead, aftercareRadarRead, aftercareUnreadRead, caseSummaryStatusRead, medicationTimelineRead, medicationWorkloadRead, statisticsComparisonRead, statisticsRead } from "./practice-reads";
+import { aftercareBriefRead, aftercareBriefingRead, aftercareRadarRead, aftercareUnreadRead, caseSummaryStatusRead, medicationTimelineRead, medicationWorkloadRead, statisticsComparisonRead, statisticsRead } from "./practice-reads";
 import { practiceReadCopy } from "@/i18n/alexa-practice-reads";
 import { ajouterJours, aujourdHuiCabinet } from "@/services/finance-calendrier";
 import { isPatientSafetySection, PATIENT_SAFETY_GATES, patientSafetyRead } from "./patient-safety-reads";
@@ -326,6 +326,14 @@ export function agentExecutor(input:TurnInput, db:Pick<DbPort,"rpc">, knowledge:
    }
 
    if(a['view']==='medication_catalog'&&typeof a['query']==='string'&&!requestText.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().includes(a['query'].normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase()))return failure(call,'unsupported',copy.unsupported,'unrequested-catalogue-query');
+   if(a['view']==='aftercare_briefing'){
+    const exactSentence=frenchRequestAdmission(input.text,false,asOf).applicationView==='aftercare_briefing'?input.text:frenchRequestAdmission(requestText,false,asOf).applicationView==='aftercare_briefing'?requestText:null;
+    if(exactSentence===null)return failure(call,'unsupported',copy.unsupported,'aftercare-briefing-not-exact');
+    const board=await rpc('dashboard_today',{p_day:aujourdHuiCabinet(new Date(asOf))},signal,true) as {journee?:unknown}|null;
+    const radar=await rpc('list_aftercare_radar',{p_days:14},signal,false,true);
+    const read=aftercareBriefingRead(Array.isArray(board?.journee)?board.journee:[],radar);
+    return {...result,status:read.empty?'empty':read.complete?'ok':'partial',complete:read.complete,text:read.text,data:read.data,evidence:[{id:call.id,type:'query',label:'dashboard_today',provenance:{gate:'dashboard_today'}},{id:call.id,type:'query',label:'list_aftercare_radar',provenance:{gate:'list_aftercare_radar'}}]};
+   }
    if(a['view']==='aftercare_brief'){
     const exactSentence=frenchRequestAdmission(input.text,false,asOf).applicationView==='aftercare_brief'?input.text:frenchRequestAdmission(requestText,false,asOf).applicationView==='aftercare_brief'?requestText:null;
     if(exactSentence===null)return failure(call,'unsupported',copy.unsupported,'aftercare-brief-not-exact');

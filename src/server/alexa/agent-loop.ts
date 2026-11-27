@@ -394,7 +394,7 @@ function directOfficeReadCall(text:string,clientTurnId:string,requestedOutputs:r
  if(requestedOutputs&&requestedOutputs.length>1)return null;
  if(/[;\n]/u.test(text))return null;
  const scope=frenchRequestAdmission(text,false);
- if(scope.tools?.length!==1||scope.tools[0]!=='query_app'||!['cabinet','practitioner','notifications','system','statistics','medication_workload','aftercare_radar','aftercare_brief'].includes(scope.applicationView??''))return null;
+ if(scope.tools?.length!==1||scope.tools[0]!=='query_app'||!['cabinet','practitioner','notifications','system','statistics','medication_workload','aftercare_radar','aftercare_brief','aftercare_briefing'].includes(scope.applicationView??''))return null;
  const id='requested_1',args={partIds:[id],...frenchReadArgumentBindings(scope,'query_app')};
  if(!agentSchemas.query_app.safeParse(args).success)return null;
  return {part:{id,goal:text,tools:['query_app'],conditions:[],dependsOn:[],status:'pending',resultRefs:[]},call:{id:`direct-${clientTurnId}-${id}`,name:'query_app',args}};
