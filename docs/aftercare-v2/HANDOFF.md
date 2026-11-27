@@ -71,7 +71,7 @@ No blocker. All findings are fixed and covered by the 237 checkpoint or the Sana
 - **Fixed: patient-file tab.** It is no longer flooded by daily signals.
 - **Still open: treatment ownership.** An adherence treatmentId is not cross-checked against the binding's treatment snapshots, because Sanad already checks it against its own copy.
 - **Still open: audit wording.** Radar reads log "fiche" for every linked patient; a dedicated audit reason would read better.
-- **Still open: checkpoint coverage.** The 237 checkpoint does not yet test practitioner-to-practitioner isolation. The reviewer probed it: it holds.
+- **Checkpoint coverage (closed 2026-11-27).** The 237 checkpoint now proves that another practitioner of the same cabinet and an owner of another cabinet see no radar row and are refused the series.
 
 ## Synthetic-only, and what flips for real use (not done; it needs the owner)
 
