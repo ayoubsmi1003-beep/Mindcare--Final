@@ -33,3 +33,14 @@ The owner runs this autonomously: no gates, and the references decide the look.
 - Daily sharing = explicit per-revision share (no new consent column); the device remembers the choice.
 - 237 was amended in place twice (perf, array_append); it was never applied outside throwaway clusters.
 - Demo identities shared between both apps (cabinet d0…c1, doctor d1…01, Lina binding c0…b1).
+
+## Done since (loop ticks, 2026-11-27)
+- Consultation « Suivi » tab: own 14-day comparison, mood × treatment curve, brief opened through the read gate with checkable questions, and the doctor-written recap (confirmed, then published + dispatched).
+- Alexa: « qui a besoin de moi », « messages non lus », « prépare-moi ma prochaine patiente », « mon briefing du matin » (deterministic, exact sentences, 266/266 eval).
+- Patient: Mon signal d'alerte (relapse plan), Mon mois (stories), live voice waveform.
+
+## Blocked on an owner decision (not coded)
+- QR / short-code linking: needs either a QR library (new dependency) or a new Sanad bridge action + link-code table (schema change). Today the doctor still types the portal account id in « Vérifier une liaison ».
+- Alexa voice drafting (recap, « prescris la mission sommeil ») : needs new Jarvis write action types in the registry (enum/schema change, rule 9) — the doctor-side confirmed recap and mission publication already exist.
+- Phone build: JDK 17 + Android SDK download.
+- Lighthouse mobile score: needs the lighthouse package download.
