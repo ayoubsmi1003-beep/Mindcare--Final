@@ -28,7 +28,7 @@ node scripts/aftercare-demo.mjs --with-sanad
    - a mission the doctor confirms appears on the patient's home.
 4. `node scripts/aftercare-demo.mjs --stop` ends everything and deletes both clusters. The cabinet database is never touched, and `.env` is never read.
 
-Recorded loop: `node scripts/aftercare-loop.browser.mjs` (videos land in `gallery/loop/`). Screens beside the references: `docs/aftercare-v2/gallery/index.html`.
+Recorded loop: `gallery/loop/1-patient-checkin.webm` and `2-doctor-radar-mission.webm`, reproducible with `node scripts/aftercare-loop.browser.mjs`. Screens beside the references: `docs/aftercare-v2/gallery/index.html`.
 
 ## Done and verified
 
@@ -55,11 +55,23 @@ Recorded loop: `node scripts/aftercare-loop.browser.mjs` (videos land in `galler
   - "did the change help?" (shown only for a real change);
   - a 13-week adherence grid and reported effects.
   - Captured at 1440/768/390, light and dark.
+- **Alexa**: « Alexa, quels messages aftercare je n’ai pas lus ? » lists who has unread shares and how many, never the content.
 - **Alexa**: « Alexa, qui a besoin de moi (cette semaine) ? » reads the radar deterministically (no model). Only exact sentences are accepted; clinical roles only. 18 new tests. `pnpm eval:alexa` 264/264 and aftercare + Alexa unit tests 220/220, all passing.
 
 **Harness.**
 - Both repositories' test harnesses now run from E: with the embedded PostgreSQL 16.
 - The doctor harness now also exercises migration 230.
+
+## Security review (project security-reviewer agent, 2026-11-27)
+
+No blocker. All findings are fixed and covered by the 237 checkpoint or the Sanad commits:
+- **Fixed: queue stall.** One rejected event can no longer stall delivery: empty optional strings are accepted, and Sanad skips a 4xx and keeps delivering.
+- **Fixed: sharing opt-in.** The choice is now per account and visible where the share happens.
+- **Fixed: radar accuracy.** Silence is measured over all check-ins, and a dose is counted once per (treatment, time).
+- **Fixed: patient-file tab.** It is no longer flooded by daily signals.
+- **Still open: treatment ownership.** An adherence  is not cross-checked against the binding's treatment snapshots, because Sanad already checks it against its own copy.
+- **Still open: audit wording.** Radar reads log "fiche" for every linked patient; a dedicated audit reason would read better.
+- **Still open: checkpoint coverage.** The 237 checkpoint does not yet test practitioner-to-practitioner isolation. The reviewer probed it: it holds.
 
 ## Synthetic-only, and what flips for real use (not done; it needs the owner)
 
