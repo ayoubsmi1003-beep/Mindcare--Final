@@ -29,7 +29,7 @@ it('keeps a closed failure reason in server diagnostics without logging request 
 it('allows cold first interpretation on slow hardware without extending subsequent inference or the whole-turn cap',async()=>{
  const budgets:number[]=[];let step=0;const text='Quel est le nom du cabinet et quels rendez-vous sont prévus demain ?';
  const r=await runAgentLoop({text,conversationId:crypto.randomUUID(),clientTurnId:crypto.randomUUID(),appContext:{patientId:null,page:'/jarvis'}},{actor:'cold-simple',asOf:'2026-10-28T12:00:00+01:00',infer:async(_m,options)=>{budgets.push(options.timeoutMs??0);const current=++step;if(current===1)return call('d','declare_request',{parts:[{id:'p1',goal:'Quel est le nom du cabinet',tool:'query_app',conditions:[],dependsOn:[]},{id:'p2',goal:'quels rendez-vous sont prévus demain ?',tool:'query_agenda',conditions:[],dependsOn:[]}]});if(current===2)return call('q1','query_app',{partIds:['p1'],view:'cabinet'});if(current===3)return call('q2','query_agenda',{partIds:['p2'],from:'2026-10-29T00:00:00+01:00',to:'2026-10-30T00:00:00+01:00'});return {kind:'answer',text:'Le cabinet et les rendez-vous ont été vérifiés.',tokensIn:1,tokensOut:1};},execute:async c=>({callId:c.id,status:'ok',complete:true,text:'Donnée vérifiée.',conditionKeys:[],evidence:[]})},new AbortController().signal);
- expect(r.status).toBe('completed');expect(budgets[0]).toBe(240000);expect(budgets[1]).toBeLessThanOrEqual(120000);expect(AGENT_LIMITS.deadlineMs).toBe(500000);expect(AGENT_LIMITS.deadlineMs).toBeLessThan(AGENT_LIMITS.ttlMs);
+ expect(r.status).toBe('completed');expect(budgets[0]).toBe(480000);expect(budgets[1]).toBeLessThanOrEqual(240000);expect(AGENT_LIMITS.deadlineMs).toBe(980000);expect(AGENT_LIMITS.deadlineMs).toBeLessThan(AGENT_LIMITS.ttlMs);
 });
 
 async function countBeforeRetry(){
@@ -39,7 +39,7 @@ async function countBeforeRetry(){
 it('gives the first resumed domain call the cold-start allowance without re-declaring its existing query',async()=>{
  const {request,actor}=await countBeforeRetry();let timeout=0,tools:string[]=[];
  await runAgentLoop({...request,text:'Lesquels ?',clientTurnId:crypto.randomUUID()},{actor,infer:async(_m,o)=>{timeout=o.timeoutMs??0;tools=o.tools?.map(t=>t.function.name)??[];throw Error('LocalModelUnavailable');},execute:vi.fn()},new AbortController().signal);
- expect(tools).toContain('query_patients');expect(tools).not.toContain('declare_request');expect(timeout).toBe(240000);
+ expect(tools).toContain('query_patients');expect(tools).not.toContain('declare_request');expect(timeout).toBe(480000);
 });
 it('retains the exact saved patient query after a failed follow-up so a retry does not broaden or lose it',async()=>{
  const {request,actor,condition}=await countBeforeRetry();const r=await runAgentLoop({...request,text:'Lesquels ?',clientTurnId:crypto.randomUUID()},{actor,infer:async()=>{throw Error('LocalModelUnavailable');},execute:vi.fn()},new AbortController().signal);

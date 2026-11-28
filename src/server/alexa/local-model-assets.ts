@@ -35,7 +35,7 @@ export async function readLocalAssetAccess(root: string, signal?: AbortSignal): 
   try {
     const { stdout } = await promisify(execFile)("C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
       ["-NoProfile", "-NonInteractive", "-Command", accessScript],
-      { windowsHide: true, timeout: 60000, signal, maxBuffer: 256000, encoding: "utf8",
+      { windowsHide: true, timeout: 180000, signal, maxBuffer: 256000, encoding: "utf8",
         env: { NODE_ENV: "production", SystemRoot: "C:\\Windows", WINDIR: "C:\\Windows", MINDCARE_MINICPM_ASSET_ROOT: root } });
     return JSON.parse(stdout) as AssetAccess;
   } catch { throw new Error("LocalModelAssetAccess"); }

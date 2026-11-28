@@ -211,7 +211,7 @@ export async function synthesizeKnowledge(result: KnowledgeResult, question: str
     const answerSchema=options.compact?indexedKnowledgeAnswerSchema(choices,maxEvidence):knowledgeAnswerSchema;
     const completion = await inferTextForTask("knowledge_selection",localMessages, { jsonSchema:options.compact?z.toJSONSchema(answerSchema,{target:'draft-7'}):knowledgeAnswerJsonSchema,
       // Direct native book reads may be the first inference of the turn, including integrity and startup.
-      timeoutMs: options.compact?ALEXA_NATIVE_DEADLINE_MS-ALEXA_NATIVE_BUDGET.marginMs:60000,
+      timeoutMs: options.compact?ALEXA_NATIVE_DEADLINE_MS-ALEXA_NATIVE_BUDGET.marginMs:120000,
       maxOutputTokens: options.compact?(extractiveCriteria?256:1024):1024, signal });
     signal.throwIfAborted();
     const decoded:unknown=JSON.parse(completion),metadata=answerMetadata.safeParse(decoded);

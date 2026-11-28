@@ -90,8 +90,10 @@ const REGLAGES: Omit<PoolConfig, "connectionString"> = {
   min: 1,
   keepAlive: true,
   keepAliveInitialDelayMillis: 10_000,
-  idleTimeoutMillis: 30_000,
-  connectionTimeoutMillis: 5_000,
+  // Windows starts one process per PostgreSQL connection: up to 10 s on a busy office PC (2026-11-28).
+  // Keep connections warm for 10 min and wait up to 30 s for a new one instead of failing at 5 s.
+  idleTimeoutMillis: 600_000,
+  connectionTimeoutMillis: 30_000,
   allowExitOnIdle: false,
   application_name: "mindcare",
 };

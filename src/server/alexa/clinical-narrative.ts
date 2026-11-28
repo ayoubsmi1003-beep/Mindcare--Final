@@ -320,7 +320,7 @@ export async function rewriteNoteClause(area: NoteArea, text: string, signal: Ab
   if (!evidence.length) return null;
   try {
     const raw = await inferTextForTask("narrative", [{ role: "system", content: copy.clausePrompt(copy.clauseAreas[area]) }, { role: "user", content: source }],
-      { jsonSchema: z.toJSONSchema(clauseSchema), maxOutputTokens: 120, timeoutMs: 120000, signal });
+      { jsonSchema: z.toJSONSchema(clauseSchema), maxOutputTokens: 120, timeoutMs: 240000, signal });
     const parsed = clauseSchema.safeParse(JSON.parse(raw));
     return parsed.success ? validateClinicalNarrative({ sentences: [{ text: parsed.data.text, evidence }] }, [{ id: "field", text: source }]) : null;
   } catch (error) {

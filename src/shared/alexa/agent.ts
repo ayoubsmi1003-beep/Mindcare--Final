@@ -4,8 +4,9 @@ import type { AlexaSource, AlexaProposal, AlexaNavigation } from "./turn";
 
 /** Current native Alexa qualification language, independent of names in source records. */
 export const ALEXA_AGENT_LANGUAGE = "fr" as const;
-/** Default rounds for actions/dependencies; independent reads share these unchanged call/time caps. */
-export const ALEXA_NATIVE_BUDGET = { rounds:3, calls:6, parallel:2, inferenceMs:120000, marginMs:20000 } as const;
+/** Default rounds for actions/dependencies; independent reads share these unchanged call/time caps.
+ *  Times sized for a 4-thread office PC under load (2026-11-28: 120 s steps failed on the doctor PC). */
+export const ALEXA_NATIVE_BUDGET = { rounds:3, calls:6, parallel:2, inferenceMs:240000, marginMs:20000 } as const;
 export const ALEXA_NATIVE_DEADLINE_MS = (1+ALEXA_NATIVE_BUDGET.rounds)*ALEXA_NATIVE_BUDGET.inferenceMs+ALEXA_NATIVE_BUDGET.marginMs;
 
 export const applicationQuerySchema=z.object({view:z.literal('reception'),day:z.iso.date(),queue:z.enum(['all','waiting','requests','payments'])}).strict();

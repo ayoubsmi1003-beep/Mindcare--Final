@@ -346,7 +346,7 @@ it('keeps the requested topic locally and separates supporting quotes from the c
  expect(JSON.stringify(local.mock.calls[0]![0])).toContain('adolescents');
  expect(JSON.stringify(local.mock.calls[0]![0])).toContain('liste française');
  expect(JSON.stringify(local.mock.calls[0]![0])).not.toContain('40 à 100 mots');
- expect(local.mock.calls[0]![1].timeoutMs).toBe(480000);
+ expect(local.mock.calls[0]![1].timeoutMs).toBe(960000);
  expect(cloud).not.toHaveBeenCalled();
 });
 it('keeps caller cancellation effective within the native cold-start allowance',async()=>{

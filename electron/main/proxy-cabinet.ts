@@ -88,7 +88,8 @@ export async function demarrerProxyCabinet(options: OptionsProxyCabinet): Promis
     // Un SSE actif renouvelle le délai d'inactivité. Aucun tampon de contenu.
     // Alexa inference may stay silent on a slow computer.
     const voixLocale = ["/api/jarvis/jarvis-voice-out", "/api/jarvis/jarvis-voice-in", "/api/jarvis/jarvis-wake"].includes(pathname);
-    const delaiAmont = pathname === "/api/alexa/turn" ? 540_000 : voixLocale ? 330_000 : 120_000;
+    // Au-dessus du budget d'un tour Alexa (980 s, src/shared/alexa/agent.ts) : sinon le proxy coupe avant elle.
+    const delaiAmont = pathname === "/api/alexa/turn" ? 1_020_000 : voixLocale ? 660_000 : 120_000; // voix : démarrage 360 s + synthèse 240 s (src/server/voice/runtime.ts)
     interne.setTimeout(delaiAmont, () => interne.destroy(new Error("upstream-timeout")));
     interne.on("error", () => { if (!sortant.headersSent && !sortant.destroyed) refuser(503); else sortant.destroy(); });
     entrant.on("aborted", () => interne.destroy());

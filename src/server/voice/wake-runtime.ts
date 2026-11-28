@@ -15,7 +15,7 @@ import { MODELES_VOIX } from "./modeles";
  */
 
 const MAX_PCM = 64_000;
-const READY_TIMEOUT_MS = 60_000;
+const READY_TIMEOUT_MS = 120_000; // slow office PCs (2026-11-28)
 const PING_TIMEOUT_MS = 10_000;
 const DEBUG = process.env["ALEXA_WAKE_DEBUG"] === "1";
 

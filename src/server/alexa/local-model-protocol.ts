@@ -15,8 +15,8 @@ export interface LocalTextOptions {
 }
 /** Bounded CPU inference; the caller's abort signal can impose a shorter whole-turn deadline. */
 export function localModelTimeoutMs(options: LocalTextOptions = {}): number {
-  const timeout = options.timeoutMs ?? 60000;
-  if (!Number.isFinite(timeout) || timeout < 1 || timeout > 900000) throw new Error("LocalModelInput");
+  const timeout = options.timeoutMs ?? 120000; // slow office PCs: 60 s failed under load (2026-11-28)
+  if (!Number.isFinite(timeout) || timeout < 1 || timeout > 1_200_000) throw new Error("LocalModelInput");
   return Math.ceil(timeout);
 }
 /** Deliberately excludes exception text, arguments, prompts and source content from operational logs. */

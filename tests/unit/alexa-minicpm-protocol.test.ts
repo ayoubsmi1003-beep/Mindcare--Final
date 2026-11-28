@@ -29,8 +29,8 @@ it("rejects nonfinite or unbounded output budgets", () => {
     expect(() => buildLocalRequest(messages, { maxOutputTokens: value })).toThrow("LocalModelInput");
 });
 it("accepts bounded multi-part inference and rejects invalid timeouts before runtime access", () => {
-  for (const timeoutMs of [90000, 170000, 180000, 240000, 900000]) expect(() => buildLocalRequest(messages, { timeoutMs })).not.toThrow();
-  for (const timeoutMs of [NaN, Infinity, 0, -1, 900001]) expect(() => buildLocalRequest(messages, { timeoutMs })).toThrow("LocalModelInput");
+  for (const timeoutMs of [90000, 170000, 180000, 240000, 900000, 1200000]) expect(() => buildLocalRequest(messages, { timeoutMs })).not.toThrow();
+  for (const timeoutMs of [NaN, Infinity, 0, -1, 1200001]) expect(() => buildLocalRequest(messages, { timeoutMs })).toThrow("LocalModelInput");
 });
 it("accepts one complete assistant answer without interpreting it as tools", () => {
   expect(parseLocalAnswer(response("Bonjour."))).toBe("Bonjour.");

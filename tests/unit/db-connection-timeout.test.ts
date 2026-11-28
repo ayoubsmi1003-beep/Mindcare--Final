@@ -11,6 +11,6 @@ function options(value?:string){
 it('allows a bounded longer connection wait on a slow evaluation computer without enlarging the pool',()=>{
   expect(options('30000')).toMatchObject({connectionTimeoutMillis:30000,max:10,min:1});
 });
-it.each([undefined,'','0','-1','NaN','Infinity','60001'])('retains the five-second default for invalid connection wait %s',value=>{
-  expect(options(value)).toMatchObject({connectionTimeoutMillis:5000});
+it.each([undefined,'','0','-1','NaN','Infinity','60001'])('retains the thirty-second default for invalid connection wait %s',value=>{
+  expect(options(value)).toMatchObject({connectionTimeoutMillis:30000});
 });

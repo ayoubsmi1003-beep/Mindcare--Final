@@ -199,7 +199,7 @@ export async function inferLocalSemantic(text: string, previous: unknown, signal
   if (text.length > 4000) throw new Error("LocalModelInput");
   const content = await inferLocalText([
     { role: "system", content: LOCAL_SEMANTIC_PROMPT }, { role: "user", content: JSON.stringify({ request: text, previous }) },
-  ], { maxOutputTokens: 350, jsonSchema: z.toJSONSchema(semanticRequestSchema), timeoutMs: 85000, signal });
+  ], { maxOutputTokens: 350, jsonSchema: z.toJSONSchema(semanticRequestSchema), timeoutMs: 170000, signal });
   return JSON.parse(content);
 }
 

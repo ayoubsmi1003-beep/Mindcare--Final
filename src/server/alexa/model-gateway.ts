@@ -220,7 +220,7 @@ export async function inferNativeGeneralAlexa(text:string,signal:AbortSignal):Pr
    for(let attempt=0;attempt<2;attempt++){
     const system=`${ALEXA_GENERAL_PROMPTS.fr} Reformule le fait vérifié en une phrase courte et naturelle. Conserve son phénomène et son mécanisme, n’ajoute aucun détail. Si tu hésites, reprends le fait fourni.`+(attempt?' Ne remplace pas le phénomène et ne crée pas de cause.':'');
     try{
-     const answer=await inferTextForTask("general",[{role:"system",content:system},{role:"user",content:sourcedQuestion}],{signal,timeoutMs:240000,maxOutputTokens:160});
+     const answer=await inferTextForTask("general",[{role:"system",content:system},{role:"user",content:sourcedQuestion}],{signal,timeoutMs:480000,maxOutputTokens:160});
      if(signal.aborted)return {ok:false,code:"cancelled",localFallback:true};
      if(isValidFrenchGeneralAnswer(answer,false)&&publicFactAnswerMatches(answer,reference))return {ok:true,text:answer.trim(),model:ALEXA_DIRECT_MODEL,reference:{id:reference.id,label:reference.label,sourceUrl:reference.sourceUrl,...(reference.secondarySourceUrl?{secondarySourceUrl:reference.secondarySourceUrl}:{})}};
     }catch{if(signal.aborted)return {ok:false,code:"cancelled",localFallback:true};break;}
@@ -233,7 +233,7 @@ export async function inferNativeGeneralAlexa(text:string,signal:AbortSignal):Pr
   const computerExplanation=/ordinateur/iu.test(text);
   for(let attempt=0;attempt<2;attempt++){
    const system=attempt===0?ALEXA_GENERAL_PROMPTS.fr:`${ALEXA_GENERAL_PROMPTS.fr} Réponds en une phrase courte, avec des mots français courants. N’utilise aucun terme anglais, aucun caractère d’une autre langue, nom de médicament, nom de patient, mention de dossier, donnée personnelle, agenda ou rendez-vous, et n’affirme pas qu’une action a été exécutée. Si tu ne peux pas répondre ainsi, indique simplement la limite.`;
-   const answer=await inferTextForTask("general",[{role:"system",content:system},{role:"user",content:text}],{signal,timeoutMs:240000,maxOutputTokens:320});
+   const answer=await inferTextForTask("general",[{role:"system",content:system},{role:"user",content:text}],{signal,timeoutMs:480000,maxOutputTokens:320});
    if(signal.aborted)return {ok:false,code:"cancelled",localFallback:true};
    if(isValidFrenchGeneralAnswer(answer,computerExplanation))return {ok:true,text:answer.trim(),model:ALEXA_DIRECT_MODEL};
   }
