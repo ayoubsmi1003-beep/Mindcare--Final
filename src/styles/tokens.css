@@ -2208,3 +2208,7 @@
 .ondes-dictee>span:nth-child(2){animation-delay:var(--d-quick)}
 .ondes-dictee>span:nth-child(3){animation-delay:var(--d-normal)}
 .ondes-dictee>span:nth-child(4){animation-delay:var(--d-slow)}
+
+/* ── Aftercare V2 · écran Suivi (références ref-6/7/8 ; décision de la praticienne, 2026-11-26) ── */
+:root{--suivi-on-coral:#2A1210;--suivi-page:#F5F3F1;--suivi-card:#FFFFFF;--suivi-ink:#0F2A2D;--suivi-muted:#5E7275;--suivi-line:#E6E2DC;--suivi-ocean:#72B0BE;--suivi-ocean-soft:#CDE9F2;--suivi-sage:#D6EBB4;--suivi-sage-ink:#4B6B1F;--suivi-teal:#033236;--suivi-lav:#D2C9FE;--suivi-lav-ink:#5A4FE0;--suivi-coral:#F29E9B;--suivi-coral-ink:#B4504C;--suivi-mint:#3FB98C;--suivi-shadow:0 18px 40px -24px rgba(3,50,54,.35)}
+.dark{--suivi-teal:#8FD9CF;--suivi-ocean:#8CC9D6;--suivi-page:#0E1A1C;--suivi-card:#152527;--suivi-ink:#E8F3F2;--suivi-muted:#9DB4B6;--suivi-line:#24393B;--suivi-ocean-soft:#1D3C44;--suivi-sage:#2E3E1E;--suivi-sage-ink:#C9E3A0;--suivi-lav:#2E2A55;--suivi-lav-ink:#C9C0FB;--suivi-coral-ink:#F6B8B5;--suivi-shadow:0 18px 40px -24px rgba(0,0,0,.6)}

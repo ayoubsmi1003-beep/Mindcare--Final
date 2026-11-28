@@ -83,6 +83,7 @@ export const frConsultationCockpit = {
     seances: "Séances",
     traitements: "Traitements",
     echelles: "Échelles",
+    suivi: "Suivi",
   },
   apercu: {
     alertes: "Alertes",

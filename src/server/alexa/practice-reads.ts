@@ -104,3 +104,86 @@ export function caseSummaryStatusRead(raw: unknown): PracticeRead {
   const value = savedSummary.parse(raw);
   return { text: copy.caseSummary.status(value.version, cabinetDay(value.genere_le), value.aJour), complete: true, empty: false, data: { exists: true, version: value.version, current: value.aJour } };
 }
+
+const finite = z.union([z.number(), z.string()]).transform(Number).pipe(z.number().finite());
+const radarRow = z.object({
+  first_name: z.string(), last_name: z.string(), reasons: z.array(z.string()), attention: finite,
+  difficult_recent: count, doses_missed: count, unread: count, days_silent: finite.nullable(), sleep_recent: finite.nullable(), sleep_baseline: finite.nullable(),
+}).passthrough();
+const RADAR_LIMIT = 8;
+/** « Qui a besoin de moi ? » — the gate already compared each patient with their OWN weeks; this only words its reason codes. */
+export function aftercareRadarRead(raw: unknown, options: { readonly days: number }): PracticeRead {
+  const rows = z.array(radarRow).max(500).parse(raw ?? []), r = copy.radar, fmt = (n: number) => n.toLocaleString("fr-DZ");
+  if (!rows.length) return { text: r.empty, complete: true, empty: true, data: { total: 0 } };
+  const flagged = [...rows].sort((a, b) => b.attention - a.attention).filter(row => row.reasons.some(x => x !== "improving"));
+  if (!flagged.length) return { text: [r.calm(rows.length, options.days), r.caveat].join("\n"), complete: true, empty: false, data: { total: rows.length, flagged: 0 } };
+  const word = (row: z.infer<typeof radarRow>, x: string): string | null =>
+    x === "difficult_days" ? r.reasons.difficult_days(row.difficult_recent)
+    : x === "sleep_drop" && row.sleep_recent !== null && row.sleep_baseline !== null ? r.reasons.sleep_drop(fmt(row.sleep_recent), fmt(row.sleep_baseline))
+    : x === "missed_doses" ? r.reasons.missed_doses(row.doses_missed)
+    : x === "silence" && row.days_silent !== null ? r.reasons.silence(row.days_silent)
+    : x === "unread" ? r.reasons.unread(row.unread)
+    : x === "mood_drop" ? r.reasons.mood_drop : x === "effects" ? r.reasons.effects : x === "improving" ? r.reasons.improving : null;
+  const name = (row: z.infer<typeof radarRow>) => `${row.first_name} ${row.last_name}`.trim();
+  const shown = flagged.slice(0, RADAR_LIMIT);
+  return {
+    complete: flagged.length <= RADAR_LIMIT, empty: false,
+    data: { practiceList: true, total: rows.length, flagged: flagged.length, patients: shown.map(name) },
+    text: [r.heading(flagged.length, rows.length, options.days), ...shown.map((row, i) => r.row(i + 1, name(row), row.reasons.map(x => word(row, x)).filter((x): x is string => x !== null).join(", "))),
+      ...(flagged.length > RADAR_LIMIT ? [r.more(flagged.length - RADAR_LIMIT)] : []), r.caveat].join("\n"),
+  };
+}
+
+/** « Quels messages aftercare je n'ai pas lus ? » — names and counts only; the content stays behind the explicit read gate. */
+export function aftercareUnreadRead(raw: unknown): PracticeRead {
+  const rows = z.array(radarRow).max(500).parse(raw ?? []), r = copy.radar;
+  const waiting = rows.filter(row => row.unread > 0).sort((a, b) => b.unread - a.unread);
+  if (!waiting.length) return { text: r.noUnread, complete: true, empty: true, data: { total: 0 } };
+  const total = waiting.reduce((sum, row) => sum + row.unread, 0);
+  return {
+    complete: true, empty: false,
+    data: { practiceList: true, total, patients: waiting.map(row => `${row.first_name} ${row.last_name}`.trim()) },
+    text: [r.unreadHeading(total, waiting.length), ...waiting.map(row => r.unreadRow(`${row.first_name} ${row.last_name}`.trim(), row.unread)), r.unreadHint].join("\n"),
+  };
+}
+
+const nextSlot = z.object({ patient_id: z.string(), first_name: z.string(), last_name: z.string(), starts_at: date }).passthrough();
+/** « Prépare-moi ma prochaine patiente » — who, when, and what their OWN last weeks say. A shared brief is announced, never read. */
+export function aftercareBriefRead(slotRaw: unknown, radarRaw: unknown, options: { readonly tomorrow: boolean }): PracticeRead {
+  const r = copy.radar;
+  if (slotRaw === null || slotRaw === undefined) return { text: r.briefNone, complete: true, empty: true, data: { total: 0 } };
+  const slot = nextSlot.parse(slotRaw), name = `${slot.first_name} ${slot.last_name}`.trim();
+  const hour = new Intl.DateTimeFormat("fr-DZ", { timeZone: "Africa/Algiers", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(slot.starts_at));
+  const row = z.array(radarRow).max(500).parse(radarRaw ?? []).find(x => (x as { patient_id?: string }).patient_id === slot.patient_id);
+  const fmt = (n: number) => n.toLocaleString("fr-DZ");
+  const lines = [r.briefHeading(name, hour, options.tomorrow)];
+  if (!row) lines.push(r.briefNotLinked);
+  else {
+    const said = row.reasons.map(x => x === "difficult_days" ? r.reasons.difficult_days(row.difficult_recent) : x === "sleep_drop" && row.sleep_recent !== null && row.sleep_baseline !== null ? r.reasons.sleep_drop(fmt(row.sleep_recent), fmt(row.sleep_baseline)) : x === "missed_doses" ? r.reasons.missed_doses(row.doses_missed) : x === "silence" && row.days_silent !== null ? r.reasons.silence(row.days_silent) : x === "mood_drop" ? r.reasons.mood_drop : x === "effects" ? r.reasons.effects : x === "improving" ? r.reasons.improving : null).filter((x): x is string => x !== null);
+    lines.push(said.length ? r.briefSignals(said.join(", ")) : r.briefCalm);
+    if (row.unread > 0) lines.push(r.briefShared(row.unread));
+  }
+  lines.push(r.caveat);
+  return { complete: true, empty: false, data: { patients: [name], linked: Boolean(row) }, text: lines.join("\n") };
+}
+
+const LISTED = 8;
+/** « Mon briefing du matin » — today's appointments in order, each with that patient's own-baseline signals, then
+ * flagged linked patients who are not booked today. Shared content is never read here. */
+export function aftercareBriefingRead(slotsRaw: unknown, radarRaw: unknown): PracticeRead {
+  const r = copy.radar, slots = z.array(nextSlot).max(200).parse(slotsRaw ?? []), rows = z.array(radarRow).max(500).parse(radarRaw ?? []);
+  const id = (x: z.infer<typeof radarRow>) => (x as { patient_id?: string }).patient_id;
+  const hour = (iso: string) => new Intl.DateTimeFormat("fr-DZ", { timeZone: "Africa/Algiers", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
+  const short = (row: z.infer<typeof radarRow>) => row.reasons.map(x => x === "missed_doses" ? r.reasons.missed_doses(row.doses_missed) : x === "unread" ? r.reasons.unread(row.unread) : x === "difficult_days" ? r.reasons.difficult_days(row.difficult_recent) : x === "silence" && row.days_silent !== null ? r.reasons.silence(row.days_silent) : x === "mood_drop" ? r.reasons.mood_drop : x === "sleep_drop" ? r.briefingSleep : x === "effects" ? r.reasons.effects : x === "improving" ? r.reasons.improving : null).filter((x): x is string => x !== null).join(", ");
+  const lines = [slots.length ? r.briefingHeading(slots.length) : r.briefingNoAgenda];
+  for (const slot of slots.slice(0, LISTED)) {
+    const row = rows.find(x => id(x) === slot.patient_id), name = `${slot.first_name} ${slot.last_name}`.trim();
+    lines.push(r.briefingRow(hour(slot.starts_at), name, row ? (short(row) || r.briefingCalm) : r.briefingNotLinked));
+  }
+  if (slots.length > LISTED) lines.push(r.briefingMore(slots.length - LISTED));
+  const booked = new Set(slots.map(s => s.patient_id));
+  const outside = [...rows].sort((a, b) => b.attention - a.attention).filter(x => !booked.has(id(x) ?? "") && x.reasons.some(c => c !== "improving" && c !== "unread"));
+  if (outside.length) lines.push(r.briefingOutside(outside.slice(0, 3).map(x => `${x.first_name} ${x.last_name}`.trim()).join(", "), outside.length));
+  lines.push(r.caveat);
+  return { complete: slots.length <= LISTED, empty: !slots.length && !outside.length, data: { appointments: slots.length, outside: outside.length }, text: lines.join("\n") };
+}
