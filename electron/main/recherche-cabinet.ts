@@ -27,6 +27,7 @@
 
 import { isIP } from "node:net";
 import { lookup } from "node:dns/promises";
+import path from "node:path";
 
 /** Nombre de recherches rapides avant de proposer « ce PC est le PC médecin ». */
 export const RECHERCHES_RAPIDES = 3;
@@ -36,10 +37,14 @@ export function initialiserHoteDocteur(marqueur: boolean, configuration: boolean
   return marqueur && ((!configuration && !base && !confiance) || (configuration && base && confiance && !tacheHotePresente));
 }
 
-/** Ligne CSV de `schtasks /V /FO CSV /NH` : 7e champ = dernier résultat ; 267009 (SCHED_S_TASK_RUNNING) ne dépend pas de la langue de Windows. */
-export function tacheEnCoursSelonCsv(csv: string): boolean {
-  const champs = [...csv.matchAll(/"([^"]*)"/g)].map(m => m[1]);
-  return champs[6] === '267009';
+/** Fichier que le serveur du cabinet réécrit toutes les 15 s tant qu'il démarre (premier lancement compris). */
+export const INTERVALLE_BATTEMENT_MS = 15_000;
+export function cheminBattementServeur(racineDonnees: string): string {
+  return path.join(racineDonnees, 'serveur-demarrage.battement');
+}
+/** Battement frais = le serveur travaille encore. 2 min sans battement = serveur arrêté : l'écran Réparer est dû. */
+export function battementFrais(mtimeMs: number, maintenant: number): boolean {
+  return Number.isFinite(mtimeMs) && maintenant - mtimeMs < 120_000 && mtimeMs - maintenant < 60_000;
 }
 
 /** Fenêtre d'écoute d'une découverte rapide, puis d'une découverte lente. */

@@ -18,17 +18,23 @@ describe('doctor delivery first launch', () => {
   });
 });
 
-import { tacheEnCoursSelonCsv } from '../../electron/main/recherche-cabinet';
+import { battementFrais, cheminBattementServeur } from '../../electron/main/recherche-cabinet';
 
-// 2026-11-26 : « ne répond pas » affiché à 2 min pendant une première préparation de ~10 min.
-describe('tacheEnCoursSelonCsv', () => {
-  const ligne = (resultat: string) => `"DESKTOP-1JSTJBP","\MindCare-Clinic-Server","N/A","En cours","Interactif /Arrière-plan","26/11/2026 21:37:16","${resultat}","N/A","C:\Windows\System32\cmd.exe /d /s /c ""x"""`;
-  it('reconnaît une tâche active par son code, quelle que soit la langue', () => {
-    expect(tacheEnCoursSelonCsv(ligne('267009'))).toBe(true);
+// 2026-11-28 : « ne répond pas » pendant une préparation vivante ; le signal vient désormais du serveur lui-même.
+describe('battementFrais', () => {
+  const maintenant = Date.parse('2026-11-28T22:30:00Z');
+  it('un battement récent signifie que le serveur travaille encore', () => {
+    expect(battementFrais(maintenant - 14_000, maintenant)).toBe(true);
+    expect(battementFrais(maintenant - 119_000, maintenant)).toBe(true);
   });
-  it('tâche arrêtée ou sortie illisible : pas de préparation en cours', () => {
-    expect(tacheEnCoursSelonCsv(ligne('1'))).toBe(false);
-    expect(tacheEnCoursSelonCsv(ligne('0'))).toBe(false);
-    expect(tacheEnCoursSelonCsv('')).toBe(false);
+  it('deux minutes sans battement : serveur arrêté, écran Réparer', () => {
+    expect(battementFrais(maintenant - 120_000, maintenant)).toBe(false);
+    expect(battementFrais(Number.NaN, maintenant)).toBe(false);
+  });
+  it('une date absurdement future (horloge déréglée) ne bloque pas l’écran de reprise', () => {
+    expect(battementFrais(maintenant + 3_600_000, maintenant)).toBe(false);
+  });
+  it('le fichier vit à la racine des données du cabinet', () => {
+    expect(cheminBattementServeur('C:\\ProgramData\\MindCare')).toMatch(/MindCare[\\/]serveur-demarrage\.battement$/);
   });
 });

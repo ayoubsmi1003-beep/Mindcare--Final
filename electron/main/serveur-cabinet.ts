@@ -1,5 +1,5 @@
 import { execFile, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { createSecureContext } from "node:tls";
@@ -8,6 +8,7 @@ import { validerOrigineCabinet } from "./connexion-cabinet.js";
 import { orchestrerDemarrage } from "./orchestrateur.js";
 import { arreterBackend } from "./processus-backend.js";
 import { journalDesktop, masquerDetailDemarrage } from "./journal-desktop.js";
+import { cheminBattementServeur, INTERVALLE_BATTEMENT_MS } from "./recherche-cabinet.js";
 import { demarrerProxyCabinet } from "./proxy-cabinet.js";
 import { annoncerCabinet } from "./decouverte-cabinet.js";
 import { cheminInvitation, consommerInvitation, enregistrerEchec, lireInvitation } from "./invitations.js";
@@ -107,6 +108,7 @@ async function demarrerServeur(fichier: string): Promise<void> {
   const arreter = (code: number) => {
     if (fermeture) return;
     fermeture = true;
+    finBattement();
     annulation.abort();
     journal(code === 0 ? 'SERVER_STOP' : 'SERVER_FAILED');
     proxy?.closeAllConnections(); proxy?.close();
@@ -119,6 +121,14 @@ async function demarrerServeur(fichier: string): Promise<void> {
   };
   process.once("SIGTERM", () => arreter(0)); process.once("SIGINT", () => arreter(0));
   journal('SERVER_START');
+  // Battement de démarrage : l'application attend tant qu'il est frais (premier lancement ~10 min,
+  // démarrage lent après redémarrage) et n'affiche l'écran Réparer que s'il s'arrête (2026-11-28).
+  const battement = cheminBattementServeur(config.racineDonnees);
+  const pouls = () => { try { writeFileSync(battement, new Date().toISOString()); } catch { /* jamais bloquant */ } };
+  pouls();
+  const minuteurBattement = setInterval(pouls, INTERVALLE_BATTEMENT_MS);
+  minuteurBattement.unref();
+  function finBattement(): void { clearInterval(minuteurBattement); try { rmSync(battement, { force: true }); } catch { /* jamais bloquant */ } }
   demarrage = orchestrerDemarrage({
     resourcesPgsqlDir: path.join(config.resourcesDir, "pgsql"), serveurDir: path.join(config.resourcesDir, "serveur"),
     snapshotDir: path.join(config.resourcesDir, "snapshot"), dataDir: path.join(config.racineDonnees, "data"),
@@ -173,6 +183,7 @@ async function demarrerServeur(fichier: string): Promise<void> {
     annonce.on("error", () => { journal('DISCOVERY_UNAVAILABLE'); annonce?.close(); annonce = undefined; });
     } catch { journal('DISCOVERY_UNAVAILABLE'); }
     journal('HTTPS_READY');
+    finBattement();
   } catch { journal('HTTPS_START_FAILED'); arreter(1); }
 }
 

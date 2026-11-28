@@ -3,7 +3,7 @@ import type { Session } from 'electron';
 import { execFile } from 'node:child_process';
 import { randomBytes, X509Certificate } from 'node:crypto';
 import { hostname } from 'node:os';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -32,7 +32,8 @@ import {
   initialiserHoteDocteur,
   nomHoteValide,
   proposerHote,
-  tacheEnCoursSelonCsv,
+  battementFrais,
+  cheminBattementServeur,
 } from './recherche-cabinet.js';
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
@@ -613,7 +614,8 @@ export function surveillerCabinet(fenetre: BrowserWindow): void {
     busy = true;
     try {
       const origin = origineSondeCabinet(posteHote() ? 'host' : 'client', confiance.origin, urlDepart());
-      await attendreCabinet(origin,(url,options)=>obtenirSessionSonde().fetch(url,options),3000);
+      // 15 s, pas 3 : sur un PC chargé une réponse lente n'est pas une panne (bascules OK/TIMEOUT du 2026-11-28).
+      await attendreCabinet(origin,(url,options)=>obtenirSessionSonde().fetch(url,options),15_000);
       journalDesktop(app.getPath('userData'), 'HEALTH_OK');
       echecsConsecutifs = 0;
       if (stabilite.succes()) fenetre.setTitle(titre);
@@ -692,13 +694,13 @@ export function relancerTacheHote(): Promise<void> {
 }
 
 /**
- * Première préparation du PC médecin EN COURS : marqueur posé par le serveur ET tâche encore active.
- * Elle dure ~10 min sur un petit PC ; l'écran « ne répond pas » à 2 min était faux (constaté le 2026-11-26).
- * Marqueur sans tâche active = préparation arrêtée : l'écran de reprise reste dû.
+ * Le serveur du PC médecin travaille encore (premier lancement ~10 min, ou démarrage lent) : son battement est frais.
+ * Signal écrit par le serveur lui-même, indépendant des codes et de la langue de Windows (2026-11-28 : le code
+ * « dernier résultat » de la tâche devenait « refusé » dès qu'un second démarrage était demandé).
  */
 export function preparationHoteEnCours(): Promise<boolean> {
-  if (!existsSync(path.join(RACINE, 'clinic-initialization.pending'))) return Promise.resolve(false);
-  return new Promise(resolve => execFile(path.join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'schtasks.exe'), ['/Query', '/TN', 'MindCare-Clinic-Server', '/V', '/FO', 'CSV', '/NH'], { windowsHide: true, timeout: 5000 }, (error, stdout) => resolve(error === null && tacheEnCoursSelonCsv(String(stdout)))));
+  try { return Promise.resolve(battementFrais(statSync(cheminBattementServeur(RACINE)).mtimeMs, Date.now())); }
+  catch { return Promise.resolve(false); }
 }
 
 function tacheHoteInstallee(): Promise<boolean> {
