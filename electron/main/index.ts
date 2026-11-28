@@ -30,7 +30,7 @@ import { fileURLToPath } from "node:url";
 
 import { configurerOrigineCabinet, urlDepart } from "./config.js";
 import { attendreCabinet, chargerConnexionCabinet, type ConnexionCabinet } from "./connexion-cabinet.js";
-import { attendreConnexionCabinet, connecterBureauCabinet, reconnecterPoste, relancerTacheHote, surveillerCabinet } from "./bureau-cabinet.js";
+import { attendreConnexionCabinet, connecterBureauCabinet, preparationHoteEnCours, reconnecterPoste, relancerTacheHote, surveillerCabinet } from "./bureau-cabinet.js";
 import { dossierDonnees, fichierEnvironnement, modeCourant } from "./chemins.js";
 import { journalDesktop } from "./journal-desktop.js";
 import { garantirInstallation } from "./installation-auto.js";
@@ -496,7 +496,7 @@ function pauseCabinet(ms: number): Promise<void> {
 async function attendreLeCabinet(): Promise<void> {
   const hote = connexionCabinet.mode === "host";
   const messages = messagesDesktop();
-  const debut = Date.now();
+  let debut = Date.now();
   let recuperation = false;
   for (;;) {
     annulationDemarrage.signal.throwIfAborted();
@@ -508,6 +508,9 @@ async function attendreLeCabinet(): Promise<void> {
       // Une configuration absente n'est pas une panne réseau : elle doit
       // remonter telle quelle, sinon on masquerait un poste mal installé.
       if (error instanceof Error && error.message === "CONFIGURATION_CABINET") throw error;
+      // Première préparation du PC médecin encore active : rester sur « Préparation… », le délai
+      // de 2 min ne court qu'après elle (et l'écran d'erreur affiché entre-temps est retiré).
+      if (hote && (await preparationHoteEnCours())) { debut = Date.now(); recuperation = false; }
       if (!recuperation && Date.now() - debut > 120_000) {
         recuperation = true;
         await afficherEtatLocal(true, hote

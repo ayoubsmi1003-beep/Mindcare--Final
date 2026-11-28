@@ -32,6 +32,7 @@ import {
   initialiserHoteDocteur,
   nomHoteValide,
   proposerHote,
+  tacheEnCoursSelonCsv,
 } from './recherche-cabinet.js';
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
@@ -483,6 +484,13 @@ export async function connecterBureauCabinet(): Promise<{mode:'client'|'host'; o
       const courante = confiance as ConfianceCabinet | undefined;
       if (courante !== undefined) {
         await appliquerConfiance(courante);
+        // PC médecin fraîchement configuré : l'attente revient à la boucle principale (index.ts),
+        // comme à chaque lancement suivant. Elle sait distinguer préparation en cours et serveur
+        // arrêté (écran Réparer) ; ici on tournait sans fin si le serveur mourait (2026-11-26, 15 min).
+        if (posteHote()) {
+          ecran?.hide();
+          return { mode: 'host', origin: courante.origin };
+        }
         try {
           await attendreCabinet(courante.origin,(url,options)=>obtenirSessionSonde().fetch(url,options),4000);
           ecran?.hide();
@@ -681,6 +689,16 @@ function demanderDemarrageTache(): Promise<void> {
 export function relancerTacheHote(): Promise<void> {
   tacheDemandee = false;
   return demanderDemarrageTache();
+}
+
+/**
+ * Première préparation du PC médecin EN COURS : marqueur posé par le serveur ET tâche encore active.
+ * Elle dure ~10 min sur un petit PC ; l'écran « ne répond pas » à 2 min était faux (constaté le 2026-11-26).
+ * Marqueur sans tâche active = préparation arrêtée : l'écran de reprise reste dû.
+ */
+export function preparationHoteEnCours(): Promise<boolean> {
+  if (!existsSync(path.join(RACINE, 'clinic-initialization.pending'))) return Promise.resolve(false);
+  return new Promise(resolve => execFile(path.join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'schtasks.exe'), ['/Query', '/TN', 'MindCare-Clinic-Server', '/V', '/FO', 'CSV', '/NH'], { windowsHide: true, timeout: 5000 }, (error, stdout) => resolve(error === null && tacheEnCoursSelonCsv(String(stdout)))));
 }
 
 function tacheHoteInstallee(): Promise<boolean> {

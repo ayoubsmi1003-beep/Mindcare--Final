@@ -17,3 +17,18 @@ describe('doctor delivery first launch', () => {
     expect(initialiserHoteDocteur(true, true, true, false, false)).toBe(false);
   });
 });
+
+import { tacheEnCoursSelonCsv } from '../../electron/main/recherche-cabinet';
+
+// 2026-11-26 : « ne répond pas » affiché à 2 min pendant une première préparation de ~10 min.
+describe('tacheEnCoursSelonCsv', () => {
+  const ligne = (resultat: string) => `"DESKTOP-1JSTJBP","\MindCare-Clinic-Server","N/A","En cours","Interactif /Arrière-plan","26/11/2026 21:37:16","${resultat}","N/A","C:\Windows\System32\cmd.exe /d /s /c ""x"""`;
+  it('reconnaît une tâche active par son code, quelle que soit la langue', () => {
+    expect(tacheEnCoursSelonCsv(ligne('267009'))).toBe(true);
+  });
+  it('tâche arrêtée ou sortie illisible : pas de préparation en cours', () => {
+    expect(tacheEnCoursSelonCsv(ligne('1'))).toBe(false);
+    expect(tacheEnCoursSelonCsv(ligne('0'))).toBe(false);
+    expect(tacheEnCoursSelonCsv('')).toBe(false);
+  });
+});

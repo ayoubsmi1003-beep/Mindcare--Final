@@ -36,6 +36,12 @@ export function initialiserHoteDocteur(marqueur: boolean, configuration: boolean
   return marqueur && ((!configuration && !base && !confiance) || (configuration && base && confiance && !tacheHotePresente));
 }
 
+/** Ligne CSV de `schtasks /V /FO CSV /NH` : 7e champ = dernier résultat ; 267009 (SCHED_S_TASK_RUNNING) ne dépend pas de la langue de Windows. */
+export function tacheEnCoursSelonCsv(csv: string): boolean {
+  const champs = [...csv.matchAll(/"([^"]*)"/g)].map(m => m[1]);
+  return champs[6] === '267009';
+}
+
 /** Fenêtre d'écoute d'une découverte rapide, puis d'une découverte lente. */
 const FENETRE_RAPIDE_MS = 900;
 const FENETRE_LENTE_MS = 1_500;
