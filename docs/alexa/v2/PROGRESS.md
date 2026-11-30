@@ -3,7 +3,7 @@
 The loop reads PLAN.md §0 and this file first. Take only the first unchecked task.
 
 ## Next
-T1.5: HTTP runner.
+T1.6: Scorer and naturalness rubric.
 
 ## BLOCKED
 - Owner question (does not block before T6.4): Pocket TTS needs PyTorch (~2.5 GB) and a gated Hugging Face download (accept terms with an account). Recommendation: drop it; compare Kokoro and Piper only. Not downloaded.
@@ -68,7 +68,9 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
   - 555/555 resolved, 401 SQL truths, 40 book references; numbers (English books) and stems (DSM) found on cited pages. French facts without numbers on 12 flagged references were checked by hand against the passages. Author corrected one gold (lamotrigine maximum is bipolar-only).
 - [x] T1.4 Seal it and forbid its sentences in code
   - dev 357 turns, sealed 198 (36 %, whole families/conversations), AES-256-GCM; key `%USERPROFILE%.mindcareeval555.key` (owner: back it up). Plain text and generators erased (generators kept inside the sealed file). Guard test extended; proven to catch a pasted question.
-- [ ] T1.5 HTTP runner
+- [x] T1.5 HTTP runner
+  - proof: 5 dev turns → 5 lines, `--resume` → 0 new; sealed path tried on 1 turn (only the ID readable on disk). typecheck 0, guard 2/2, lint clean. Commit 160425dc.
+  - command: `node --env-file=.env scripts/alexa-v2/eval/run.mjs --set dev --label <name>` ; `--target dev` needs a server on the clone (port 3000 refused: it reads `mindcare`). `--engine v2` only sets ALEXA_ENGINE: use a build that has v2.
 - [ ] T1.6 Scorer and naturalness rubric
 - [ ] T1.7 Baseline v1
 - [ ] T2.1 Priority and thread budget
