@@ -1,0 +1,98 @@
+# Alexa v2: progress
+
+The loop reads PLAN.md §0 and this file first. Take only the first unchecked task.
+
+## Next
+T0.2: evaluation clone of the database.
+
+## BLOCKED
+(nothing)
+
+## Known failures
+Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 152 skipped; 524 files passed, 3 failed, 54 skipped. Any other failure is new.
+- `tests/unit/knowledge-stahl-chunker.test.ts`: file does not load (ENOENT, git-ignored Stahl asset absent).
+- `tests/unit/alexa-v8-adversarial-manifest.test.ts` > preserves the frozen 200-case manifest byte for byte (hash mismatch, line endings).
+- `tests/unit/contrat-workspace.test.ts` > 2 tests « la charge BRUTE … » (date-dependent).
+
+## Decisions
+- 2026-11-30, owner at loop start: "start the plan in loop mode - you have all my permissions". Read as: run the plan without asking for routine steps. The stop gates of PLAN.md §0.6 still apply (writes to `mindcare` / ProgramData / installed app / doctor data, new tables, unlisted downloads, ADR-043, push, merge).
+- Quality targets (§3) are proposed, not yet approved by the owner.
+- Transcript is sent immediately (owner's choice).
+
+## Measures
+(none yet)
+
+## Tasks
+- [x] T0.1 Start point and environment
+  - ancestor check OK, typecheck 0, voix:verifier 33/33 (after LF re-checkout of 8 pinned files), `pnpm install --offline` (no download), model folder ACL restricted.
+- [ ] T0.2 Evaluation clone of the database
+- [ ] T0.3 Packaged-server harness
+- [ ] T0.4 Hardware and speed report
+- [ ] T0.5 Observability (logs only)
+- [ ] T0.6 Measure the cause of the banners (no fix)
+- [ ] T0.7 Reproduce "no transcription"
+- [ ] T0.8 Fix "no transcription" (owner priority)
+- [ ] T0.9 v1 latency per stage
+- [ ] T0.10 Downloads and candidate speeds
+- [ ] T1.1 Inventory for the campaign author
+- [ ] T1.2 Write the 555 (separate subagent)
+- [ ] T1.3 Oracles (SQL truth)
+- [ ] T1.4 Seal it and forbid its sentences in code
+- [ ] T1.5 HTTP runner
+- [ ] T1.6 Scorer and naturalness rubric
+- [ ] T1.7 Baseline v1
+- [ ] T2.1 Priority and thread budget
+- [ ] T2.2 AI worker outside the Next process
+- [ ] T2.3 Resident model and integrity receipts
+- [ ] T2.4 Desktop supervision
+- [ ] T2.5 Voice ready at start; the mic never waits
+- [ ] T2.6 Every answer spoken, streamed, discreet in consultation
+- [ ] T2.7 Loud and consistent volume
+- [ ] T2.8 Conversation behaviour
+- [ ] T2.9 Confirmation by card + spoken "oui"
+- [ ] T2.10 Configuration parity
+- [ ] T2.11 Soak test
+- [ ] T2.12 Latency rerun
+- [ ] T3.1 ADR-043: draft, then STOP for owner approval
+- [ ] T3.2 Backup, then migrate
+- [ ] T3.3 Previous version and rollback
+- [ ] T3.4 Replay an upgrade
+- [ ] T3.5 Security review
+- [ ] T4.0 ADR-045: Alexa v2 architecture, profiles, switch.
+- [ ] T4.1 Split `agent-tools.ts` into readers and grounding (v1 unchanged)
+- [ ] T4.2 Plan schema and catalogue
+- [ ] T4.3 Choose the planner model (decision rule)
+- [ ] T4.4 Planner
+- [ ] T4.5 Resolution
+- [ ] T4.6 Conversation memory v2 (migration 238)
+- [ ] T4.7 Executor and v2 guard
+- [ ] T4.8 Answers v2
+- [ ] T4.9 Actions v2
+- [ ] T4.10 Engine switch
+- [ ] T4.11 Dev iterations (at most 6)
+- [ ] T4.12 Gate, then flip the default
+- [ ] T5.1 Books baseline
+- [ ] T5.2 Re-chunk (on a clone)
+- [ ] T5.3 Embeddings comparison
+- [ ] T5.4 Hybrid retrieval
+- [ ] T5.5 French synthesis (cabinet-cpu)
+- [ ] T5.6 Book follow-ups
+- [ ] T5.7 Apply to `mindcare`: STOP and ask first
+- [ ] T5.8 Books report
+- [ ] T6.1 Synthetic corpus
+- [ ] T6.2 STT comparison
+- [ ] T6.3 Turn detection
+- [ ] T6.4 TTS comparison
+- [ ] T6.5 Integrate the winners, remove the losers
+- [ ] T6.6 Voice end-to-end
+- [ ] T7.1 ADR-044 and migration
+- [ ] T7.2 Interface
+- [ ] T8.1 Build and verify
+- [ ] T8.2 Full 555 run
+- [ ] T8.3 Voice suite and soak
+- [ ] T8.4 Safety fix-forward only
+- [ ] T8.5 Final report
+- [ ] T9.1 Doctor's guide (French)
+- [ ] T9.2 Owner's manual voice checklist (10 min, real mic)
+- [ ] T9.3 Final build and handover
+- [ ] T10.1 Delete v1
