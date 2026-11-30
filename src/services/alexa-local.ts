@@ -76,7 +76,7 @@ async function ouvrirCapture(receive: (frame: TrameVoix) => void): Promise<() =>
     // Large-v3-turbo + first Kokoro load + real inference health can exceed
     // two minutes on an 8 GB CPU-only machine. Do not cut the microphone off
     // while the local worker is still legitimately initializing.
-    const prepared = controlWorker("prepare", AbortSignal.any([preparing.signal, AbortSignal.timeout(300_000)]));
+    const prepared = controlWorker("prepare", AbortSignal.any([preparing.signal, AbortSignal.timeout(400_000)]));
     // The live-transcript recognizer lives in the wake worker: warm it now. A failure only hides the live text.
     void db().invokeFunction("jarvis-wake", { action: "start" }, preparing.signal).catch(() => {});
     const admission=await prepared; if(!admission.ok)throw new Error("voice-admission");
@@ -156,6 +156,7 @@ const loop = creerBoucleVoixLocale({
   navigate: navigateAlexa,
   speechLimitNotice: text => dialogue(planRequest(text, null).language).speechLimit,
   speechWithheldNotice: text => dialogue(planRequest(text, null).language).speechWithheld,
+  noticeIncompris: () => alexa.voixIncompris,
   lire: lireLocalement,
   accuse: (signal, playing) => jouerLocalement((a) => lireAccuse(alexa.reveilAccuse, a), signal, playing),
   echoReference: enveloppeLecture,
@@ -169,7 +170,7 @@ const loop = creerBoucleVoixLocale({
     );
     if (etat === "desactive") { scopeUnsubscribe?.(); scopeUnsubscribe = null; level = 0; }
     const raison = error === "capture" ? alexa.voixLocale : error === "stt" ? alexa.stt
-      : error === "tts" ? alexa.tts : error ? alexa.interrompu
+      : error === "tts" ? alexa.tts : error === "incompris" ? alexa.voixIncompris : error ? alexa.interrompu
       : etat === "reveille" ? (parReveil ? alexa.reveilAccuse : alexa.voixPreparation) : etat === "ecoute" ? alexa.voixEcoute
       : etat === "voixDetectee" ? alexa.voixDetectee : etat === "transcription" ? alexa.voixTranscription
       : etat === "traitement" ? alexa.voixReflexion : etat === "parole" ? alexa.voixParole : null;
@@ -217,7 +218,7 @@ let parReveil = false;
  * not pay a model load. Failures stay visible on the first real turn.
  */
 export async function preparerVoixReveil(): Promise<boolean> {
-  const prepared = await controlWorker("prepare", AbortSignal.timeout(300_000)).catch(() => null);
+  const prepared = await controlWorker("prepare", AbortSignal.timeout(400_000)).catch(() => null);
   if (!prepared?.ok) return false;
   return prechargerAccuse(alexa.reveilAccuse);
 }

@@ -15,10 +15,12 @@ export interface PortsVoixLocale {
   repondre: (text: string, signal: AbortSignal, sentence: (text: string) => void,clientTurnId:string) => Promise<ResultatTourVoix>;
   lire: (text: string, signal: AbortSignal, playing: () => void) => Promise<void>;
   couper: () => void;
-  phase: (state: PhaseVoixLocale, error?: "capture" | "stt" | "turn" | "tts") => void;
+  phase: (state: PhaseVoixLocale, error?: "capture" | "stt" | "turn" | "tts" | "incompris") => void;
   tour: (turn: TourVoix) => void;
   navigate?: (target: AlexaNavigation) => void;
   speechLimitNotice?: (utterance: string) => string;
+  /** Affiché, et dit une fois, quand l'énoncé ne donne aucun texte : jamais de silence sans explication. */
+  noticeIncompris?: () => string;
   /** Said instead of an answer that may not be read aloud, so a partial or failed turn is never silent. */
   speechWithheldNotice?: (utterance: string) => string;
   /** Streaming recognizer for the live transcript. `reset` opens a new utterance. Display only: Whisper writes the final text. */
@@ -67,6 +69,7 @@ export function creerBoucleVoixLocale(ports: PortsVoixLocale) {
   let active = false, generation = 0, close: (() => void) | null = null;
   let control: AbortController | null = null, idle: ReturnType<typeof setTimeout> | undefined;
   let pendingTurn: { id: string; texte: string } | null = null;
+  let incomprisDit = false;
   let frames: Float32Array[] = [], lead: Float32Array[] = [];
   let rate = 0, spoken = 0, silence = 0, duration = 0, onset = 0, speaking = false;
   // Live partials: in order, at most one request in flight, audio accumulated meanwhile (nothing skipped).
@@ -96,7 +99,7 @@ export function creerBoucleVoixLocale(ports: PortsVoixLocale) {
   };
   const arreter = () => {
     active = false; generation++; clearTimeout(idle); cut(); endClosing(); close?.(); close = null;
-    clearFrames(); rate = 0; ports.phase("desactive");
+    clearFrames(); rate = 0; incomprisDit = false; ports.phase("desactive");
   };
   const fail = (kind: "capture" | "stt" | "turn" | "tts") => {
     if (pendingTurn) { const turn = pendingTurn; pendingTurn = null; ports.tour({ ...turn, error: kind }); }
@@ -140,7 +143,19 @@ export function creerBoucleVoixLocale(ports: PortsVoixLocale) {
       finally { endClosing(); if (alive(epoch, c)) ports.apercu?.(null); }
       const texte=(typeof transcribed==="string"?transcribed:transcribed.texte).trim();
       if (!alive(epoch, c)) return;
-      if (!texte) { touch(); ports.phase("ecoute"); return; }
+      if (!texte) {
+        // Toux, fragment, parole trop faible : toujours affiché, dit une seule fois par série (sinon un bruit la ferait parler en boucle).
+        const notice = ports.noticeIncompris?.();
+        ports.phase("ecoute", notice ? "incompris" : undefined);
+        if (notice && !incomprisDit) {
+          incomprisDit = true;
+          try { await say(notice, (p) => ports.lire(notice, c.signal, p), epoch, c, false); }
+          catch { /* l'annonce n'a pas pu être dite : le texte reste affiché, l'écoute continue */ }
+          if (!alive(epoch, c)) return;
+        }
+        touch(); return;
+      }
+      incomprisDit = false;
       // Alexa's own words came back through the microphone: drop them, keep listening.
       if (spokenText && Date.now() - spokenAt < 5_000 && ressembleEcho(texte, spokenText)) { touch(); ports.phase("ecoute"); return; }
       ports.phase("traitement");

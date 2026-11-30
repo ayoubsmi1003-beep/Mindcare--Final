@@ -24,11 +24,35 @@ test.beforeAll(async () => {
   const wav = await import("../../../scripts/alexa-v2/wav-fictifs.mjs");
   mkdirSync(SORTIE, { recursive: true });
   if (!NIVEAUX.every((n: number) => existsSync(wav.cheminWav(n)))) wav.genererWav();
-  serveur = await harnais.demarrerServeurPaquet({ dist: harnais.distParDefaut("obs2"), port: PORT, priority: "normal" });
+  serveur = await harnais.demarrerServeurPaquet({ dist: harnais.distParDefaut(process.env["MINDCARE_E2E_DIST"] ?? "t08"), port: PORT, priority: "normal" });
   cookie = await harnais.connecter(serveur.url);
 });
 
 test.afterAll(() => serveur?.arreter());
+
+// La réponse « rien compris » du moteur est simulée (un bruit seul ne passe pas le filtre du navigateur,
+// rien ne serait envoyé) ; la parole, la boucle et l'écran sont les vrais.
+test("une parole que le moteur ne comprend pas est dite « pas compris », jamais ignorée en silence", async () => {
+  const wav = await import("../../../scripts/alexa-v2/wav-fictifs.mjs");
+  const navigateur = await chromium.launch({
+    args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
+      `--use-file-for-fake-audio-capture=${wav.cheminWav(NIVEAUX[0] ?? -24)}%noloop`, "--autoplay-policy=no-user-gesture-required"],
+  });
+  try {
+    const contexte = await navigateur.newContext({ permissions: ["microphone"] });
+    const [nom = "", ...valeur] = cookie.split("=");
+    await contexte.addCookies([{ name: nom, value: valeur.join("="), url: serveur.url }]);
+    const page = await contexte.newPage();
+    await page.route("**/api/jarvis/jarvis-voice-in", (route) => route.fulfill({
+      status: 200, contentType: "application/json", body: JSON.stringify({ ok: false, error: { code: "regle-metier", message: "rien" } }),
+    }));
+    await page.goto(`${serveur.url}/jarvis`, { timeout: 180_000 });
+    await page.getByRole("button", { name: "Parler à Alexa" }).first().click({ timeout: 180_000 });
+    await expect(page.getByText("Je n’ai pas compris, pouvez-vous répéter ?").first()).toBeVisible({ timeout: 300_000 });
+  } finally {
+    await navigateur.close();
+  }
+});
 
 for (const niveau of NIVEAUX) {
   test(`transcription au niveau ${niveau} dBFS`, async () => {

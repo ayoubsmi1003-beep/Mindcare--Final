@@ -43,8 +43,14 @@ real defect that produces the reported symptom; it is not proven to be the one t
 - The final text appears about 14 s after the sentence ends on this PC: easy to read as "no transcription".
 - A silent or unclear result is dropped without telling the doctor (`alexa-local.ts`, code `regle-metier`).
 
-## Fix (T0.8)
+## Fix (T0.8, done 2026-11-30)
 
-1. Give `/api/jarvis/jarvis-voice-session` the same time as the other voice routes, and remove `fails` from the test.
-2. Say « Je n'ai rien entendu » or « Je n'ai pas compris » instead of continuing silently.
-3. Loading before the first click is T2.5; a faster engine is T6.
+1. The proxy gives voice preparation 660 s like the other voice routes (`delaiAmontProxy`); the browser now waits
+   400 s, above the server's 360 s loading limit. A 125 s preparation goes through (slow test, passing).
+2. Speech that gives no text now shows « Je n’ai pas compris, pouvez-vous répéter ? » and says it once per run of
+   failures, so a cough cannot make her repeat it endlessly.
+3. Browser test on the rebuilt packaged server: 12 of 12 (3 rounds × 3 levels + the not-understood case, whose engine
+   reply is simulated).
+
+**Not verified:** a real microphone, the desktop application, and a truly cold PC. Loading before the first click is
+T2.5; faster transcription is T6.

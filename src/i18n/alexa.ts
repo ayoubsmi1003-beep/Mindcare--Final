@@ -12,6 +12,7 @@ export const alexa = {
   voixIndisponible: "La voix locale est indisponible. Vous pouvez écrire votre demande.",
   audioTropLong: "La dictée est trop longue. Répétez une demande plus courte.",
   formatAudioInvalide: "L’enregistrement audio n’a pas pu être lu. Répétez ou écrivez votre demande.",
+  voixIncompris: "Je n’ai pas compris, pouvez-vous répéter ?",
   rienCompris: "Aucune parole assez claire n’a été reconnue. Répétez ou écrivez votre demande.",
   transcriptionLocaleIndisponible: "La transcription a échoué. Vous pouvez écrire votre demande.",
   syntheseLocaleIndisponible: "La lecture audio a échoué. La réponse reste affichée.",

@@ -43,6 +43,17 @@ function filtrerEntetes(entetes: IncomingHttpHeaders): IncomingHttpHeaders {
   return Object.fromEntries(Object.entries(entetes).filter(([nom]) => !interdits.has(nom) && !nom.startsWith("x-forwarded-") && nom !== "forwarded"));
 }
 
+/**
+ * Délai accordé au serveur par route. Les routes vocales chargent les modèles à froid (jusqu'à 360 s, puis
+ * 240 s de synthèse : src/server/voice/runtime.ts) ; la préparation comprise, sans quoi le micro ne s'ouvre jamais.
+ */
+export function delaiAmontProxy(pathname: string): number {
+  // Au-dessus du budget d'un tour Alexa (980 s, src/shared/alexa/agent.ts) : sinon le proxy coupe avant elle.
+  if (pathname === "/api/alexa/turn") return 1_020_000;
+  const voix = ["/api/jarvis/jarvis-voice-session", "/api/jarvis/jarvis-voice-out", "/api/jarvis/jarvis-voice-in", "/api/jarvis/jarvis-wake"];
+  return voix.includes(pathname) ? 660_000 : 120_000;
+}
+
 /** Transport uniquement : l'authentification et les permissions restent dans Next/RLS. */
 export async function demarrerProxyCabinet(options: OptionsProxyCabinet): Promise<Server> {
   const origin = validerOrigineCabinet(options.origin);
@@ -87,10 +98,7 @@ export async function demarrerProxyCabinet(options: OptionsProxyCabinet): Promis
     });
     // Un SSE actif renouvelle le délai d'inactivité. Aucun tampon de contenu.
     // Alexa inference may stay silent on a slow computer.
-    const voixLocale = ["/api/jarvis/jarvis-voice-out", "/api/jarvis/jarvis-voice-in", "/api/jarvis/jarvis-wake"].includes(pathname);
-    // Au-dessus du budget d'un tour Alexa (980 s, src/shared/alexa/agent.ts) : sinon le proxy coupe avant elle.
-    const delaiAmont = pathname === "/api/alexa/turn" ? 1_020_000 : voixLocale ? 660_000 : 120_000; // voix : démarrage 360 s + synthèse 240 s (src/server/voice/runtime.ts)
-    interne.setTimeout(delaiAmont, () => interne.destroy(new Error("upstream-timeout")));
+    interne.setTimeout(delaiAmontProxy(pathname), () => interne.destroy(new Error("upstream-timeout")));
     interne.on("error", () => { if (!sortant.headersSent && !sortant.destroyed) refuser(503); else sortant.destroy(); });
     entrant.on("aborted", () => interne.destroy());
     entrant.on("error", () => interne.destroy());

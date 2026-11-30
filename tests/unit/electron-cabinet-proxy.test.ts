@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { demarrerProxyCabinet } from "../../electron/main/proxy-cabinet";
+import { delaiAmontProxy, demarrerProxyCabinet } from "../../electron/main/proxy-cabinet";
 
 const certDir = process.env.MINDCARE_TEST_TLS_DIR;
 let testDir: string;
@@ -123,11 +123,18 @@ describe.skipIf(process.platform !== "win32" && !certDir)("clinic HTTPS transpor
     await new Promise(resolve => setTimeout(resolve, 100));
     expect(upstreamClosed).toBe(true);
   });
+  it("donne à chaque route vocale plus de temps que le chargement des voix côté serveur (360 s)", () => {
+    for (const route of ["jarvis-voice-session", "jarvis-voice-in", "jarvis-voice-out", "jarvis-wake"]) {
+      expect(delaiAmontProxy(`/api/jarvis/${route}`)).toBeGreaterThan(360_000);
+    }
+    expect(delaiAmontProxy("/api/alexa/turn")).toBeGreaterThan(980_000);
+    expect(delaiAmontProxy("/api/db/rpc")).toBe(120_000);
+  });
   // T0.7 — « le micro marche mais rien n'est transcrit » : à froid, la préparation vocale dépasse les 120 s que le proxy
-  // lui laisse, il répond 503 et le micro ne s'ouvre jamais. Échec ATTENDU jusqu'au correctif T0.8 (retirer `fails`).
+  // lui laissait, il répondait 503 et le micro ne s'ouvrait jamais (corrigé en T0.8).
   // Lent (125 s) : MINDCARE_TESTS_LENTS=1.
   it("laisse à la préparation vocale à froid le temps de finir",
-    { fails: true, skip: !process.env.MINDCARE_TESTS_LENTS, timeout: 200_000 }, async () => {
+    { skip: !process.env.MINDCARE_TESTS_LENTS, timeout: 200_000 }, async () => {
       const response = await call("/api/jarvis/jarvis-voice-session", { method: "POST", body: '{"action":"prepare"}', headers: { Origin: origin }, delaiMs: 180_000 });
       expect(response.status).toBe(200);
     });

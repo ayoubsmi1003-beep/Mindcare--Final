@@ -3,7 +3,7 @@
 The loop reads PLAN.md §0 and this file first. Take only the first unchecked task.
 
 ## Next
-T0.8: fix "no transcription" (proxy gives voice preparation only 120 s).
+T0.9: v1 latency per stage.
 
 ## BLOCKED
 (nothing)
@@ -48,7 +48,9 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
   - six 10-minute scenarios; causes mapped to T2.1, T2.2, T2.3, T2.4. `measures/interruptions.md`.
 - [x] T0.7 Reproduce "no transcription"
   - cause reproduced on the real proxy (red test, expected-to-fail, `MINDCARE_TESTS_LENTS=1`). The browser E2E (own config, no proxy) passes at 5 levels, so the red test lives in the proxy test, not the E2E. `measures/transcription.md`.
-- [ ] T0.8 Fix "no transcription" (owner priority)
+- [x] T0.8 Fix "no transcription" (owner priority)
+  - proxy 120 s → 660 s for voice preparation (slow test 125 s now passes), « pas compris » shown and said once; browser 12/12; 90 files / 1252 tests, typecheck, build green.
+  - real-microphone check by the owner still PENDING (needs a build with the fix).
 - [ ] T0.9 v1 latency per stage
 - [ ] T0.10 Downloads and candidate speeds
 - [ ] T1.1 Inventory for the campaign author

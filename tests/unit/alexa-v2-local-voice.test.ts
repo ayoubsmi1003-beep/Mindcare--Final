@@ -60,6 +60,29 @@ describe("voice benchmark evidence", () => {
 });
 
 describe("continuous local Alexa voice loop", () => {
+  it("dit qu'elle n'a pas compris au lieu de se taire, une fois par série d'énoncés vides", async () => {
+    const entendus = ["", "", "Et les doses ?", ""];
+    const raisons: (string | undefined)[] = [];
+    const h = harness({
+      transcrire: async () => entendus.shift() ?? "",
+      noticeIncompris: () => "Je n’ai pas compris.",
+      phase: (state, raison) => { if (state === "ecoute") raisons.push(raison); },
+    });
+    await h.loop.demarrer();
+    const parler = async () => { h.frames(25, .05); h.frames(40, 0); for (let i = 0; i < 40; i++) await Promise.resolve(); };
+    const dites = () => h.calls.filter((c) => c === "tts:Je n’ai pas compris.").length;
+    await parler();
+    expect(dites()).toBe(1);
+    expect(raisons.at(-1)).toBe("incompris");
+    await parler();
+    expect(dites()).toBe(1); // une toux répétée ne la fait pas parler en boucle
+    expect(raisons.at(-1)).toBe("incompris"); // mais c'est toujours affiché
+    await parler();
+    expect(h.calls).toContain("turn:Et les doses ?");
+    await parler();
+    expect(dites()).toBe(2);
+  });
+
   it("keeps a long verified text answer complete when the bounded speech queue fills", async () => {
     const events: TourVoix[] = [], spoken: string[] = [];
     const text = Array.from({ length: 60 }, (_, index) => `Phrase enregistrée ${index}.`).join("\n");
