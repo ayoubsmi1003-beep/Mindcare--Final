@@ -63,21 +63,24 @@ export function recouvrements(dev, empreintesScellees) {
   return [...trouves].sort();
 }
 
-function chiffrer(objet, cle) {
+const lireCle = (chemin = CLE) => Buffer.from(readFileSync(chemin, "utf8").trim(), "hex");
+
+export function chiffrer(objet, cle = lireCle()) {
   const iv = randomBytes(12);
   const chiffreur = createCipheriv("aes-256-gcm", cle, iv);
   const corps = Buffer.concat([chiffreur.update(gzipSync(JSON.stringify(objet))), chiffreur.final()]);
   return Buffer.concat([MAGIE, iv, chiffreur.getAuthTag(), corps]);
 }
 
-export function ouvrirScelle(fichier = FICHIERS.scellees, cheminCle = CLE) {
-  const donnees = readFileSync(fichier);
+export function dechiffrer(donnees, cle = lireCle()) {
   if (!donnees.subarray(0, MAGIE.length).equals(MAGIE)) throw new Error("fichier scellé inconnu");
   const debut = MAGIE.length;
-  const dechiffreur = createDecipheriv("aes-256-gcm", Buffer.from(readFileSync(cheminCle, "utf8").trim(), "hex"), donnees.subarray(debut, debut + 12));
+  const dechiffreur = createDecipheriv("aes-256-gcm", cle, donnees.subarray(debut, debut + 12));
   dechiffreur.setAuthTag(donnees.subarray(debut + 12, debut + 28));
   return JSON.parse(gunzipSync(Buffer.concat([dechiffreur.update(donnees.subarray(debut + 28)), dechiffreur.final()])).toString("utf8"));
 }
+
+export const ouvrirScelle = (fichier = FICHIERS.scellees, cheminCle = CLE) => dechiffrer(readFileSync(fichier), lireCle(cheminCle));
 
 /** Par famille ou conversation entière, strate par strate (catégorie et domaine), dans un ordre tiré par empreinte. */
 export function partager(tours, part = 0.4) {
@@ -111,7 +114,7 @@ function sceller() {
   // Les générateurs de l'auteur contiennent toutes les phrases : ils vont dans le scellé avec la partie scellée.
   const generateurs = readdirSync(BROUILLON).filter((n) => n.endsWith(".mjs"));
   const contenu = { tours: scellees, generateurs: Object.fromEntries(generateurs.map((n) => [n, readFileSync(path.join(BROUILLON, n), "utf8")])) };
-  writeFileSync(FICHIERS.scellees, chiffrer(contenu, Buffer.from(readFileSync(CLE, "utf8").trim(), "hex")));
+  writeFileSync(FICHIERS.scellees, chiffrer(contenu));
   if (ouvrirScelle().tours.length !== scellees.length) throw new Error("relecture du scellé impossible : rien n'est effacé");
   writeFileSync(FICHIERS.dev, `${JSON.stringify(dev, null, 1)}\n`);
   const empreintes = [...new Set(scellees.flatMap((t) => fragments(t.say)).map(empreinte))].sort();

@@ -10,6 +10,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, openSync } from "node:fs";
+import { request } from "node:http";
 import { createRequire } from "node:module";
 import { connect } from "node:net";
 import os from "node:os";
@@ -80,7 +81,7 @@ const portPris = (port) => new Promise((resoudre) => {
   prise.once("error", () => resoudre(false));
 });
 
-export async function demarrerServeurPaquet({ dist = distParDefaut(), db = "mindcare_eval", port = 3100, priority = "belownormal" } = {}) {
+export async function demarrerServeurPaquet({ dist = distParDefaut(), db = "mindcare_eval", port = 3100, priority = "belownormal", variables = {} } = {}) {
   const serveur = path.join(dist, "serveur");
   if (!existsSync(path.join(serveur, "server.js"))) throw new Error(`pas de serveur empaqueté dans ${serveur} (lancer --preparer)`);
   if (await portPris(port)) throw new Error(`port ${port} déjà occupé`);
@@ -88,7 +89,7 @@ export async function demarrerServeurPaquet({ dist = distParDefaut(), db = "mind
   mkdirSync(path.join(RACINE, ".eval-out", "alexa-v2"), { recursive: true });
   const journal = path.join(RACINE, ".eval-out", "alexa-v2", `serveur-${port}.log`);
   const sortie = openSync(journal, "a");
-  const fils = spawn(electron, [path.join(serveur, "server.js")], { cwd: serveur, env: environnement(dist, db, port), stdio: ["ignore", sortie, sortie], windowsHide: true });
+  const fils = spawn(electron, [path.join(serveur, "server.js")], { cwd: serveur, env: { ...environnement(dist, db, port), ...variables }, stdio: ["ignore", sortie, sortie], windowsHide: true });
   // « belownormal » = ce que reçoit la tâche planifiée du cabinet ; les processus d'IA en héritent.
   if (priority === "belownormal") os.setPriority(fils.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
   const arreter = () => {
@@ -134,23 +135,34 @@ export async function nouvelleConversation(url, cookie) {
   return id;
 }
 
+// node:http et non fetch : fetch coupe après 300 s sans données, un tour peut rester muet plus longtemps.
 export async function envoyerTour(url, cookie, { text, conversationId, appContext = { patientId: null, page: "dashboard" }, delaiMs = 600_000 }) {
   conversationId ??= await nouvelleConversation(url, cookie);
   const debut = Date.now();
-  const reponse = await fetch(`${url}/api/alexa/turn`, { method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
-    body: JSON.stringify({ text, conversationId, clientTurnId: randomUUID(), appContext }), signal: AbortSignal.timeout(delaiMs) });
+  const signal = AbortSignal.timeout(delaiMs);
   const evenements = [];
-  let tampon = "";
-  for await (const morceau of reponse.body ?? []) {
-    tampon += Buffer.from(morceau).toString("utf8");
-    let fin;
-    while ((fin = tampon.indexOf("\n")) >= 0) {
-      const ligne = tampon.slice(0, fin).trim();
-      tampon = tampon.slice(fin + 1);
-      if (ligne.startsWith("data:")) evenements.push({ ms: Date.now() - debut, ...JSON.parse(ligne.slice(5)) });
+  let statut = 0, tampon = "";
+  try {
+    const reponse = await new Promise((resoudre, echec) => {
+      request(`${url}/api/alexa/turn`, { method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie }, signal }, resoudre)
+        .on("error", echec).end(JSON.stringify({ text, conversationId, clientTurnId: randomUUID(), appContext }));
+    });
+    statut = reponse.statusCode;
+    reponse.setEncoding("utf8"); // un accent coupé entre deux paquets reste entier
+    for await (const morceau of reponse) {
+      tampon += morceau;
+      let fin;
+      while ((fin = tampon.indexOf("\n")) >= 0) {
+        const ligne = tampon.slice(0, fin).trim();
+        tampon = tampon.slice(fin + 1);
+        if (ligne.startsWith("data:")) evenements.push({ ms: Date.now() - debut, ...JSON.parse(ligne.slice(5)) });
+      }
     }
+  } catch (erreur) {
+    if (!signal.aborted) throw erreur;
+    return { statut, evenements, ms: Date.now() - debut, delai: true };
   }
-  return { statut: reponse.status, evenements, ms: Date.now() - debut };
+  return { statut, evenements, ms: Date.now() - debut, ...(evenements.length ? {} : { corps: tampon.slice(0, 300) }) };
 }
 
 const option = (args, nom, defaut) => (args.includes(nom) ? args[args.indexOf(nom) + 1] : defaut);
