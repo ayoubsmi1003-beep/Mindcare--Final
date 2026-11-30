@@ -11,6 +11,10 @@ END $$;
 -- Tirage déterministe 0..99 et identifiant stable à partir d'une clé.
 CREATE FUNCTION pg_temp.tirage(cle text) RETURNS int LANGUAGE sql IMMUTABLE AS $f$ SELECT (('x' || substr(md5(cle), 1, 7))::bit(28)::int) % 100 $f$;
 CREATE FUNCTION pg_temp.uid(cle text) RETURNS uuid LANGUAGE sql IMMUTABLE AS $f$ SELECT md5('eval|' || cle)::uuid $f$;
+-- L'application ne crée que des UUID v4 et sa porte Alexa refuse les autres : les identifiants ENREGISTRÉS sont mis
+-- à ce format. Les clés des tirages gardent la forme brute, pour que les mêmes données soient tirées.
+CREATE FUNCTION pg_temp.v4(u uuid) RETURNS uuid LANGUAGE sql IMMUTABLE AS $f$
+  SELECT overlay(overlay(replace(u::text, '-', '') placing '4' from 13 for 1) placing '8' from 17 for 1)::uuid $f$;
 
 CREATE TEMP TABLE ctx AS
   SELECT p.cabinet_id, u.id AS praticien, (now() AT TIME ZONE 'Africa/Algiers')::date AS jour
@@ -32,7 +36,7 @@ CREATE TEMP TABLE pool AS
   FROM app.patients p, ctx WHERE p.cabinet_id = ctx.cabinet_id AND p.is_active AND pg_temp.tirage('suivi' || p.id) < 13;
 
 INSERT INTO app.diagnoses (id, cabinet_id, practitioner_id, patient_id, code_system, code, label, is_primary, onset_date, resolved_at, is_synthetic)
-SELECT pg_temp.uid('dx' || patient_id), c.cabinet_id, c.praticien, patient_id, 'CIM-10',
+SELECT pg_temp.v4(pg_temp.uid('dx' || patient_id)), c.cabinet_id, c.praticien, patient_id, 'CIM-10',
   (ARRAY['F32.1','F33.1','F31.3','F20.0','F41.1','F43.1','F42.2','F51.0'])[groupe],
   (ARRAY['Épisode dépressif moyen','Trouble dépressif récurrent','Trouble bipolaire','Schizophrénie paranoïde',
          'Anxiété généralisée','État de stress post-traumatique','Trouble obsessionnel compulsif','Insomnie non organique'])[groupe],
@@ -60,7 +64,7 @@ CREATE TEMP TABLE soins AS
   WHERE rang = 1 OR pg_temp.tirage('deux' || patient_id) < 35;
 
 INSERT INTO app.patient_treatments (id, cabinet_id, practitioner_id, patient_id, medication_id, status, dose, dose_unit, frequency, start_date, stopped_at, stopped_reason, is_synthetic)
-SELECT pg_temp.uid('tt' || s.patient_id || s.rang), c.cabinet_id, c.praticien, s.patient_id, m.medication_id,
+SELECT pg_temp.v4(pg_temp.uid('tt' || s.patient_id || s.rang)), c.cabinet_id, c.praticien, s.patient_id, m.medication_id,
   (CASE WHEN pg_temp.tirage('etat' || s.patient_id || s.rang) < 10 THEN 'stopped' WHEN pg_temp.tirage('etat' || s.patient_id || s.rang) < 15 THEN 'paused' ELSE 'active' END)::app.treatment_status,
   m.dose, 'mg', CASE WHEN pg_temp.tirage('freq' || s.patient_id) < 70 THEN 'une prise par jour' ELSE 'deux prises par jour' END,
   c.jour - (30 + pg_temp.tirage('depuis' || s.patient_id || s.rang) * 6),
@@ -83,7 +87,7 @@ CREATE TEMP TABLE rdv AS
   FROM creneaux cr;
 
 INSERT INTO app.appointments (id, cabinet_id, practitioner_id, patient_id, starts_at, ends_at, status, source, kind, arrived_at, is_synthetic)
-SELECT r.id, c.cabinet_id, c.praticien, r.patient_id, r.debut, r.debut + interval '40 minutes',
+SELECT pg_temp.v4(r.id), c.cabinet_id, c.praticien, r.patient_id, r.debut, r.debut + interval '40 minutes',
   (CASE WHEN r.debut < now() - interval '45 minutes' THEN CASE WHEN r.t < 80 THEN 'completed' WHEN r.t < 91 THEN 'no_show' ELSE 'cancelled' END
         WHEN r.debut < now() THEN 'arrived'
         WHEN r.t < 70 THEN 'confirmed' ELSE 'requested' END)::app.appt_status,
@@ -96,14 +100,14 @@ FROM rdv r, ctx c;
 CREATE TEMP TABLE seances AS
   SELECT pg_temp.uid('cs' || r.id) AS id, r.id AS appointment_id, r.patient_id, r.debut,
     r.debut + make_interval(mins => 30 + r.t % 16) AS fin, pg_temp.tirage('note' || r.id) AS t
-  FROM rdv r JOIN app.appointments a ON a.id = r.id WHERE a.status = 'completed';
+  FROM rdv r JOIN app.appointments a ON a.id = pg_temp.v4(r.id) WHERE a.status = 'completed';
 
 INSERT INTO app.consultations (id, cabinet_id, practitioner_id, patient_id, appointment_id, started_at, ended_at, status, is_synthetic)
-SELECT s.id, c.cabinet_id, c.praticien, s.patient_id, s.appointment_id, s.debut, s.fin, 'closed', true
+SELECT pg_temp.v4(s.id), c.cabinet_id, c.praticien, s.patient_id, pg_temp.v4(s.appointment_id), s.debut, s.fin, 'closed', true
 FROM seances s, ctx c;
 
 INSERT INTO app.clinical_notes (id, cabinet_id, practitioner_id, patient_id, consultation_id, status, subjective, objective, assessment, plan, signed_at, signed_by, is_synthetic)
-SELECT pg_temp.uid('nt' || s.id), c.cabinet_id, c.praticien, s.patient_id, s.id,
+SELECT pg_temp.v4(pg_temp.uid('nt' || s.id)), c.cabinet_id, c.praticien, s.patient_id, pg_temp.v4(s.id),
   (CASE WHEN s.t < 10 THEN 'draft' ELSE 'signed' END)::app.note_status,
   (ARRAY['Sommeil amélioré, moins de réveils nocturnes.','Humeur toujours basse le matin.','Anxiété en diminution depuis deux semaines.',
          'Difficultés de concentration au travail.','Bonne tolérance du traitement.'])[1 + s.t % 5],
@@ -115,18 +119,19 @@ FROM seances s, ctx c;
 
 -- 6. Paiements des consultations des 120 derniers jours : 88 % encaissés, 12 % en attente (impayés).
 INSERT INTO app.payments (id, cabinet_id, practitioner_id, patient_id, consultation_id, receipt_number, amount_dzd, method, set_by, collected_by, collected_at, created_at, is_synthetic)
-SELECT pg_temp.uid('pm' || co.id), c.cabinet_id, c.praticien, co.patient_id, co.id,
-  'EVAL-' || row_number() OVER (ORDER BY co.started_at, co.id),
-  (ARRAY[2000,2500,3000,3500,4000])[1 + pg_temp.tirage('prix' || co.id) % 5], 'cash', c.praticien,
-  CASE WHEN pg_temp.tirage('paye' || co.id) >= 12 THEN c.praticien END,
-  CASE WHEN pg_temp.tirage('paye' || co.id) >= 12 THEN co.ended_at END,
+SELECT pg_temp.v4(pg_temp.uid('pm' || brut.id)), c.cabinet_id, c.praticien, co.patient_id, co.id,
+  'EVAL-' || row_number() OVER (ORDER BY co.started_at, brut.id),
+  (ARRAY[2000,2500,3000,3500,4000])[1 + pg_temp.tirage('prix' || brut.id) % 5], 'cash', c.praticien,
+  CASE WHEN pg_temp.tirage('paye' || brut.id) >= 12 THEN c.praticien END,
+  CASE WHEN pg_temp.tirage('paye' || brut.id) >= 12 THEN co.ended_at END,
   co.ended_at, true
-FROM app.consultations co, ctx c
+FROM app.consultations co LEFT JOIN seances s ON pg_temp.v4(s.id) = co.id,
+  LATERAL (SELECT coalesce(s.id, co.id) AS id) brut, ctx c
 WHERE co.cabinet_id = c.cabinet_id AND co.status = 'closed' AND co.ended_at IS NOT NULL AND co.started_at > now() - interval '120 days';
 
 -- 7. Charges du mois.
 INSERT INTO app.charges (id, cabinet_id, practitioner_id, intitule, montant_dzd, categorie, type, frequence, date_charge, date_prochaine_echeance, is_synthetic)
-SELECT pg_temp.uid('ch' || v.intitule), c.cabinet_id, c.praticien, v.intitule, v.montant, v.categorie::app.charge_categorie, v.type::app.charge_type,
+SELECT pg_temp.v4(pg_temp.uid('ch' || v.intitule)), c.cabinet_id, c.praticien, v.intitule, v.montant, v.categorie::app.charge_categorie, v.type::app.charge_type,
   v.frequence::app.charge_frequence, date_trunc('month', c.jour)::date + v.j,
   CASE WHEN v.type = 'recurrente' THEN (date_trunc('month', c.jour) + interval '1 month')::date + v.j END, true
 FROM ctx c, (VALUES ('Loyer du cabinet',60000,'local','recurrente','mensuelle',0), ('Secrétariat',45000,'personnel','recurrente','mensuelle',1),
@@ -138,18 +143,26 @@ CREATE TEMP TABLE ordo AS
   SELECT pg_temp.uid('rx' || patient_id) AS id, patient_id, now() - make_interval(days => pg_temp.tirage('rxj' || patient_id) % 90) AS quand
   FROM pool WHERE pg_temp.tirage('rx' || patient_id) < 45;
 INSERT INTO app.prescriptions (id, cabinet_id, practitioner_id, patient_id, prescribed_at, is_handwritten, is_synthetic, document_status)
-SELECT o.id, c.cabinet_id, c.praticien, o.patient_id, o.quand, false, true, 'issued' FROM ordo o, ctx c;
+SELECT pg_temp.v4(o.id), c.cabinet_id, c.praticien, o.patient_id, o.quand, false, true, 'issued' FROM ordo o, ctx c;
 INSERT INTO app.prescription_lines (id, prescription_id, medication_id, dose, frequency_per_day, duration_days, position)
-SELECT pg_temp.uid('rxl' || o.id || t.id), o.id, t.medication_id, t.dose || ' mg', CASE WHEN t.frequency = 'une prise par jour' THEN 1 ELSE 2 END, 30,
+SELECT pg_temp.v4(pg_temp.uid('rxl' || o.id || t.id)), pg_temp.v4(o.id), t.medication_id, t.dose || ' mg', CASE WHEN t.frequency = 'une prise par jour' THEN 1 ELSE 2 END, 30,
   (row_number() OVER (PARTITION BY o.id ORDER BY t.id))::int
 FROM ordo o JOIN app.patient_treatments t ON t.patient_id = o.patient_id AND t.status = 'active';
 
 -- 9. Allergies connues.
 INSERT INTO app.patient_allergy_events (id, cabinet_id, patient_id, practitioner_id, substance, substance_key, reaction, severity, event_kind, recorded_at, is_synthetic)
-SELECT pg_temp.uid('al' || patient_id), c.cabinet_id, patient_id, c.praticien, v.s, lower(v.s), 'Éruption cutanée',
+SELECT pg_temp.v4(pg_temp.uid('al' || patient_id)), c.cabinet_id, patient_id, c.praticien, v.s, lower(v.s), 'Éruption cutanée',
   (ARRAY['legere','moderee','severe'])[1 + pg_temp.tirage('grave' || patient_id) % 3]::app.allergy_severity, 'noted', now() - interval '200 days', true
 FROM pool, ctx c, LATERAL (SELECT (ARRAY['Pénicilline','Aspirine','Sulfamides','Latex'])[1 + pg_temp.tirage('sub' || patient_id) % 4] AS s) v
 WHERE pg_temp.tirage('allergie' || patient_id) < 15;
+
+-- Aucun identifiant que l'application refuserait.
+DO $$ DECLARE n int; BEGIN
+  SELECT count(*) INTO n FROM (SELECT id FROM app.appointments UNION ALL SELECT id FROM app.consultations UNION ALL SELECT id FROM app.clinical_notes
+    UNION ALL SELECT id FROM app.payments UNION ALL SELECT id FROM app.prescriptions UNION ALL SELECT id FROM app.diagnoses UNION ALL SELECT id FROM app.patient_treatments) x
+  WHERE id::text !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$';
+  IF n > 0 THEN RAISE EXCEPTION '% identifiant(s) au mauvais format', n; END IF;
+END $$;
 
 SELECT 'jour', (SELECT jour FROM ctx)::text
 UNION ALL SELECT 'diagnostics', count(*)::text FROM app.diagnoses

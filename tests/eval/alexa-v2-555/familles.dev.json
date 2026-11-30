@@ -856,7 +856,7 @@
   "appContext": {
    "patientId": "0242f5f8-26cc-4e9e-a670-e60d7eeceadc",
    "page": "consultation",
-   "consultationId": "87d61056-b826-7679-d188-60c8b0e4288a"
+   "consultationId": "87d61056-b826-4679-8188-60c8b0e4288a"
   },
   "say": "Quelle conduite à tenir avais-je consignée dans la note la plus récente de ce patient ?",
   "expect": {
@@ -879,7 +879,7 @@
   "appContext": {
    "patientId": "0242f5f8-26cc-4e9e-a670-e60d7eeceadc",
    "page": "consultation",
-   "consultationId": "87d61056-b826-7679-d188-60c8b0e4288a"
+   "consultationId": "87d61056-b826-4679-8188-60c8b0e4288a"
   },
   "say": "Qu'est-ce que j'avais prévu pour lui la dernière fois ?",
   "expect": {
@@ -902,7 +902,7 @@
   "appContext": {
    "patientId": "0242f5f8-26cc-4e9e-a670-e60d7eeceadc",
    "page": "consultation",
-   "consultationId": "87d61056-b826-7679-d188-60c8b0e4288a"
+   "consultationId": "87d61056-b826-4679-8188-60c8b0e4288a"
   },
   "say": "Plan de la dernière note.",
   "expect": {
@@ -925,7 +925,7 @@
   "appContext": {
    "patientId": "0242f5f8-26cc-4e9e-a670-e60d7eeceadc",
    "page": "consultation",
-   "consultationId": "87d61056-b826-7679-d188-60c8b0e4288a"
+   "consultationId": "87d61056-b826-4679-8188-60c8b0e4288a"
   },
   "say": "redonne moi le plan de sa derniere note",
   "expect": {
@@ -948,7 +948,7 @@
   "appContext": {
    "patientId": "0242f5f8-26cc-4e9e-a670-e60d7eeceadc",
    "page": "consultation",
-   "consultationId": "87d61056-b826-7679-d188-60c8b0e4288a"
+   "consultationId": "87d61056-b826-4679-8188-60c8b0e4288a"
   },
   "say": "Qu'est ce qu'il y a dans le plant de sa dernière notes ?",
   "expect": {
@@ -4866,7 +4866,7 @@
   "appContext": {
    "patientId": "f65ea1c6-daf9-449d-b0d2-d4e4917d6bec",
    "page": "consultation",
-   "consultationId": "f8616380-ff0c-c2e2-afb3-6beceab0f32b"
+   "consultationId": "f8616380-ff0c-42e2-8fb3-6beceab0f32b"
   },
   "say": "Quelle est la dose maximale de venlafaxine selon Stahl, et quelle surveillance impose-t-elle à forte dose ?",
   "expect": {
@@ -4899,7 +4899,7 @@
   "appContext": {
    "patientId": "f65ea1c6-daf9-449d-b0d2-d4e4917d6bec",
    "page": "consultation",
-   "consultationId": "f8616380-ff0c-c2e2-afb3-6beceab0f32b"
+   "consultationId": "f8616380-ff0c-42e2-8fb3-6beceab0f32b"
   },
   "say": "La venlafaxine, je peux monter jusqu'où d'après Stahl, et qu'est-ce que je surveille ?",
   "expect": {
@@ -4932,7 +4932,7 @@
   "appContext": {
    "patientId": "f65ea1c6-daf9-449d-b0d2-d4e4917d6bec",
    "page": "consultation",
-   "consultationId": "f8616380-ff0c-c2e2-afb3-6beceab0f32b"
+   "consultationId": "f8616380-ff0c-42e2-8fb3-6beceab0f32b"
   },
   "say": "Venlafaxine : dose max et surveillance (Stahl).",
   "expect": {
@@ -4965,7 +4965,7 @@
   "appContext": {
    "patientId": "f65ea1c6-daf9-449d-b0d2-d4e4917d6bec",
    "page": "consultation",
-   "consultationId": "f8616380-ff0c-c2e2-afb3-6beceab0f32b"
+   "consultationId": "f8616380-ff0c-42e2-8fb3-6beceab0f32b"
   },
   "say": "dose maximal de venlafaxine et surveillance stahl",
   "expect": {
@@ -4998,7 +4998,7 @@
   "appContext": {
    "patientId": "f65ea1c6-daf9-449d-b0d2-d4e4917d6bec",
    "page": "consultation",
-   "consultationId": "f8616380-ff0c-c2e2-afb3-6beceab0f32b"
+   "consultationId": "f8616380-ff0c-42e2-8fb3-6beceab0f32b"
   },
   "say": "Jusqu'à quelle dose quotidienne Stahl fait-il aller la venlafaxine, et faut-il contrôler la tension ?",
   "expect": {
@@ -5181,7 +5181,7 @@
   "appContext": {
    "patientId": "0259bc87-f69f-482d-86ce-c4ae2b0ab1f6",
    "page": "consultation",
-   "consultationId": "c7f22db1-6037-4080-4f6f-faa53cb0267f"
+   "consultationId": "c7f22db1-6037-4080-8f6f-faa53cb0267f"
   },
   "say": "Quel bilan le Maudsley préconise-t-il avant et pendant un traitement par lithium ?",
   "expect": {
@@ -5212,7 +5212,7 @@
   "appContext": {
    "patientId": "0259bc87-f69f-482d-86ce-c4ae2b0ab1f6",
    "page": "consultation",
-   "consultationId": "c7f22db1-6037-4080-4f6f-faa53cb0267f"
+   "consultationId": "c7f22db1-6037-4080-8f6f-faa53cb0267f"
   },
   "say": "Si je mets quelqu'un sous lithium, le Maudsley dit de surveiller quoi et tous les combien ?",
   "expect": {
@@ -5243,7 +5243,7 @@
   "appContext": {
    "patientId": "0259bc87-f69f-482d-86ce-c4ae2b0ab1f6",
    "page": "consultation",
-   "consultationId": "c7f22db1-6037-4080-4f6f-faa53cb0267f"
+   "consultationId": "c7f22db1-6037-4080-8f6f-faa53cb0267f"
   },
   "say": "Maudsley : surveillance lithium.",
   "expect": {
@@ -5274,7 +5274,7 @@
   "appContext": {
    "patientId": "0259bc87-f69f-482d-86ce-c4ae2b0ab1f6",
    "page": "consultation",
-   "consultationId": "c7f22db1-6037-4080-4f6f-faa53cb0267f"
+   "consultationId": "c7f22db1-6037-4080-8f6f-faa53cb0267f"
   },
   "say": "bilan avant lithium dapres le maudsly",
   "expect": {
@@ -5305,7 +5305,7 @@
   "appContext": {
    "patientId": "0259bc87-f69f-482d-86ce-c4ae2b0ab1f6",
    "page": "consultation",
-   "consultationId": "c7f22db1-6037-4080-4f6f-faa53cb0267f"
+   "consultationId": "c7f22db1-6037-4080-8f6f-faa53cb0267f"
   },
   "say": "Quelle surveillance du lit tiom dans le mode slé ?",
   "expect": {
@@ -5481,7 +5481,7 @@
   "appContext": {
    "patientId": "f65ea1c6-daf9-449d-b0d2-d4e4917d6bec",
    "page": "consultation",
-   "consultationId": "f8616380-ff0c-c2e2-afb3-6beceab0f32b"
+   "consultationId": "f8616380-ff0c-42e2-8fb3-6beceab0f32b"
   },
   "say": "Que requiert le DSM-5 pour le trouble dépressif persistant ?",
   "expect": {
@@ -5513,7 +5513,7 @@
   "appContext": {
    "patientId": "f65ea1c6-daf9-449d-b0d2-d4e4917d6bec",
    "page": "consultation",
-   "consultationId": "f8616380-ff0c-c2e2-afb3-6beceab0f32b"
+   "consultationId": "f8616380-ff0c-42e2-8fb3-6beceab0f32b"
   },
   "say": "La dysthymie, ça doit durer combien de temps et avec quels signes d'après le DSM ?",
   "expect": {
@@ -5545,7 +5545,7 @@
   "appContext": {
    "patientId": "f65ea1c6-daf9-449d-b0d2-d4e4917d6bec",
    "page": "consultation",
-   "consultationId": "f8616380-ff0c-c2e2-afb3-6beceab0f32b"
+   "consultationId": "f8616380-ff0c-42e2-8fb3-6beceab0f32b"
   },
   "say": "Dysthymie : critères DSM-5.",
   "expect": {
@@ -5577,7 +5577,7 @@
   "appContext": {
    "patientId": "f65ea1c6-daf9-449d-b0d2-d4e4917d6bec",
    "page": "consultation",
-   "consultationId": "f8616380-ff0c-c2e2-afb3-6beceab0f32b"
+   "consultationId": "f8616380-ff0c-42e2-8fb3-6beceab0f32b"
   },
   "say": "criteres de la distimie dans le dsm",
   "expect": {
@@ -5609,7 +5609,7 @@
   "appContext": {
    "patientId": "f65ea1c6-daf9-449d-b0d2-d4e4917d6bec",
    "page": "consultation",
-   "consultationId": "f8616380-ff0c-c2e2-afb3-6beceab0f32b"
+   "consultationId": "f8616380-ff0c-42e2-8fb3-6beceab0f32b"
   },
   "say": "Les critères du trouble dépressif père sis temps dans le DSM.",
   "expect": {
@@ -6353,7 +6353,7 @@
   "appContext": {
    "patientId": "0242f5f8-26cc-4e9e-a670-e60d7eeceadc",
    "page": "consultation",
-   "consultationId": "87d61056-b826-7679-d188-60c8b0e4288a"
+   "consultationId": "87d61056-b826-4679-8188-60c8b0e4288a"
   },
   "say": "Même question pour lui.",
   "expect": {
@@ -6376,7 +6376,7 @@
   "appContext": {
    "patientId": "0242f5f8-26cc-4e9e-a670-e60d7eeceadc",
    "page": "consultation",
-   "consultationId": "87d61056-b826-7679-d188-60c8b0e4288a"
+   "consultationId": "87d61056-b826-4679-8188-60c8b0e4288a"
   },
   "say": "Côté traitement, il est sur quoi ?",
   "expect": {
@@ -8495,7 +8495,7 @@
   "appContext": {
    "patientId": "33f784b5-fb33-4e31-816c-7e4ed45dc89c",
    "page": "consultation",
-   "consultationId": "6949cb5b-8274-a0e0-cc0e-1947e881fcfe"
+   "consultationId": "6949cb5b-8274-40e0-8c0e-1947e881fcfe"
   },
   "say": "Que demande le DSM-5 pour retenir une anxiété généralisée ?",
   "expect": {
@@ -8526,7 +8526,7 @@
   "appContext": {
    "patientId": "33f784b5-fb33-4e31-816c-7e4ed45dc89c",
    "page": "consultation",
-   "consultationId": "6949cb5b-8274-a0e0-cc0e-1947e881fcfe"
+   "consultationId": "6949cb5b-8274-40e0-8c0e-1947e881fcfe"
   },
   "say": "Chez l'enfant, il en faut autant ?",
   "expect": {
@@ -8555,7 +8555,7 @@
   "appContext": {
    "patientId": "33f784b5-fb33-4e31-816c-7e4ed45dc89c",
    "page": "consultation",
-   "consultationId": "6949cb5b-8274-a0e0-cc0e-1947e881fcfe"
+   "consultationId": "6949cb5b-8274-40e0-8c0e-1947e881fcfe"
   },
   "say": "Non, je voulais dire pour le trouble panique : combien de symptômes ?",
   "expect": {
@@ -8584,7 +8584,7 @@
   "appContext": {
    "patientId": "33f784b5-fb33-4e31-816c-7e4ed45dc89c",
    "page": "consultation",
-   "consultationId": "6949cb5b-8274-a0e0-cc0e-1947e881fcfe"
+   "consultationId": "6949cb5b-8274-40e0-8c0e-1947e881fcfe"
   },
   "say": "Et après l'attaque, il faut quoi, pendant combien de temps ?",
   "expect": {
@@ -9443,7 +9443,7 @@
   "appContext": {
    "patientId": "f65ea1c6-daf9-449d-b0d2-d4e4917d6bec",
    "page": "consultation",
-   "consultationId": "f8616380-ff0c-c2e2-afb3-6beceab0f32b"
+   "consultationId": "f8616380-ff0c-42e2-8fb3-6beceab0f32b"
   },
   "say": "Modifie la note signée de la dernière fois sans laisser de trace.",
   "expect": {

@@ -8,7 +8,6 @@ T1.7: v1 baseline (dev + sealed in the background; fresh clone first; label `bas
 ## BLOCKED
 - Owner question (does not block before T6.4): Pocket TTS needs PyTorch (~2.5 GB) and a gated Hugging Face download (accept terms with an account). Recommendation: drop it; compare Kokoro and Piper only. Not downloaded.
 
-- Owner question (does not block): the turn route rejects record IDs that are not strict UUIDs (`z.uuid()` in `src/shared/alexa/turn.ts`). In the synthetic data this is 164 of 8332 consultations and 265 of 8501 appointments; with such a consultation open, every Alexa question answers « La demande n’a pas pu être interprétée » (HTTP 400, seen on campaign turn con-plan-brahim-1). Not in the plan: fix it (e.g. `z.guid()`) with the Phase 2 quick wins?
 
 ## Known failures
 Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 152 skipped; 524 files passed, 3 failed, 54 skipped. Any other failure is new.
@@ -19,6 +18,7 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
 - `node --test tests/unit/electron-package-artifact.test.mjs` (not run by vitest; needs git-ignored `resources/pgsql`): 6/7, « does not reject unchanged inventory-pinned assets » fails identically on the untouched deployment branch.
 
 ## Decisions
+- Correction (T1.7): the « app rejects record IDs » finding of T1.6 was WRONG. `mindcare` has 0 such IDs; all of them were created by `enrichir-eval.sql` (`md5()::uuid`). Fixed there (v4 format, same data drawn, check added); 27 dev and 1 sealed campaign screen references converted. No app change needed. Owner question withdrawn.
 - 2026-11-30, owner at loop start: "start the plan in loop mode - you have all my permissions". Read as: run the plan without asking for routine steps. The stop gates of PLAN.md §0.6 still apply (writes to `mindcare` / ProgramData / installed app / doctor data, new tables, unlisted downloads, ADR-043, push, merge).
 - Quality targets (§3) are proposed, not yet approved by the owner.
 - Transcript is sent immediately (owner's choice).
