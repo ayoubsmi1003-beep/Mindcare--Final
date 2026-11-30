@@ -3,7 +3,7 @@
 The loop reads PLAN.md §0 and this file first. Take only the first unchecked task.
 
 ## Next
-T0.3: packaged-server harness.
+T0.4: hardware and speed report.
 
 ## BLOCKED
 (nothing)
@@ -18,6 +18,9 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
 - 2026-11-30, owner at loop start: "start the plan in loop mode - you have all my permissions". Read as: run the plan without asking for routine steps. The stop gates of PLAN.md §0.6 still apply (writes to `mindcare` / ProgramData / installed app / doctor data, new tables, unlisted downloads, ADR-043, push, merge).
 - Quality targets (§3) are proposed, not yet approved by the owner.
 - Transcript is sent immediately (owner's choice).
+- T0.3: the harness runs a COPY of the deployment build (`.eval-out/dist-v1`, 4 GB), not its `dist/`: on drive E the model folder fails Alexa's access check. `.env` is only passed to the server with `--env-file`, never read or printed; the clone account gets a random password per run.
+- Incident (fixed): T0.1 ran `icacls … /T` with inheritable grants, which left the copied model files in `.cache/alexa/minicpm` unreadable until T0.3. Never use `/T` with `/inheritance:r`: lock the empty folder, then copy.
+- Owner follow-up: `.eval-out/dist-baseline` (4 GB, broken first copy) is unused and can be deleted by hand. Folders on drive E inherit write access for any Windows account of this PC (not changed).
 
 ## Measures
 (none yet)
@@ -27,7 +30,10 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
   - ancestor check OK, typecheck 0, voix:verifier 33/33 (after LF re-checkout of 8 pinned files), `pnpm install --offline` (no download), model folder ACL restricted. Commit 8e086aed.
 - [x] T0.2 Evaluation clone of the database
   - `mindcare_eval` = 1558 / 8143 / 48760; owners, grants, RLS, 119 policies identical to `mindcare`; 8 min 25 s; a second run refuses to overwrite. Commit: `feat(alexa-v2): evaluation clone`.
-- [ ] T0.3 Packaged-server harness
+- [x] T0.3 Packaged-server harness
+  - self-check on `mindcare_eval`: health OK, sign-in OK, « Bonjour » answered in 592 ms (HTTP 200, done); refuses `mindcare`; port freed.
+  - command: `node --env-file=.env scripts/alexa-v2/serveur-paquet.mjs --self-check` (needs `--preparer` once).
+  - security review: 2 ROUGE fixed (clone counts now really read-only; whole copy locked before copying).
 - [ ] T0.4 Hardware and speed report
 - [ ] T0.5 Observability (logs only)
 - [ ] T0.6 Measure the cause of the banners (no fix)
