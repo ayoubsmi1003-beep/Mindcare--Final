@@ -3,7 +3,7 @@
 The loop reads PLAN.md §0 and this file first. Take only the first unchecked task.
 
 ## Next
-T1.1: inventory for the campaign author.
+T1.2: write the 555 turns (separate subagent).
 
 ## BLOCKED
 - Owner question (does not block before T6.4): Pocket TTS needs PyTorch (~2.5 GB) and a gated Hugging Face download (accept terms with an account). Recommendation: drop it; compare Kokoro and Piper only. Not downloaded.
@@ -19,6 +19,7 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
 - 2026-11-30, owner at loop start: "start the plan in loop mode - you have all my permissions". Read as: run the plan without asking for routine steps. The stop gates of PLAN.md §0.6 still apply (writes to `mindcare` / ProgramData / installed app / doctor data, new tables, unlisted downloads, ADR-043, push, merge).
 - Quality targets (§3) are proposed, not yet approved by the owner.
 - Transcript is sent immediately (owner's choice).
+- T1.1 (deviation): the golden data had no payments, diagnoses, prescriptions, allergies, sex or recent appointments. `scripts/alexa-v2/enrichir-eval.mjs` adds synthetic ones to the CLONE only, relative to the run date. Each campaign run: `dropdb mindcare_eval`, `clone-db.mjs`, `enrichir-eval.mjs`, then oracles with `:as_of` = now. The clock is therefore NOT fixed (the app uses the real date). No lithium in the medicine catalogue.
 - T0.3: the harness runs a COPY of the deployment build (`.eval-out/dist-v1`, 4 GB), not its `dist/`: on drive E the model folder fails Alexa's access check. `.env` is only passed to the server with `--env-file`, never read or printed; the clone account gets a random password per run.
 - Incident (fixed): T0.1 ran `icacls … /T` with inheritable grants, which left the copied model files in `.cache/alexa/minicpm` unreadable until T0.3. Never use `/T` with `/inheritance:r`: lock the empty folder, then copy.
 - Packaged copies under `.eval-out/dist-*` are about 4 GB each; `dist-baseline` and `dist-obs` are unused. Reuse a copy when the code did not change.
@@ -57,7 +58,8 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
   - 20 load questions typed and spoken; table and observed failures in `measures/v1-latence.md`.
 - [x] T0.10 Downloads and candidate speeds
   - all §6 files except Pocket TTS, checksums verified (`downloads.md`); sherpa-onnx 2.x lacks the Piper phoneme step; `measures/modeles-i3.md`.
-- [ ] T1.1 Inventory for the campaign author
+- [x] T1.1 Inventory for the campaign author
+  - `campagne/inventaire.md` (no routing code); clone enriched (196 diagnoses, 238 active treatments, 348 payments, 89 prescriptions, appointments J-45..J+14).
 - [ ] T1.2 Write the 555 (separate subagent)
 - [ ] T1.3 Oracles (SQL truth)
 - [ ] T1.4 Seal it and forbid its sentences in code
