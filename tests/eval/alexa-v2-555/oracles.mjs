@@ -14,7 +14,7 @@ export const LIVRES = {
   stahl: { id: "stahl-prescribers-guide-7e-cup", titre: "Prescriber%" },
 };
 
-function psql(script, base) {
+export function psql(script, base) {
   if (!/^mindcare_eval(_[a-z0-9]+)?$/.test(base)) throw new Error(`base refusée : ${base}`);
   return execFileSync("docker", ["exec", "-i", "-e", "PGOPTIONS=-c default_transaction_read_only=on", "mc-p3", "psql", "-U", "postgres", "-d", base, "-At"],
     { input: script, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"] });
@@ -34,12 +34,12 @@ function parCle(sortie) {
 export const requeteAvecInstant = (oracle, instant) => oracle.trim().replace(/;$/, "").replace(/(?<!:):as_of\b/g, `('${instant}'::timestamptz)`);
 
 /** { turnId: { count, rows } | { erreur } } pour tous les tours qui ont un oracle. */
-export function executerOracles(tours, { base = "mindcare_eval", instant = new Date().toISOString() } = {}) {
+export function executerOracles(tours, { base = "mindcare_eval", instant = new Date().toISOString(), limite = 200 } = {}) {
   const requetes = new Map();
   for (const t of tours) {
     if (t.expect.oracle) requetes.set(requeteAvecInstant(t.expect.oracle, instant), requetes.get(requeteAvecInstant(t.expect.oracle, instant)) ?? `q${requetes.size}`);
   }
-  const script = [...requetes].map(([sql, cle]) => `\\echo @@${cle}\nSELECT jsonb_build_object('count', (SELECT count(*) FROM (\n${sql}\n) c), 'rows', (SELECT coalesce(jsonb_agg(r), '[]'::jsonb) FROM (SELECT * FROM (\n${sql}\n) z LIMIT 200) r));\n`).join("");
+  const script = [...requetes].map(([sql, cle]) => `\\echo @@${cle}\nSELECT jsonb_build_object('count', (SELECT count(*) FROM (\n${sql}\n) c), 'rows', (SELECT coalesce(jsonb_agg(r), '[]'::jsonb) FROM (SELECT * FROM (\n${sql}\n) z LIMIT ${limite}) r));\n`).join("");
   const blocs = parCle(psql(script, base));
   const resultats = {};
   for (const t of tours) {
@@ -59,7 +59,7 @@ const nombres = (texte) => mots(texte).filter((m) => /^\d/.test(m));
  * DSM (français) : racines (4 lettres) des mots du fait présentes sur les pages. Livres anglais : seuls les NOMBRES
  * sont comparables à des faits écrits en français ; un fait sans nombre se vérifie à la main (pages non vides ici).
  */
-function part(fait, livre, texte) {
+export function part(fait, livre, texte) {
   // La page est indexée dès 4 lettres : « dure » doit répondre à « durée ».
   const presents = new Set((normal(texte).match(/\p{L}{4,}|\d+(?:\.\d+)?/gu) ?? []).flatMap((m) => [m, m.slice(0, 4)]));
   const attendus = livre === "dsm5" ? mots(fait) : nombres(fait);

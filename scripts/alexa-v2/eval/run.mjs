@@ -3,7 +3,7 @@
 // La partie scellée est déchiffrée en mémoire et ses lignes restent chiffrées sur le disque (id en clair, pour reprendre).
 //
 //   node --env-file=.env scripts/alexa-v2/eval/run.mjs --set dev|sealed [--engine v1|v2] [--label <nom>] [--limit N]
-//        [--resume] [--target harness|dev] [--url http://127.0.0.1:3110] [--dist <resources>] [--db mindcare_eval]
+//        [--resume] [--ids a,b] [--target harness|dev] [--url http://127.0.0.1:3110] [--dist <resources>] [--db mindcare_eval]
 //        [--priority belownormal|normal] [--port 3140]
 //   node scripts/alexa-v2/eval/run.mjs --self-test
 import assert from "node:assert/strict";
@@ -86,7 +86,10 @@ async function main(args) {
     throw new Error("--target dev : --url http://127.0.0.1:<port> d'un serveur lancé sur le clone (jamais le port 3000)");
   }
   const tous = set === "sealed" ? ouvrirScelle().tours : JSON.parse(readFileSync(FICHIERS.dev, "utf8"));
-  const tours = limite > 0 ? tous.slice(0, limite) : tous;
+  // --ids : la conversation entière de chaque tour demandé, sinon le suivi n'aurait pas son début.
+  const choisis = new Set(option("--ids", "").split(",").filter(Boolean));
+  const retenus = choisis.size ? unites(tous).filter((u) => u.some((x) => choisis.has(x.id))).flat() : tous;
+  const tours = limite > 0 ? retenus.slice(0, limite) : retenus;
   const fichier = fichierResultats(label, set);
   if (existsSync(fichier) && !args.includes("--resume")) throw new Error(`${path.basename(fichier)} existe déjà : --resume, ou un autre --label`);
   const faits = lireResultats(fichier);
@@ -119,7 +122,7 @@ async function main(args) {
         const instant = new Date().toISOString();
         let verite = null, resultat;
         // L'erreur de psql peut recopier la requête d'un tour scellé : jamais affichée.
-        try { if (t.expect.oracle) verite = executerOracles([t], { base: db, instant }).resultats[t.id]; } catch { verite = { erreur: "relevé impossible" }; }
+        try { if (t.expect.oracle) verite = executerOracles([t], { base: db, instant, limite: 5000 }).resultats[t.id]; } catch { verite = { erreur: "relevé impossible" }; }
         try {
           conversationId ??= await nouvelleConversation(url, cookie);
           const envoyer = () => envoyerTour(url, cookie, { text: t.say, conversationId, appContext: t.appContext });
