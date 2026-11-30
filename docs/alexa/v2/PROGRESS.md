@@ -3,7 +3,7 @@
 The loop reads PLAN.md §0 and this file first. Take only the first unchecked task.
 
 ## Next
-T0.9: v1 latency per stage.
+T0.10: downloads and candidate speeds.
 
 ## BLOCKED
 (nothing)
@@ -25,6 +25,7 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
 - Owner follow-up: `.eval-out/dist-baseline` (4 GB, broken first copy) is unused and can be deleted by hand. Folders on drive E inherit write access for any Windows account of this PC (not changed).
 
 ## Measures
+- T0.9: v1 spoken end to end P50 18.3 s / P95 137 s; transcription 8.3 s; first sound 5.1 s; model-routed turns 35-226 s. `measures/v1-latence.md`.
 - T0.7: browser path transcribes at every level (-12 to -48 dBFS), 14 s after speech; installed path cuts voice preparation at 120 s (reproduced). Owner log zip never received: not proven to be what the owner met.
 - T0.6: dominant cause of the banners = low process priority (saturated PC: 56/83 probes fail, 4 banners, 0 answers; normal priority: 2/118, 0 banners, 31 answers); second = hashing and book-search model inside the server (7.5-8 s freezes). `measures/interruptions.md`.
 - T0.5: first book search blocks the server event loop 7.5 s and 9.1 s (two runs, i3, nothing else asked of it). Installed health probe budget at the time of the owner's logs: 3 s.
@@ -51,7 +52,8 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
 - [x] T0.8 Fix "no transcription" (owner priority)
   - proxy 120 s → 660 s for voice preparation (slow test 125 s now passes), « pas compris » shown and said once; browser 12/12; 90 files / 1252 tests, typecheck, build green.
   - real-microphone check by the owner still PENDING (needs a build with the fix).
-- [ ] T0.9 v1 latency per stage
+- [x] T0.9 v1 latency per stage
+  - 20 load questions typed and spoken; table and observed failures in `measures/v1-latence.md`.
 - [ ] T0.10 Downloads and candidate speeds
 - [ ] T1.1 Inventory for the campaign author
 - [ ] T1.2 Write the 555 (separate subagent)
