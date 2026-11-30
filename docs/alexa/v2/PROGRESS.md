@@ -3,10 +3,10 @@
 The loop reads PLAN.md §0 and this file first. Take only the first unchecked task.
 
 ## Next
-T0.10: downloads and candidate speeds.
+T1.1: inventory for the campaign author.
 
 ## BLOCKED
-(nothing)
+- Owner question (does not block before T6.4): Pocket TTS needs PyTorch (~2.5 GB) and a gated Hugging Face download (accept terms with an account). Recommendation: drop it; compare Kokoro and Piper only. Not downloaded.
 
 ## Known failures
 Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 152 skipped; 524 files passed, 3 failed, 54 skipped. Any other failure is new.
@@ -25,6 +25,7 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
 - Owner follow-up: `.eval-out/dist-baseline` (4 GB, broken first copy) is unused and can be deleted by hand. Folders on drive E inherit write access for any Windows account of this PC (not changed).
 
 ## Measures
+- T0.10: Parakeet 1.1-1.8 s vs Whisper 8.6 s; Piper 0.7-1.7 s first sound vs Kokoro 9.9 s; cached plan 10-13 s (MiniCPM, Qwen 0.6B, LFM) — no model meets T4.3 6 s rule yet; indexing 14-41 h. `measures/modeles-i3.md`.
 - T0.9: v1 spoken end to end P50 18.3 s / P95 137 s; transcription 8.3 s; first sound 5.1 s; model-routed turns 35-226 s. `measures/v1-latence.md`.
 - T0.7: browser path transcribes at every level (-12 to -48 dBFS), 14 s after speech; installed path cuts voice preparation at 120 s (reproduced). Owner log zip never received: not proven to be what the owner met.
 - T0.6: dominant cause of the banners = low process priority (saturated PC: 56/83 probes fail, 4 banners, 0 answers; normal priority: 2/118, 0 banners, 31 answers); second = hashing and book-search model inside the server (7.5-8 s freezes). `measures/interruptions.md`.
@@ -54,7 +55,8 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
   - real-microphone check by the owner still PENDING (needs a build with the fix).
 - [x] T0.9 v1 latency per stage
   - 20 load questions typed and spoken; table and observed failures in `measures/v1-latence.md`.
-- [ ] T0.10 Downloads and candidate speeds
+- [x] T0.10 Downloads and candidate speeds
+  - all §6 files except Pocket TTS, checksums verified (`downloads.md`); sherpa-onnx 2.x lacks the Piper phoneme step; `measures/modeles-i3.md`.
 - [ ] T1.1 Inventory for the campaign author
 - [ ] T1.2 Write the 555 (separate subagent)
 - [ ] T1.3 Oracles (SQL truth)
