@@ -15,6 +15,8 @@ CREATE FUNCTION pg_temp.uid(cle text) RETURNS uuid LANGUAGE sql IMMUTABLE AS $f$
 CREATE TEMP TABLE ctx AS
   SELECT p.cabinet_id, u.id AS praticien, (now() AT TIME ZONE 'Africa/Algiers')::date AS jour
   FROM auth.users u JOIN app.profiles p ON p.id = u.id WHERE u.email = 'owner.dev@invalid.local';
+-- Sans ce compte, tous les ajouts feraient 0 ligne et la passe « réussirait » quand même.
+DO $$ BEGIN IF (SELECT count(*) FROM ctx) <> 1 THEN RAISE EXCEPTION 'compte d''évaluation introuvable'; END IF; END $$;
 
 -- 1. Sexe (absent partout) : d'après le prénom, 3 % laissés vides pour les questions sur les dossiers incomplets.
 UPDATE app.patients SET sex = CASE
@@ -22,7 +24,7 @@ UPDATE app.patients SET sex = CASE
     WHEN split_part(lower(first_name), ' ', 1) IN ('mustapha','moustapha','moussa','aissa','hamza','yahia','zakaria') THEN 'M'::app.sex
     WHEN split_part(lower(first_name), ' ', 1) ~ '(a|et|yem|iem|ene|el|ine)$' THEN 'F'::app.sex
     ELSE 'M'::app.sex END
-  WHERE sex IS NULL;
+  WHERE sex IS NULL AND cabinet_id = (SELECT cabinet_id FROM ctx);
 
 -- 2. Diagnostics : environ une personne sur huit.
 CREATE TEMP TABLE pool AS
