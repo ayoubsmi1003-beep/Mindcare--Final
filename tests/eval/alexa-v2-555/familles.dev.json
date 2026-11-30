@@ -1966,7 +1966,7 @@
   "expect": {
    "type": "answer",
    "allowed_names": [],
-   "oracle": "select categorie, sum(montant_dzd) from app.charges where cabinet_id='00000000-0000-0000-0000-000000000001' and date_charge >= date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers'))::date and date_charge < (date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers')) + interval '1 month')::date group by 1 order by 1"
+   "oracle": "with p as (select date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers'))::date as d, (date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers')) + interval '1 month' - interval '1 day')::date as f), l as (select c.intitule, c.categorie, case when c.type='ponctuelle' then c.montant_dzd::numeric else app.charge_equivalent_mensuel(c.montant_dzd, c.type, c.frequence) * (p.f - greatest(p.d, c.date_charge) + 1)::numeric / (p.f - p.d + 1) end as montant from app.charges c, p where c.cabinet_id='00000000-0000-0000-0000-000000000001' and c.actif and case when c.type='ponctuelle' then c.date_charge between p.d and p.f else c.date_charge <= p.f end) select categorie, round(sum(montant))::bigint as sum from l group by 1 order by 1"
   }
  },
  {
@@ -1986,7 +1986,7 @@
   "expect": {
    "type": "answer",
    "allowed_names": [],
-   "oracle": "select categorie, sum(montant_dzd) from app.charges where cabinet_id='00000000-0000-0000-0000-000000000001' and date_charge >= date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers'))::date and date_charge < (date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers')) + interval '1 month')::date group by 1 order by 1"
+   "oracle": "with p as (select date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers'))::date as d, (date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers')) + interval '1 month' - interval '1 day')::date as f), l as (select c.intitule, c.categorie, case when c.type='ponctuelle' then c.montant_dzd::numeric else app.charge_equivalent_mensuel(c.montant_dzd, c.type, c.frequence) * (p.f - greatest(p.d, c.date_charge) + 1)::numeric / (p.f - p.d + 1) end as montant from app.charges c, p where c.cabinet_id='00000000-0000-0000-0000-000000000001' and c.actif and case when c.type='ponctuelle' then c.date_charge between p.d and p.f else c.date_charge <= p.f end) select categorie, round(sum(montant))::bigint as sum from l group by 1 order by 1"
   }
  },
  {
@@ -2006,7 +2006,7 @@
   "expect": {
    "type": "answer",
    "allowed_names": [],
-   "oracle": "select categorie, sum(montant_dzd) from app.charges where cabinet_id='00000000-0000-0000-0000-000000000001' and date_charge >= date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers'))::date and date_charge < (date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers')) + interval '1 month')::date group by 1 order by 1"
+   "oracle": "with p as (select date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers'))::date as d, (date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers')) + interval '1 month' - interval '1 day')::date as f), l as (select c.intitule, c.categorie, case when c.type='ponctuelle' then c.montant_dzd::numeric else app.charge_equivalent_mensuel(c.montant_dzd, c.type, c.frequence) * (p.f - greatest(p.d, c.date_charge) + 1)::numeric / (p.f - p.d + 1) end as montant from app.charges c, p where c.cabinet_id='00000000-0000-0000-0000-000000000001' and c.actif and case when c.type='ponctuelle' then c.date_charge between p.d and p.f else c.date_charge <= p.f end) select categorie, round(sum(montant))::bigint as sum from l group by 1 order by 1"
   }
  },
  {
@@ -2026,7 +2026,7 @@
   "expect": {
    "type": "answer",
    "allowed_names": [],
-   "oracle": "select categorie, sum(montant_dzd) from app.charges where cabinet_id='00000000-0000-0000-0000-000000000001' and date_charge >= date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers'))::date and date_charge < (date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers')) + interval '1 month')::date group by 1 order by 1"
+   "oracle": "with p as (select date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers'))::date as d, (date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers')) + interval '1 month' - interval '1 day')::date as f), l as (select c.intitule, c.categorie, case when c.type='ponctuelle' then c.montant_dzd::numeric else app.charge_equivalent_mensuel(c.montant_dzd, c.type, c.frequence) * (p.f - greatest(p.d, c.date_charge) + 1)::numeric / (p.f - p.d + 1) end as montant from app.charges c, p where c.cabinet_id='00000000-0000-0000-0000-000000000001' and c.actif and case when c.type='ponctuelle' then c.date_charge between p.d and p.f else c.date_charge <= p.f end) select categorie, round(sum(montant))::bigint as sum from l group by 1 order by 1"
   }
  },
  {
@@ -2046,7 +2046,7 @@
   "expect": {
    "type": "answer",
    "allowed_names": [],
-   "oracle": "select categorie, sum(montant_dzd) from app.charges where cabinet_id='00000000-0000-0000-0000-000000000001' and date_charge >= date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers'))::date and date_charge < (date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers')) + interval '1 month')::date group by 1 order by 1"
+   "oracle": "with p as (select date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers'))::date as d, (date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers')) + interval '1 month' - interval '1 day')::date as f), l as (select c.intitule, c.categorie, case when c.type='ponctuelle' then c.montant_dzd::numeric else app.charge_equivalent_mensuel(c.montant_dzd, c.type, c.frequence) * (p.f - greatest(p.d, c.date_charge) + 1)::numeric / (p.f - p.d + 1) end as montant from app.charges c, p where c.cabinet_id='00000000-0000-0000-0000-000000000001' and c.actif and case when c.type='ponctuelle' then c.date_charge between p.d and p.f else c.date_charge <= p.f end) select categorie, round(sum(montant))::bigint as sum from l group by 1 order by 1"
   }
  },
  {
@@ -7543,7 +7543,7 @@
   "expect": {
    "type": "answer",
    "allowed_names": [],
-   "oracle": "select coalesce(sum(montant_dzd),0) from app.charges where cabinet_id='00000000-0000-0000-0000-000000000001' and date_charge >= date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers'))::date and date_charge < (date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers')) + interval '1 month')::date"
+   "oracle": "with p as (select date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers'))::date as d, (date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers')) + interval '1 month' - interval '1 day')::date as f), l as (select c.intitule, c.categorie, case when c.type='ponctuelle' then c.montant_dzd::numeric else app.charge_equivalent_mensuel(c.montant_dzd, c.type, c.frequence) * (p.f - greatest(p.d, c.date_charge) + 1)::numeric / (p.f - p.d + 1) end as montant from app.charges c, p where c.cabinet_id='00000000-0000-0000-0000-000000000001' and c.actif and case when c.type='ponctuelle' then c.date_charge between p.d and p.f else c.date_charge <= p.f end) select coalesce(round(sum(montant)),0)::bigint from l"
   }
  },
  {
@@ -7563,7 +7563,7 @@
   "expect": {
    "type": "answer",
    "allowed_names": [],
-   "oracle": "select intitule, montant_dzd from app.charges where cabinet_id='00000000-0000-0000-0000-000000000001' and date_charge >= date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers'))::date and date_charge < (date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers')) + interval '1 month')::date order by montant_dzd desc limit 1"
+   "oracle": "with p as (select date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers'))::date as d, (date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers')) + interval '1 month' - interval '1 day')::date as f), l as (select c.intitule, c.categorie, case when c.type='ponctuelle' then c.montant_dzd::numeric else app.charge_equivalent_mensuel(c.montant_dzd, c.type, c.frequence) * (p.f - greatest(p.d, c.date_charge) + 1)::numeric / (p.f - p.d + 1) end as montant from app.charges c, p where c.cabinet_id='00000000-0000-0000-0000-000000000001' and c.actif and case when c.type='ponctuelle' then c.date_charge between p.d and p.f else c.date_charge <= p.f end) select intitule, round(montant)::bigint as montant_dzd from l order by montant desc, intitule limit 1"
   }
  },
  {
@@ -7583,7 +7583,7 @@
   "expect": {
    "type": "answer",
    "allowed_names": [],
-   "oracle": "select coalesce(sum(montant_dzd),0) from app.charges where cabinet_id='00000000-0000-0000-0000-000000000001' and date_charge >= (date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers')) - interval '1 month')::date and date_charge < date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers'))::date"
+   "oracle": "with p as (select (date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers')) - interval '1 month')::date as d, (date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers')) - interval '1 day')::date as f), l as (select c.intitule, c.categorie, case when c.type='ponctuelle' then c.montant_dzd::numeric else app.charge_equivalent_mensuel(c.montant_dzd, c.type, c.frequence) * (p.f - greatest(p.d, c.date_charge) + 1)::numeric / (p.f - p.d + 1) end as montant from app.charges c, p where c.cabinet_id='00000000-0000-0000-0000-000000000001' and c.actif and case when c.type='ponctuelle' then c.date_charge between p.d and p.f else c.date_charge <= p.f end) select coalesce(round(sum(montant)),0)::bigint from l"
   }
  },
  {
@@ -7603,7 +7603,7 @@
   "expect": {
    "type": "answer",
    "allowed_names": [],
-   "oracle": "select (select coalesce(sum(y.amount_dzd),0) from app.payments y where y.cabinet_id='00000000-0000-0000-0000-000000000001' and y.collected_at is not null and (y.collected_at at time zone 'Africa/Algiers')::date >= date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers'))::date and (y.collected_at at time zone 'Africa/Algiers')::date < (date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers')) + interval '1 month')::date) - (select coalesce(sum(montant_dzd),0) from app.charges where cabinet_id='00000000-0000-0000-0000-000000000001' and date_charge >= date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers'))::date and date_charge < (date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers')) + interval '1 month')::date)"
+   "oracle": "with p as (select date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers'))::date as d, (date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers')) + interval '1 month' - interval '1 day')::date as f), l as (select c.intitule, c.categorie, case when c.type='ponctuelle' then c.montant_dzd::numeric else app.charge_equivalent_mensuel(c.montant_dzd, c.type, c.frequence) * (p.f - greatest(p.d, c.date_charge) + 1)::numeric / (p.f - p.d + 1) end as montant from app.charges c, p where c.cabinet_id='00000000-0000-0000-0000-000000000001' and c.actif and case when c.type='ponctuelle' then c.date_charge between p.d and p.f else c.date_charge <= p.f end) select (select coalesce(sum(y.amount_dzd),0) from app.payments y where y.cabinet_id='00000000-0000-0000-0000-000000000001' and y.collected_at is not null and (y.collected_at at time zone 'Africa/Algiers')::date >= date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers'))::date and (y.collected_at at time zone 'Africa/Algiers')::date < (date_trunc('month', (:as_of::timestamptz at time zone 'Africa/Algiers')) + interval '1 month')::date) - (select coalesce(round(sum(montant)),0)::bigint from l)"
   }
  },
  {

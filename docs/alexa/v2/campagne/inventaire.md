@@ -30,7 +30,7 @@ sessions) · Finances · Statistiques · Agents · Journal d'activité · Param�
 | Treatments | `patient_treatments` + `medications` | medicine (catalogue name), dose in mg, frequency, active/paused/stopped, stop reason, start date |
 | Prescriptions | `prescriptions`, `prescription_lines` | date, lines (medicine, dose, times per day, days) |
 | Allergies | `patient_allergy_events` | substance, severity (legere, moderee, severe) |
-| Finance | `payments`, `charges` | amount in whole dinars, collected or pending (`collected_at` null), date; charges of the month by category |
+| Finance | `payments`, `charges` | amount in whole dinars, collected or pending (`collected_at` null), date; charges by category — a period's charges follow `app.charges_sur_periode`: one-off charges dated in it, plus recurring ones prorated by day from their start (corrected in T1.6) |
 | Documents | `documents` | type (certificates, justification), issue date, voided. **Only one document exists** |
 
 ## Counts (rebuilt copy; they move slightly with the run date)
