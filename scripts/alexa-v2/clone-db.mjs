@@ -17,7 +17,13 @@ function assertCible(nom) {
 const docker = (...args) => execFileSync("docker", ["exec", CONTENEUR, ...args], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
 const sql = (base, requete) => docker("psql", "-U", "postgres", "-d", base, "-v", "ON_ERROR_STOP=1", "-Atc", requete).trim();
 const existe = (base) => sql("postgres", `SELECT 1 FROM pg_database WHERE datname = '${base}'`) === "1";
-const comptes = (base) => sql(base, `SET default_transaction_read_only = on; ${COMPTES}`).split("\n").at(-1).split("|").map(Number);
+// PGOPTIONS vaut dès la connexion ; un SET dans le même `-c` ne protégeait pas la requête qui le suit.
+const enLectureSeule = (base, requete) => execFileSync("docker", ["exec", "-e", "PGOPTIONS=-c default_transaction_read_only=on", CONTENEUR,
+  "psql", "-U", "postgres", "-d", base, "-v", "ON_ERROR_STOP=1", "-Atc", requete], { encoding: "utf8" }).trim();
+const comptes = (base) => {
+  assert.equal(enLectureSeule(base, "SHOW transaction_read_only"), "on", "lecture seule non appliquée");
+  return enLectureSeule(base, COMPTES).split("|").map(Number);
+};
 
 function selfTest() {
   for (const nom of ["mindcare_eval", "mindcare_eval_livres"]) assert.equal(assertCible(nom), nom);
