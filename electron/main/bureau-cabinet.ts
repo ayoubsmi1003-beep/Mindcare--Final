@@ -22,7 +22,7 @@ import {
   lireConfianceStockee,
   type Scelleur,
 } from './confiance-stockage.js';
-import { journalDesktop } from './journal-desktop.js';
+import { creerResumeSante, journalDesktop } from './journal-desktop.js';
 import { htmlEcranCabinet } from './ecran-cabinet.js';
 import {
   RECHERCHES_RAPIDES,
@@ -609,18 +609,20 @@ export function surveillerCabinet(fenetre: BrowserWindow): void {
   let echecsConsecutifs = 0;
   const stabilite = creerStabiliteSondeCabinet();
   const titre = fenetre.getTitle();
+  const sante = creerResumeSante((evenement, valeur, ms) => journalDesktop(app.getPath('userData'), evenement, valeur, ms));
   const timer = setInterval(async () => {
     if (busy || arret || fenetre.isDestroyed() || !confiance) return;
     busy = true;
+    const depart = Date.now();
     try {
       const origin = origineSondeCabinet(posteHote() ? 'host' : 'client', confiance.origin, urlDepart());
       // 15 s, pas 3 : sur un PC chargé une réponse lente n'est pas une panne (bascules OK/TIMEOUT du 2026-11-28).
       await attendreCabinet(origin,(url,options)=>obtenirSessionSonde().fetch(url,options),15_000);
-      journalDesktop(app.getPath('userData'), 'HEALTH_OK');
+      sante.succes(Date.now() - depart);
       echecsConsecutifs = 0;
       if (stabilite.succes()) fenetre.setTitle(titre);
     } catch (error) {
-      journalDesktop(app.getPath('userData'), error instanceof ErreurConnexionCabinet ? error.code : 'HEALTH_FAILED');
+      sante.echec(error instanceof ErreurConnexionCabinet ? error.code : 'HEALTH_FAILED', Date.now() - depart);
       echecsConsecutifs += 1;
       if (stabilite.echec()) {
         fenetre.setTitle(messages.reconnecting!);

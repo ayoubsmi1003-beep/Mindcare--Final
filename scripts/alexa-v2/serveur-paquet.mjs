@@ -70,6 +70,7 @@ function environnement(resources, db, port) {
     ALEXA_VOICE_ROOT: voix, ALEXA_VOICE_ASSETS: path.join(voix, "assets"), ALEXA_VOICE_PYTHON: path.join(voix, "python", "python.exe"),
     ALEXA_VOICE_PACKAGES: path.join(voix, "packages"), ALEXA_VOICE_WORKER_DIR: voix, ALEXA_WAKE_WORKER_DIR: voix,
     MINDCARE_DATABASE_URL: urlClone(db),
+    MINDCARE_LOG_DIR: path.join(RACINE, ".eval-out", "alexa-v2", `journaux-${port}`),
   };
 }
 

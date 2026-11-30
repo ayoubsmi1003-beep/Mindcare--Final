@@ -3,7 +3,7 @@
 The loop reads PLAN.md §0 and this file first. Take only the first unchecked task.
 
 ## Next
-T0.5: observability (logs only).
+T0.6: measure the cause of the banners.
 
 ## BLOCKED
 (nothing)
@@ -21,10 +21,11 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
 - Transcript is sent immediately (owner's choice).
 - T0.3: the harness runs a COPY of the deployment build (`.eval-out/dist-v1`, 4 GB), not its `dist/`: on drive E the model folder fails Alexa's access check. `.env` is only passed to the server with `--env-file`, never read or printed; the clone account gets a random password per run.
 - Incident (fixed): T0.1 ran `icacls … /T` with inheritable grants, which left the copied model files in `.cache/alexa/minicpm` unreadable until T0.3. Never use `/T` with `/inheritance:r`: lock the empty folder, then copy.
+- Packaged copies under `.eval-out/dist-*` are about 4 GB each; `dist-baseline` and `dist-obs` are unused. Reuse a copy when the code did not change.
 - Owner follow-up: `.eval-out/dist-baseline` (4 GB, broken first copy) is unused and can be deleted by hand. Folders on drive E inherit write access for any Windows account of this PC (not changed).
 
 ## Measures
-(none yet)
+- T0.5: first book search blocks the server event loop 7.5 s and 9.1 s (two runs, i3, nothing else asked of it). Installed health probe budget at the time of the owner's logs: 3 s.
 
 ## Tasks
 - [x] T0.1 Start point and environment
@@ -38,7 +39,9 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
 - [x] T0.4 Hardware and speed report
   - runs here with the app's own runtime and via the .cmd; on this i3: Kokoro 9–21 s per sentence, Whisper 14.5 s for 5 s of audio, MiniCPM 7–10 tok/s. `measures/materiel-i3.md`.
   - shipped under `resourcescabinet` (config + checker updated; not proven in a built package until T8.1).
-- [ ] T0.5 Observability (logs only)
+- [x] T0.5 Observability (logs only)
+  - `serveur-perf.jsonl` (5 lines in 5 min on the packaged server), `voix.log` (exact list of error classes and codes), desktop probe summary per minute, 5 x 2 MB rotation. Security review: 1 ROUGE (open code pattern) fixed.
+  - 12 new tests; 87 related files / 1238 tests, typecheck, lint, build green.
 - [ ] T0.6 Measure the cause of the banners (no fix)
 - [ ] T0.7 Reproduce "no transcription"
 - [ ] T0.8 Fix "no transcription" (owner priority)

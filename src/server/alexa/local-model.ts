@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import { suivre } from "../ops/activite";
 import { randomBytes, createHash } from "node:crypto";
 import { availableParallelism } from "node:os";
 import { createReadStream } from "node:fs";
@@ -95,10 +96,12 @@ function loopback(path: "/health" | "/v1/chat/completions" | "/apply-template" |
     req.on("error", reject); req.end(body);
   });
 }
-async function hash(path: string, signal: AbortSignal) {
-  const value = createHash("sha256");
-  for await (const chunk of createReadStream(path,{highWaterMark:1024*1024})) { signal.throwIfAborted(); value.update(chunk as Buffer); }
-  return value.digest("hex");
+function hash(path: string, signal: AbortSignal) {
+  return suivre("empreintes", async () => {
+    const value = createHash("sha256");
+    for await (const chunk of createReadStream(path,{highWaterMark:1024*1024})) { signal.throwIfAborted(); value.update(chunk as Buffer); }
+    return value.digest("hex");
+  });
 }
 export async function releaseLocalModel(): Promise<void> {
   clearTimeout(runtimeState.idle); runtimeState.idle = undefined;
@@ -190,10 +193,10 @@ export function localModelIdleMs(configured: string | undefined): number {
   return configured && Number.isInteger(value) && value >= 60_000 && value <= 1_800_000 ? value : 300_000;
 }
 export async function inferLocalText(messages: readonly LocalMessage[], options: LocalTextOptions = {}): Promise<string> {
-  return parseLocalAnswer(await inferLocalRaw(messages, options));
+  return parseLocalAnswer(await suivre("modele", () => inferLocalRaw(messages, options)));
 }
 export async function inferLocalCompletion(messages: readonly LocalMessage[], options: LocalTextOptions): Promise<LocalCompletion> {
-  return parseLocalCompletion(await inferLocalRaw(messages, options));
+  return parseLocalCompletion(await suivre("modele", () => inferLocalRaw(messages, options)));
 }
 export async function inferLocalSemantic(text: string, previous: unknown, signal: AbortSignal): Promise<unknown> {
   if (text.length > 4000) throw new Error("LocalModelInput");

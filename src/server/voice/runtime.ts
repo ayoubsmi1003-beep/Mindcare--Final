@@ -3,6 +3,8 @@ import { availableParallelism } from "node:os";
 import { isAbsolute, join } from "node:path";
 
 import { env } from "@/server/env";
+import { suivre } from "../ops/activite";
+import { codeSur, noterVoix, suivreStderr } from "../ops/erreurs-voix";
 import { resoudreCheminsVoix } from "./chemins";
 import { MODELES_VOIX, verifierDossierModele, verifierFichierModele } from "./modeles";
 import { CanalVoixNative, type EntreeVoix, type ReponseVoix } from "./protocole";
@@ -169,14 +171,15 @@ function ouvrir(role: RoleVoix, sessionId: string): Travailleur {
       }
     }
   });
-  processus.stderr.resume(); // No transcripts or patient audio are logged.
+  suivreStderr(processus.stderr, role); // classes d'exception et codes seulement : jamais de texte ni d'audio
   processus.on("error", () => {
     r.dernierErreur = "runtime";
     r.etat = "error";
     rejectPret(new Error("runtime"));
     detruire(role);
   });
-  processus.on("exit", () => {
+  processus.on("exit", (code) => {
+    noterVoix({ role, evenement: "arret", sortie: code });
     if (r.courant?.processus === processus) {
       r.etat = "stopped";
       r.courant = null;
@@ -232,18 +235,29 @@ async function preparerRole(role: RoleVoix, sessionId: string, signal?: AbortSig
  * symptom. Only sign-out, an explicit stop or another session ends them.
  */
 export async function preparerVoixNative(sessionId: string, signal?: AbortSignal, _continueSession = false): Promise<void> {
-  await Promise.all(ROLES.map((role) => preparerRole(role, sessionId, signal)));
+  await Promise.all(ROLES.map((role) => preparerRole(role, sessionId, signal).catch((cause: unknown) => {
+    noterVoix({ role, evenement: "preparation-echec", code: codeSur(cause) });
+    throw cause;
+  })));
 }
 
 export async function demanderVoixNative(entree: EntreeVoix, signal?: AbortSignal): Promise<ReponseVoix> {
   const role: RoleVoix = entree.action;
-  const travailleur = await preparerRole(role, entree.sessionId, signal);
-  const r = etat.roles[role];
-  r.etat = "busy";
+  const debut = Date.now();
   try {
-    return await travailleur.canal.demander(entree, signal, role === "stt" ? STT_TIMEOUT_MS : TTS_TIMEOUT_MS);
-  } finally {
-    r.etat = r.courant === travailleur ? "ready" : "stopped";
+    const travailleur = await preparerRole(role, entree.sessionId, signal);
+    const r = etat.roles[role];
+    r.etat = "busy";
+    try {
+      const reponse = await suivre(role, () => travailleur.canal.demander(entree, signal, role === "stt" ? STT_TIMEOUT_MS : TTS_TIMEOUT_MS));
+      noterVoix({ role, evenement: "ok", ms: Date.now() - debut, ...(role === "stt" ? { vide: !reponse.texte?.trim() } : {}) });
+      return reponse;
+    } finally {
+      r.etat = r.courant === travailleur ? "ready" : "stopped";
+    }
+  } catch (cause) {
+    noterVoix({ role, evenement: "echec", code: codeSur(cause), ms: Date.now() - debut });
+    throw cause;
   }
 }
 

@@ -32,6 +32,7 @@ import {
   type SessionLocalePrete,
   type TokenizerLocalMinimal,
 } from "./embeddings-local";
+import { suivre } from "../ops/activite";
 import {
   configSecondaireDepuisRecette,
   extraireEmpreintesSecondaires,
@@ -205,7 +206,7 @@ export function chargeurSecondaireProduction(): ChargeurSecondaire {
 
 /** Le vecteur secondaire d'une requête, ou `null` (repli lexical explicite). */
 export async function vecteurRequeteSecondaireProduction(requete: string): Promise<readonly number[] | null> {
-  return chargeurSecondaireProduction().vecteurRequete(requete);
+  return suivre("recherche", () => chargeurSecondaireProduction().vecteurRequete(requete));
 }
 
 /** Seam de test (idiome `setDbPort`) : le prochain appel reconstruit. */

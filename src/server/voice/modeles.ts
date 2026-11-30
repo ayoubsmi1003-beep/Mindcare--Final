@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
+import { suivre } from "../ops/activite";
 import { stat } from "node:fs/promises";
 import { basename, isAbsolute, join } from "node:path";
 
@@ -80,10 +81,12 @@ export const MODELES_VOIX = {
 
 export type NomModeleVocal = keyof typeof MODELES_VOIX;
 
-async function empreinte(path: string): Promise<string> {
-  const hash = createHash("sha256");
-  for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
-  return hash.digest("hex");
+function empreinte(path: string): Promise<string> {
+  return suivre("empreintes", async () => {
+    const hash = createHash("sha256");
+    for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
+    return hash.digest("hex");
+  });
 }
 
 /**

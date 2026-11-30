@@ -3,6 +3,7 @@ import { access } from "node:fs/promises";
 import { join, isAbsolute } from "node:path";
 
 import { env } from "@/server/env";
+import { noterVoix, suivreStderr } from "../ops/erreurs-voix";
 import { resoudreCheminsVoix } from "./chemins";
 import { MODELES_VOIX } from "./modeles";
 
@@ -120,6 +121,8 @@ function ouvrir(sessionId: string): NonNullable<Etat["courant"]> {
   });
   pret.catch(() => {});
 
+  suivreStderr(processus.stderr, "reveil");
+  processus.on("exit", (code) => noterVoix({ role: "reveil", evenement: "arret", sortie: code }));
   processus.stdout.setEncoding("utf8");
   processus.stdout.on("data", (fragment: string) => {
     etat.tampon += fragment;
@@ -150,7 +153,6 @@ function ouvrir(sessionId: string): NonNullable<Etat["courant"]> {
       }
     }
   });
-  processus.stderr.resume(); // No transcripts or model diagnostics are logged.
   processus.on("error", () => {
     rejectPret(new Error("runtime"));
     detruire();

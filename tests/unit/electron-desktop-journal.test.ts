@@ -11,9 +11,9 @@ it('rotates bounded technical logs and refuses free-text events', () => {
     const first = readFileSync(file, 'utf8');
     journalDesktop(dir, 'patient or secret must never appear');
     expect(readFileSync(file, 'utf8')).toBe(first);
-    writeFileSync(file, 'x'.repeat(524289));
+    writeFileSync(file, 'x'.repeat(2 * 1024 * 1024 + 1));
     journalDesktop(dir, 'WINDOW_CREATED', 1);
-    expect(readFileSync(`${file}.1`, 'utf8')).toHaveLength(524289);
+    expect(readFileSync(`${file}.1`, 'utf8')).toHaveLength(2 * 1024 * 1024 + 1);
     expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ evenement: 'WINDOW_CREATED', valeur: 1, pid: process.pid });
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
