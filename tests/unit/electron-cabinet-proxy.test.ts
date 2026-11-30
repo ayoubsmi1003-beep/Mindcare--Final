@@ -40,6 +40,11 @@ describe.skipIf(process.platform !== "win32" && !certDir)("clinic HTTPS transpor
     backend = createServer((req, res) => {
       lastHeaders = req.headers;
       if (req.url === "/api/health") { res.setHeader("Content-Type", "application/json"); res.end('{"ok":true}'); return; }
+      if (req.url === "/api/jarvis/jarvis-voice-session") {
+        // Premier chargement à froid des voix : plus de deux minutes (src/server/voice/runtime.ts).
+        const attente = setTimeout(() => { res.setHeader("Content-Type", "application/json"); res.end('{"ok":true}'); }, 125_000);
+        res.on("close", () => clearTimeout(attente)); return;
+      }
       if (req.url === "/stream") {
         req.on("close", () => { upstreamClosed = true; });
         res.setHeader("Content-Type", "text/event-stream"); res.write("data: first\n\n");
@@ -67,13 +72,13 @@ describe.skipIf(process.platform !== "win32" && !certDir)("clinic HTTPS transpor
     if (!upstreamWasClosed && backend?.listening) await new Promise<void>(resolve => backend.close(() => resolve()));
     if (!certDir && testDir) rmSync(testDir, { recursive: true, force: true });
   });
-  const call = (route: string, options: { trusted?: boolean; method?: string; headers?: Record<string, string>; body?: string } = {}) => new Promise<{ status: number; body: string; headers: IncomingMessage["headers"] }>((resolve, reject) => {
+  const call = (route: string, options: { trusted?: boolean; method?: string; headers?: Record<string, string>; body?: string; delaiMs?: number } = {}) => new Promise<{ status: number; body: string; headers: IncomingMessage["headers"] }>((resolve, reject) => {
     const req = request(origin + route, { ca: options.trusted === false ? undefined : ca, family: 4, servername: "localhost", method: options.method ?? "GET", headers: options.headers }, res => {
       let body = ""; res.on("data", chunk => { body += String(chunk); });
       res.on("end", () => resolve({ status: res.statusCode ?? 0, body, headers: res.headers }));
       res.on("error", reject);
     });
-    req.setTimeout(3000, () => req.destroy(new Error("test timeout"))); req.on("error", reject); req.end(options.body);
+    req.setTimeout(options.delaiMs ?? 3000, () => req.destroy(new Error("test timeout"))); req.on("error", reject); req.end(options.body);
   });
   it("rejects an untrusted certificate using normal TLS checks", async () => {
     await expect(call("/api/health", { trusted: false })).rejects.toThrow(/certificate|self.signed/i);
@@ -118,6 +123,14 @@ describe.skipIf(process.platform !== "win32" && !certDir)("clinic HTTPS transpor
     await new Promise(resolve => setTimeout(resolve, 100));
     expect(upstreamClosed).toBe(true);
   });
+  // T0.7 — « le micro marche mais rien n'est transcrit » : à froid, la préparation vocale dépasse les 120 s que le proxy
+  // lui laisse, il répond 503 et le micro ne s'ouvre jamais. Échec ATTENDU jusqu'au correctif T0.8 (retirer `fails`).
+  // Lent (125 s) : MINDCARE_TESTS_LENTS=1.
+  it("laisse à la préparation vocale à froid le temps de finir",
+    { fails: true, skip: !process.env.MINDCARE_TESTS_LENTS, timeout: 200_000 }, async () => {
+      const response = await call("/api/jarvis/jarvis-voice-session", { method: "POST", body: '{"action":"prepare"}', headers: { Origin: origin }, delaiMs: 180_000 });
+      expect(response.status).toBe(200);
+    });
   it("fails closed when the fixed upstream is unavailable", async () => {
     backend.closeAllConnections();
     await new Promise<void>(resolve => backend.close(() => resolve())); upstreamWasClosed = true;

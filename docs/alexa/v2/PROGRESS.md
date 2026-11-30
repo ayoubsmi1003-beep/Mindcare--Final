@@ -3,7 +3,7 @@
 The loop reads PLAN.md §0 and this file first. Take only the first unchecked task.
 
 ## Next
-T0.7: reproduce "no transcription".
+T0.8: fix "no transcription" (proxy gives voice preparation only 120 s).
 
 ## BLOCKED
 (nothing)
@@ -25,6 +25,7 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
 - Owner follow-up: `.eval-out/dist-baseline` (4 GB, broken first copy) is unused and can be deleted by hand. Folders on drive E inherit write access for any Windows account of this PC (not changed).
 
 ## Measures
+- T0.7: browser path transcribes at every level (-12 to -48 dBFS), 14 s after speech; installed path cuts voice preparation at 120 s (reproduced). Owner log zip never received: not proven to be what the owner met.
 - T0.6: dominant cause of the banners = low process priority (saturated PC: 56/83 probes fail, 4 banners, 0 answers; normal priority: 2/118, 0 banners, 31 answers); second = hashing and book-search model inside the server (7.5-8 s freezes). `measures/interruptions.md`.
 - T0.5: first book search blocks the server event loop 7.5 s and 9.1 s (two runs, i3, nothing else asked of it). Installed health probe budget at the time of the owner's logs: 3 s.
 
@@ -45,7 +46,8 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
   - 12 new tests; 87 related files / 1238 tests, typecheck, lint, build green.
 - [x] T0.6 Measure the cause of the banners (no fix)
   - six 10-minute scenarios; causes mapped to T2.1, T2.2, T2.3, T2.4. `measures/interruptions.md`.
-- [ ] T0.7 Reproduce "no transcription"
+- [x] T0.7 Reproduce "no transcription"
+  - cause reproduced on the real proxy (red test, expected-to-fail, `MINDCARE_TESTS_LENTS=1`). The browser E2E (own config, no proxy) passes at 5 levels, so the red test lives in the proxy test, not the E2E. `measures/transcription.md`.
 - [ ] T0.8 Fix "no transcription" (owner priority)
 - [ ] T0.9 v1 latency per stage
 - [ ] T0.10 Downloads and candidate speeds
