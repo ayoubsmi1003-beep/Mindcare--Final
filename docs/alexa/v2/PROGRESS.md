@@ -3,7 +3,7 @@
 The loop reads PLAN.md §0 and this file first. Take only the first unchecked task.
 
 ## Next
-T0.2: evaluation clone of the database.
+T0.3: packaged-server harness.
 
 ## BLOCKED
 (nothing)
@@ -25,7 +25,8 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
 ## Tasks
 - [x] T0.1 Start point and environment
   - ancestor check OK, typecheck 0, voix:verifier 33/33 (after LF re-checkout of 8 pinned files), `pnpm install --offline` (no download), model folder ACL restricted. Commit 8e086aed.
-- [ ] T0.2 Evaluation clone of the database
+- [x] T0.2 Evaluation clone of the database
+  - `mindcare_eval` = 1558 / 8143 / 48760; owners, grants, RLS, 119 policies identical to `mindcare`; 8 min 25 s; a second run refuses to overwrite. Commit: `feat(alexa-v2): evaluation clone`.
 - [ ] T0.3 Packaged-server harness
 - [ ] T0.4 Hardware and speed report
 - [ ] T0.5 Observability (logs only)
