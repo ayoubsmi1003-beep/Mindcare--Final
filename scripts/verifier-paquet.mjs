@@ -217,7 +217,7 @@ const scriptsNonLivres = inventaire.filter((f) => {
   return relatif !== undefined && !SCRIPTS_LIVRES.has(relatif);
 });
 if (scriptsNonLivres.length > 0) refuser("des scripts hors de la liste livrée sont empaquetés :", scriptsNonLivres.slice(0, 10));
-const FICHIERS_CABINET = new Set(["configurer-cabinet.ps1", "lancer-serveur-cabinet.cmd", "deploiement-cabinet.md", "purge-synthetic.sql", "messages-fr.json", "cabinet-letterhead.json"]);
+const FICHIERS_CABINET = new Set(["configurer-cabinet.ps1", "lancer-serveur-cabinet.cmd", "deploiement-cabinet.md", "purge-synthetic.sql", "messages-fr.json", "cabinet-letterhead.json", "rapport-materiel.mjs", "rapport-materiel.cmd"]);
 const cabinetNonLivres = surDisque.filter(f => f.startsWith("resources/cabinet/") && !FICHIERS_CABINET.has(f.slice("resources/cabinet/".length)));
 if (cabinetNonLivres.length > 0) refuser("ressources cabinet non autorisées :", cabinetNonLivres);
 
@@ -243,6 +243,8 @@ const REQUIS = [
   ["resources/cabinet/configurer-cabinet.ps1", "la configuration des postes du cabinet"],
   ["resources/cabinet/lancer-serveur-cabinet.cmd", "le lancement par la tâche Windows"],
   ["resources/cabinet/deploiement-cabinet.md", "la procédure de déploiement"],
+  ["resources/cabinet/rapport-materiel.mjs", "le rapport matériel du poste"],
+  ["resources/cabinet/rapport-materiel.cmd", "le lanceur du rapport matériel"],
   ["resources/serveur/server.js", "le backend Next.js autonome"],
   ["resources/serveur/scripts/verifier-base.mjs", "le contrôle de schéma au démarrage"],
   ["resources/serveur/scripts/lib/base-locale.mjs", "le cycle de vie de la base (dépendance de verifier-base)"],

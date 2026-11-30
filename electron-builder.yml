@@ -87,6 +87,11 @@ extraResources:
     to: cabinet/configurer-cabinet.ps1
   - from: scripts/lancer-serveur-cabinet.cmd
     to: cabinet/lancer-serveur-cabinet.cmd
+  # Rapport matériel du poste (double-clic), exécuté par l'application installée.
+  - from: scripts/alexa-v2/rapport-materiel.mjs
+    to: cabinet/rapport-materiel.mjs
+  - from: scripts/alexa-v2/rapport-materiel.cmd
+    to: cabinet/rapport-materiel.cmd
   - from: docs/deploiement-cabinet.md
     to: cabinet/deploiement-cabinet.md
   - from: resources/voix

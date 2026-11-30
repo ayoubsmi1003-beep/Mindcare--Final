@@ -3,7 +3,7 @@
 The loop reads PLAN.md §0 and this file first. Take only the first unchecked task.
 
 ## Next
-T0.4: hardware and speed report.
+T0.5: observability (logs only).
 
 ## BLOCKED
 (nothing)
@@ -13,6 +13,7 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
 - `tests/unit/knowledge-stahl-chunker.test.ts`: file does not load (ENOENT, git-ignored Stahl asset absent).
 - `tests/unit/alexa-v8-adversarial-manifest.test.ts` > preserves the frozen 200-case manifest byte for byte (hash mismatch, line endings).
 - `tests/unit/contrat-workspace.test.ts` > 2 tests « la charge BRUTE … » (date-dependent).
+- `node --test tests/unit/electron-package-artifact.test.mjs` (not run by vitest; needs git-ignored `resources/pgsql`): 6/7, « does not reject unchanged inventory-pinned assets » fails identically on the untouched deployment branch.
 
 ## Decisions
 - 2026-11-30, owner at loop start: "start the plan in loop mode - you have all my permissions". Read as: run the plan without asking for routine steps. The stop gates of PLAN.md §0.6 still apply (writes to `mindcare` / ProgramData / installed app / doctor data, new tables, unlisted downloads, ADR-043, push, merge).
@@ -34,7 +35,9 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
   - self-check on `mindcare_eval`: health OK, sign-in OK, « Bonjour » answered in 592 ms (HTTP 200, done); refuses `mindcare`; port freed.
   - command: `node --env-file=.env scripts/alexa-v2/serveur-paquet.mjs --self-check` (needs `--preparer` once).
   - security review: 2 ROUGE fixed (clone counts now really read-only; whole copy locked before copying).
-- [ ] T0.4 Hardware and speed report
+- [x] T0.4 Hardware and speed report
+  - runs here with the app's own runtime and via the .cmd; on this i3: Kokoro 9–21 s per sentence, Whisper 14.5 s for 5 s of audio, MiniCPM 7–10 tok/s. `measures/materiel-i3.md`.
+  - shipped under `resourcescabinet` (config + checker updated; not proven in a built package until T8.1).
 - [ ] T0.5 Observability (logs only)
 - [ ] T0.6 Measure the cause of the banners (no fix)
 - [ ] T0.7 Reproduce "no transcription"
