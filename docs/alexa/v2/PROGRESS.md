@@ -3,10 +3,12 @@
 The loop reads PLAN.md §0 and this file first. Take only the first unchecked task.
 
 ## Next
-T1.6: Scorer and naturalness rubric.
+T1.7: v1 baseline (dev + sealed in the background; fresh clone first; label `baseline`).
 
 ## BLOCKED
 - Owner question (does not block before T6.4): Pocket TTS needs PyTorch (~2.5 GB) and a gated Hugging Face download (accept terms with an account). Recommendation: drop it; compare Kokoro and Piper only. Not downloaded.
+
+- Owner question (does not block): the turn route rejects record IDs that are not strict UUIDs (`z.uuid()` in `src/shared/alexa/turn.ts`). In the synthetic data this is 164 of 8332 consultations and 265 of 8501 appointments; with such a consultation open, every Alexa question answers « La demande n’a pas pu être interprétée » (HTTP 400, seen on campaign turn con-plan-brahim-1). Not in the plan: fix it (e.g. `z.guid()`) with the Phase 2 quick wins?
 
 ## Known failures
 Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 152 skipped; 524 files passed, 3 failed, 54 skipped. Any other failure is new.
@@ -71,7 +73,10 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
 - [x] T1.5 HTTP runner
   - proof: 5 dev turns → 5 lines, `--resume` → 0 new; sealed path tried on 1 turn (only the ID readable on disk). typecheck 0, guard 2/2, lint clean. Commit 160425dc.
   - command: `node --env-file=.env scripts/alexa-v2/eval/run.mjs --set dev --label <name>` ; `--target dev` needs a server on the clone (port 3000 refused: it reads `mindcare`). `--engine v2` only sets ALEXA_ENGINE: use a build that has v2.
-- [ ] T1.6 Scorer and naturalness rubric
+- [x] T1.6 Scorer and naturalness rubric
+  - 14 detector tests, typecheck 0, guard 2/2, lint clean; tried on 26 real answers (3 correct: a sample, not the baseline). Commits e7023397 (truth fix), d82fb375.
+  - `node scripts/alexa-v2/eval/score.mjs --set dev --label <name> [--out <report.md>] [--compare <name>]`.
+  - T1.7: before publishing the baseline, read the open failures for WRONG TRUTH (one class already found: charges).
 - [ ] T1.7 Baseline v1
 - [ ] T2.1 Priority and thread budget
 - [ ] T2.2 AI worker outside the Next process
