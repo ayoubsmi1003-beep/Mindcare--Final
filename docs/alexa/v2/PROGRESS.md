@@ -3,7 +3,7 @@
 The loop reads PLAN.md §0 and this file first. Take only the first unchecked task.
 
 ## Next
-T1.3: oracles (SQL truth).
+T1.4: seal it and forbid its sentences in code.
 
 ## BLOCKED
 - Owner question (does not block before T6.4): Pocket TTS needs PyTorch (~2.5 GB) and a gated Hugging Face download (accept terms with an account). Recommendation: drop it; compare Kokoro and Piper only. Not downloaded.
@@ -63,7 +63,8 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
   - `campagne/inventaire.md` (no routing code); clone enriched (196 diagnoses, 238 active treatments, 348 payments, 89 prescriptions, appointments J-45..J+14).
 - [x] T1.2 Write the 555 (separate subagent)
   - `.eval-out/alexa-v2-555/familles.toutes.json` (not committed until T1.4): verifier PASS, 555 turns, 401 with SQL truth.
-- [ ] T1.3 Oracles (SQL truth)
+- [x] T1.3 Oracles (SQL truth)
+  - 555/555 resolved, 401 SQL truths, 40 book references; numbers (English books) and stems (DSM) found on cited pages. French facts without numbers on 12 flagged references were checked by hand against the passages. Author corrected one gold (lamotrigine maximum is bipolar-only).
 - [ ] T1.4 Seal it and forbid its sentences in code
 - [ ] T1.5 HTTP runner
 - [ ] T1.6 Scorer and naturalness rubric
