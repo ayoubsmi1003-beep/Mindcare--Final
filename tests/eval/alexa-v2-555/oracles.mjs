@@ -86,7 +86,7 @@ export function verifierLivres(tours, base = "mindcare_eval") {
 const empreinte = (valeur) => createHash("sha256").update(JSON.stringify(valeur)).digest("hex");
 
 function main(args) {
-  const fichier = args.find((a) => !a.startsWith("--")) ?? ".eval-out/alexa-v2-555/familles.toutes.json";
+  const fichier = args.find((a) => !a.startsWith("--")) ?? "tests/eval/alexa-v2-555/familles.dev.json";
   const tours = JSON.parse(readFileSync(fichier, "utf8"));
   const { instant, resultats } = executerOracles(tours);
   const erreurs = Object.entries(resultats).filter(([, r]) => r.erreur).map(([id]) => `${id} : oracle refusé`);

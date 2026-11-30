@@ -17,7 +17,19 @@ function files(dir: string): string[] {
   });
 }
 
+// Campagne « 555 » : les phrases dev en clair, les phrases scellées par les seules empreintes de leurs fragments de
+// 6 mots (jamais déchiffrées ici). Les coïncidences avec du code écrit AVANT la campagne sont listées une fois.
+const campagne = (nom: string) => JSON.parse(readFileSync(join(process.cwd(), "tests", "eval", "alexa-v2-555", nom), "utf8")) as unknown;
+
 describe("no benchmark question in the code or the tests", () => {
+  it("finds no new occurrence of the 555 campaign, open or sealed", async () => {
+    const { recouvrements } = await import("../eval/alexa-v2-555/scelle.mjs");
+    const dev = campagne("familles.dev.json") as { id: string; say: string }[];
+    const anterieurs = new Set(campagne("recouvrements-anterieurs.json") as string[]);
+    expect(dev.length).toBeGreaterThan(300);
+    expect(recouvrements(dev, campagne("fragments-scelles.json") as string[]).filter((r: string) => !anterieurs.has(r))).toEqual([]);
+  }, 120_000);
+
   it("finds no C270 question, word for word", () => {
     const found = ["src", join("tests", "unit"), join("tests", "integration")].flatMap((dir) => files(join(process.cwd(), dir)))
       .flatMap((path) => { const text = ` ${fold(readFileSync(path, "utf8"))} `; return questions.filter((question) => text.includes(` ${question.said} `)).map((question) => `${path} ${question.id}`); });

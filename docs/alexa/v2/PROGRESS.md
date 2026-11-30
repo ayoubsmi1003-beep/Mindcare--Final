@@ -3,7 +3,7 @@
 The loop reads PLAN.md §0 and this file first. Take only the first unchecked task.
 
 ## Next
-T1.4: seal it and forbid its sentences in code.
+T1.5: HTTP runner.
 
 ## BLOCKED
 - Owner question (does not block before T6.4): Pocket TTS needs PyTorch (~2.5 GB) and a gated Hugging Face download (accept terms with an account). Recommendation: drop it; compare Kokoro and Piper only. Not downloaded.
@@ -13,6 +13,7 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
 - `tests/unit/knowledge-stahl-chunker.test.ts`: file does not load (ENOENT, git-ignored Stahl asset absent).
 - `tests/unit/alexa-v8-adversarial-manifest.test.ts` > preserves the frozen 200-case manifest byte for byte (hash mismatch, line endings).
 - `tests/unit/contrat-workspace.test.ts` > 2 tests « la charge BRUTE … » (date-dependent).
+- The campaign guard allows 18 coincidences with code written before the campaign (`tests/eval/alexa-v2-555/recouvrements-anterieurs.json`). Code later GENERATED from `intent-catalogue.ts` (T4.2) would carry some of them to new files: check, do not copy from the campaign.
 - `node --test tests/unit/electron-package-artifact.test.mjs` (not run by vitest; needs git-ignored `resources/pgsql`): 6/7, « does not reject unchanged inventory-pinned assets » fails identically on the untouched deployment branch.
 
 ## Decisions
@@ -65,7 +66,8 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
   - `.eval-out/alexa-v2-555/familles.toutes.json` (not committed until T1.4): verifier PASS, 555 turns, 401 with SQL truth.
 - [x] T1.3 Oracles (SQL truth)
   - 555/555 resolved, 401 SQL truths, 40 book references; numbers (English books) and stems (DSM) found on cited pages. French facts without numbers on 12 flagged references were checked by hand against the passages. Author corrected one gold (lamotrigine maximum is bipolar-only).
-- [ ] T1.4 Seal it and forbid its sentences in code
+- [x] T1.4 Seal it and forbid its sentences in code
+  - dev 357 turns, sealed 198 (36 %, whole families/conversations), AES-256-GCM; key `%USERPROFILE%.mindcareeval555.key` (owner: back it up). Plain text and generators erased (generators kept inside the sealed file). Guard test extended; proven to catch a pasted question.
 - [ ] T1.5 HTTP runner
 - [ ] T1.6 Scorer and naturalness rubric
 - [ ] T1.7 Baseline v1

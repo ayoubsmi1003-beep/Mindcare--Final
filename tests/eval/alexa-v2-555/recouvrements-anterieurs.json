@@ -1,0 +1,20 @@
+[
+ "src/i18n/alexa-actions.ts | 23f4125b06dc6beb",
+ "src/shared/alexa/intent-catalogue.ts | 19cbffdf40fd0f34",
+ "src/shared/alexa/intent-catalogue.ts | bb4d5b4c9865d4d4",
+ "tests/unit/alexa-action-write-contract.test.ts | lim-ambigu-10",
+ "tests/unit/alexa-agent-loop.test.ts | 822f31687f5320a6",
+ "tests/unit/alexa-civil-period.test.ts | e9953c9d27e62142",
+ "tests/unit/alexa-document-pages.test.ts | 822f31687f5320a6",
+ "tests/unit/alexa-goals-and-changes.test.ts | lim-ambigu-10",
+ "tests/unit/alexa-preparation-outcome.test.ts | 822f31687f5320a6",
+ "tests/unit/alexa-preparation-outcome.test.ts | b0d5536a7e26867d",
+ "tests/unit/alexa-read-capability-admission.test.ts | 822f31687f5320a6",
+ "tests/unit/alexa-v2-patient-grammar.test.ts | 822f31687f5320a6",
+ "tests/unit/alexa-v2-patient-grammar.test.ts | b0d5536a7e26867d",
+ "tests/unit/jarvis-questions-matrice.test.ts | 059588d4b734ba74",
+ "tests/unit/jarvis-questions-matrice.test.ts | 0e2f4f2d3bb3610d",
+ "tests/unit/jarvis-questions-matrice.test.ts | 8df5140dd421991c",
+ "tests/unit/jarvis-questions-matrice.test.ts | 99c9b8bf15ce3667",
+ "tests/unit/jarvis-questions-matrice.test.ts | be50fe1a86795d23"
+]
