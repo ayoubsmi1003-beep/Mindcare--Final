@@ -61,6 +61,7 @@ vi.mock("@/services/reveil-vosk", () => ({
   }),
 }));
 vi.mock("@/services/alexa-local", () => ({
+  abonnerDecisionCarteVoix: () => () => {},
   abonnerPropositionVoixLocale: () => () => {},
   abonnerTourVoixLocale: () => () => {},
   arreterVoixLocale: () => {},

@@ -4,7 +4,6 @@ import {fileURLToPath} from "node:url";
 import {actionArgumentKeys,agentSchemas} from "@/shared/alexa/agent";
 import {agentDescriptions,agentMetadataPrompt} from "@/i18n/alexa-agent";
 import {frenchRequestAdmission,frenchRequestedOutputs} from "@/shared/alexa/request-contract";
-import {alexaActionsAuthorizedByExplicitCommand} from "@/shared/alexa/action-authorization";
 import {nomsDEcriture} from "@/services/jarvis-ecritures";
 
 const patient="Nadia Test";
@@ -170,14 +169,10 @@ it("registers treatment and existing-draft edits without adding a parallel issua
 
 it("keeps medication writes on clinical confirmation and charges on the audited action path",()=>{
  expect(nomsDEcriture()).toEqual(expect.arrayContaining(["pause_treatment","resume_treatment","create_charge","update_charge","deactivate_charge"]));
- expect(alexaActionsAuthorizedByExplicitCommand("update_treatment")).toBe(false);
- expect(alexaActionsAuthorizedByExplicitCommand("pause_treatment")).toBe(false);
- expect(alexaActionsAuthorizedByExplicitCommand("resume_treatment")).toBe(false);
- expect(alexaActionsAuthorizedByExplicitCommand("stop_treatment")).toBe(false);
- expect(alexaActionsAuthorizedByExplicitCommand("create_charge")).toBe(true);
- expect(alexaActionsAuthorizedByExplicitCommand("update_charge")).toBe(true);
- expect(alexaActionsAuthorizedByExplicitCommand("deactivate_charge")).toBe(true);
- expect(alexaActionsAuthorizedByExplicitCommand("unknown_action")).toBe(false);
+ // T2.9 : plus aucune action ne s'exécute sur la seule demande ; seule la carte (clic ou « oui ») confirme.
+ const conversation=readFileSync(fileURLToPath(new URL("../../src/services/conversation.ts",import.meta.url)),"utf8");
+ expect(conversation).not.toMatch(/confirmerParCommandeVocale|ActionsAuthorizedByExplicitCommand/u);
+ expect(conversation.match(/await accepterCarte\(\)/gu)).toHaveLength(1);
 });
 
 it("requires the authenticated utterance to authorize every prepared action and grounds the consultation price",()=>{

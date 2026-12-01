@@ -3,7 +3,8 @@ import type {EtatConversationPublique} from '@/services/conversation';
 import type {AlexaTurnResult,envoyerTourAlexa} from '@/services/alexa-turn';
 const boundary=vi.hoisted(()=>({ensure:vi.fn(),turn:vi.fn(),adopt:vi.fn(),clear:vi.fn(),propose:vi.fn(),refuse:vi.fn()}));
 vi.mock('@/services/alexa-turn',()=>({ensureAlexaConversation:boundary.ensure,envoyerTourAlexa:boundary.turn,adoptAlexaConversation:boundary.adopt,clearAlexaConversation:boundary.clear,AlexaTurnError:class extends Error{partial=false;}}));
-vi.mock('@/services/alexa-local',()=>({abonnerPropositionVoixLocale:()=>()=>{},abonnerTourVoixLocale:()=>()=>{},arreterVoixLocale:()=>{}}));
+vi.mock('@/services/alexa-local',()=>({abonnerDecisionCarteVoix: () => () => {},
+  abonnerPropositionVoixLocale:()=>()=>{},abonnerTourVoixLocale:()=>()=>{},arreterVoixLocale:()=>{}}));
 vi.mock('@/services/alexa-proposal',()=>({alexaProposalLabels:async()=>new Map()}));
 vi.mock('@/services/jarvis-ecritures',()=>({capaciteEcriture:()=>({preparer:async(args:unknown)=>({ok:true,data:{args,titre:'Proposition synthétique',champs:[]}}),critique:false})}));
 vi.mock('@/services/jarvis-tools',async original=>({...await original<typeof import('@/services/jarvis-tools')>(),proposerAction:boundary.propose,refuserAction:boundary.refuse}));

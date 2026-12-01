@@ -3,7 +3,7 @@ import type { AlexaNavigation, AlexaSource } from "./turn";
 import type { MarqueVoix } from "./voice-trace";
 
 export interface TrameVoix { readonly samples: Float32Array; readonly sampleRate: number }
-export interface ResultatTourVoix { readonly texte: string; readonly sources?: readonly AlexaSource[]; readonly patientId?: string | null; readonly persiste?: boolean; readonly navigation?: AlexaNavigation; readonly speechAllowed?:boolean; readonly speechLimited?: true; readonly status?: string; readonly parole?: string; readonly porteIdentite?: boolean; readonly parts?: readonly { readonly status: string }[] }
+export interface ResultatTourVoix { readonly texte: string; readonly sources?: readonly AlexaSource[]; readonly patientId?: string | null; readonly persiste?: boolean; readonly navigation?: AlexaNavigation; readonly speechAllowed?:boolean; readonly speechLimited?: true; readonly status?: string; readonly parole?: string; readonly porteIdentite?: boolean; readonly parts?: readonly { readonly status: string }[]; /** Dit après la réponse : la carte à confirmer, lue à voix haute. */ readonly apres?: string; /** Appelé seulement si `apres` a été lu jusqu'au bout. */ readonly apresLu?: () => void }
 export interface TourVoix extends Omit<ResultatTourVoix, "texte"> { readonly id: string; readonly texte: string; readonly reponse?: string; readonly error?: "capture" | "stt" | "turn" | "tts" | "interrompu" }
 /**
  * `voixDetectee`: the doctor is speaking, live partials are shown.
@@ -28,6 +28,8 @@ export interface PortsVoixLocale {
   noticeAuRevoir?: () => string;
   /** Une consultation est ouverte : chaque demande exige « Alexa », la conversation ne reste jamais ouverte. */
   consultation?: () => boolean;
+  /** « oui » ou « non » : rend ce qu'Alexa répond si une carte est ouverte, `null` sinon. */
+  decisionCarte?: (decision: "oui" | "non") => Promise<string | null>;
   /** Said instead of an answer that may not be read aloud, so a partial or failed turn is never silent. */
   speechWithheldNotice?: (utterance: string) => string;
   /** Streaming recognizer for the live transcript. `reset` opens a new utterance. Display only: Whisper writes the final text. */
@@ -50,6 +52,13 @@ const plier = (texte: string): string => texte.toLowerCase().normalize("NFD").re
 /** L'énoncé ENTIER est une clôture : « merci » suivi d'une demande n'en est pas une. */
 export function estAuRevoir(texte: string): boolean {
   return /^(?:(?:alexa|ok|okay|d'accord|parfait|tres bien|super|c'est bon) )*(?:merci(?: beaucoup| bien| infiniment| a toi| a vous)?|au revoir|a plus tard|bonne journee)(?: (?:alexa|merci|au revoir|beaucoup|bonne journee))*$/u.test(plier(texte));
+}
+/** L'énoncé ENTIER est une décision sur une carte : « oui mais à 10 h » reste une demande. */
+export function decisionDite(texte: string): "oui" | "non" | null {
+  const dit = plier(texte).replace(/^alexa | alexa$/gu, "");
+  if (/^(?:oui|oui oui|oui confirme|confirme|je confirme|oui vas y|vas y|oui c'est bon|d'accord confirme|oui je confirme)$/u.test(dit)) return "oui";
+  if (/^(?:non|non non|non merci|annule|non annule|annuler|laisse tomber)$/u.test(dit)) return "non";
+  return null;
 }
 /** « Non, je voulais dire … » : elle reprend des mots qu'Alexa vient de dire, ce n'est pas son écho. */
 export function estCorrection(texte: string): boolean {
@@ -89,6 +98,8 @@ export function creerBoucleVoixLocale(ports: PortsVoixLocale) {
   let pendingTurn: { id: string; texte: string } | null = null;
   let incomprisDit = false;
   let frames: Float32Array[] = [], lead: Float32Array[] = [];
+  // L'énoncé a commencé pendant qu'Alexa parlait : ce peut être son propre écho, il ne confirme jamais rien.
+  let parDessus = false;
   let rate = 0, spoken = 0, silence = 0, duration = 0, onset = 0, speaking = false;
   // Live partials: in order, at most one request in flight, audio accumulated meanwhile (nothing skipped).
   // `closing`: the utterance just ended; its partials keep draining so her words
@@ -149,7 +160,7 @@ export function creerBoucleVoixLocale(ports: PortsVoixLocale) {
   // the whole turn; re-arm only when back in ecoute. Otherwise arreter()
   // fires cut() mid-turn and the transcript dies as "interrompu".
   const suspend = () => { clearTimeout(idle); idle = undefined; };
-  const finish = async (samples: Float32Array, sampleRate: number) => {
+  const finish = async (samples: Float32Array, sampleRate: number, pendantLecture = false) => {
     suspend(); cut(); const c = new AbortController(); control = c;
     // Measured on the 2-core delivery PC: the first turn after launch pays the
     // cold faster-whisper/Kokoro load (~40 s ready, ~10 s for the first
@@ -181,6 +192,17 @@ export function creerBoucleVoixLocale(ports: PortsVoixLocale) {
       incomprisDit = false;
       // Alexa's own words came back through the microphone: drop them, keep listening.
       if (spokenText && Date.now() - spokenAt < 5_000 && !estCorrection(texte) && ressembleEcho(texte, spokenText)) { touch(); ports.phase("ecoute"); return; }
+      const decision = ports.decisionCarte && !pendantLecture ? decisionDite(texte) : null;
+      if (decision) {
+        const reponse = await ports.decisionCarte!(decision);
+        if (!alive(epoch, c)) return;
+        if (reponse !== null) {
+          try { await say(reponse, (p) => ports.lire(reponse, c.signal, p), epoch, c); }
+          catch { /* le constat reste affiché */ }
+          if (alive(epoch, c)) reprendre();
+          return;
+        }
+      }
       if (ports.noticeAuRevoir && estAuRevoir(texte)) {
         const notice = ports.noticeAuRevoir();
         ports.tour({ id: typeof transcribed === "string" ? crypto.randomUUID() : transcribed.utteranceId, texte, reponse: notice, porteIdentite: false });
@@ -220,6 +242,7 @@ export function creerBoucleVoixLocale(ports: PortsVoixLocale) {
         if (!dites) speak(result.parole ?? result.texte);
         if (reponseInachevee(result.status, result.parts, result.sources) && ports.noticePartielle) speak(ports.noticePartielle());
       }
+      if (result.apres) speak(result.apres);
       pendingTurn = null; ports.tour({ id, texte, reponse: result.texte,
         ...(result.sources !== undefined ? { sources: result.sources } : {}),
         ...(result.patientId !== undefined ? { patientId: result.patientId } : {}),
@@ -229,6 +252,7 @@ export function creerBoucleVoixLocale(ports: PortsVoixLocale) {
         ...(speechLimited ? { speechLimited: true } : {}),
       });
       stage = "tts"; await queue;
+      if (alive(epoch, c) && !audioError && !speechLimited && result.apres) result.apresLu?.();
       if (alive(epoch, c) && !audioError && result.speechAllowed === false && !spoken && ports.speechWithheldNotice) {
         try { const notice = ports.speechWithheldNotice(texte); await say(notice, (p) => ports.lire(notice, c.signal, p), epoch, c); }
         // A deliberate STOP is not a voice failure.
@@ -289,6 +313,7 @@ export function creerBoucleVoixLocale(ports: PortsVoixLocale) {
       onset = voiced ? onset + ms : playing ? Math.max(0, onset - ms / 2) : 0;
       if (onset < (playing ? 200 : 60)) return;
       // Synchronous cancellation happens at speech onset, before transcription or network work.
+      parDessus = playing;
       cut(); touch(); speaking = true; frames = lead; lead = []; spoken = onset;
       duration = frames.reduce((n, f) => n + f.length * 1000 / sampleRate, 0); silence = 0;
       endClosing();
@@ -306,7 +331,7 @@ export function creerBoucleVoixLocale(ports: PortsVoixLocale) {
     clearFrames();
     if (!accepted) { ports.apercu?.(null); ports.phase("ecoute"); return; }
     ports.trace?.("finParole");
-    void finish(concat(utterance), sampleRate);
+    void finish(concat(utterance), sampleRate, parDessus);
   };
   return {
     /**

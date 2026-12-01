@@ -4,7 +4,8 @@ import type {EtatConversationPublique} from '@/services/conversation';
 vi.setConfig({testTimeout:120000});
 const boundary=vi.hoisted(()=>({rpc:vi.fn()}));
 vi.mock('@/services/db',()=>({db:()=>({rpc:boundary.rpc})}));
-vi.mock('@/services/alexa-local',()=>({abonnerPropositionVoixLocale:()=>()=>{},abonnerTourVoixLocale:()=>()=>{},arreterVoixLocale:()=>{}}));
+vi.mock('@/services/alexa-local',()=>({abonnerDecisionCarteVoix: () => () => {},
+  abonnerPropositionVoixLocale:()=>()=>{},abonnerTourVoixLocale:()=>()=>{},arreterVoixLocale:()=>{}}));
 const conversationId='a1000000-0000-4000-8000-000000000001';
 const history={conversationId,messages:[{rang:1,role:'humain',contenu:'Combien de patients ?',outil:null,statut:'complet',createdAt:'2026-10-16T12:00:00Z'},{rang:2,role:'jarvis',contenu:'32 patients.',outil:{version:1,events:[{type:'sentence',sources:[]},{type:'done',status:'completed',parts:[{id:'p1',goal:'Compter',conditions:[],dependsOn:[],status:'answered',resultRefs:['c1']}],patientId:null,speechAllowed:false}]},statut:'complet',createdAt:'2026-10-16T12:00:01Z'}]};
 beforeEach(()=>{vi.resetModules();boundary.rpc.mockReset();});

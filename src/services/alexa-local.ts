@@ -29,8 +29,14 @@ abonnerLecture((active) => { if (!active && attenteSilence) { attenteSilence = f
 declare global { interface Window { __mindcareVoiceTraces?: Pick<ReturnType<typeof creerTracesVoix>, "traces" | "rapport"> } }
 if (typeof window !== "undefined") window.__mindcareVoiceTraces = { traces: tracesVoix.traces, rapport: tracesVoix.rapport };
 
-const proposalSubscribers=new Set<(proposal:AlexaProposal,text:string,patientId:string|null,signal:AbortSignal)=>Promise<void>>();
-export function abonnerPropositionVoixLocale(handler:(proposal:AlexaProposal,text:string,patientId:string|null,signal:AbortSignal)=>Promise<void>):()=>void {
+/** La carte à dire après la réponse, et le signal « elle a été entendue ». */
+export interface AnnonceCarte { readonly texte: string; readonly lue: () => void }
+const proposalSubscribers=new Set<(proposal:AlexaProposal,text:string,patientId:string|null,signal:AbortSignal)=>Promise<AnnonceCarte|void>>();
+const decisionSubscribers=new Set<(decision:"oui"|"non")=>Promise<string|null>>();
+export function abonnerDecisionCarteVoix(handler:(decision:"oui"|"non")=>Promise<string|null>):()=>void {
+  decisionSubscribers.add(handler);return ()=>{decisionSubscribers.delete(handler);};
+}
+export function abonnerPropositionVoixLocale(handler:(proposal:AlexaProposal,text:string,patientId:string|null,signal:AbortSignal)=>Promise<AnnonceCarte|void>):()=>void {
   proposalSubscribers.add(handler);return ()=>{proposalSubscribers.delete(handler);};
 }
 
@@ -154,8 +160,9 @@ const loop = creerBoucleVoixLocale({
   },
   repondre: async (text, signal, onSentence,clientTurnId) => {
     const result=await envoyerTourAlexa(text,signal,{onPhrase:onSentence,clientTurnId});signal.throwIfAborted();
-    if(result.proposal)for(const handler of proposalSubscribers){signal.throwIfAborted();await handler(result.proposal,text,result.patientId,signal);}
-    return result;
+    let annonce:AnnonceCarte|undefined;
+    if(result.proposal)for(const handler of proposalSubscribers){signal.throwIfAborted();annonce=await handler(result.proposal,text,result.patientId,signal)||annonce;}
+    return annonce?{...result,apres:annonce.texte,apresLu:annonce.lue}:result;
   },
   navigate: navigateAlexa,
   speechLimitNotice: text => dialogue(planRequest(text, null).language).speechLimit,
@@ -164,6 +171,10 @@ const loop = creerBoucleVoixLocale({
   noticeIncompris: () => alexa.voixIncompris,
   noticeAuRevoir: () => alexa.voixAuRevoir,
   consultation: () => typeof window !== "undefined" && window.location.pathname.startsWith("/consultation/"),
+  decisionCarte: async (decision) => {
+    for (const handler of decisionSubscribers) { const reponse = await handler(decision); if (reponse !== null) return reponse; }
+    return null;
+  },
   lire: lireLocalement,
   accuse: (signal, playing) => jouerLocalement((a) => lireAccuse(alexa.reveilAccuse, a), signal, playing),
   echoReference: enveloppeLecture,

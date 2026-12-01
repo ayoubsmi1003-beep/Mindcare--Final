@@ -21,10 +21,11 @@ import {readAlexaHistory} from "@/shared/alexa/history";
  * seconde ligne, jamais deux.
  */
 
+import { alexa } from "@/i18n/alexa";
 import { fr } from "@/i18n/fr";
 import { adoptAlexaConversation, clearAlexaConversation, ensureAlexaConversation, envoyerTourAlexa, AlexaTurnError } from "./alexa-turn";
 import { navigateAlexa } from "./alexa-navigation";
-import { abonnerTourVoixLocale, abonnerPropositionVoixLocale, arreterVoixLocale } from "./alexa-local";
+import { abonnerDecisionCarteVoix, abonnerTourVoixLocale, abonnerPropositionVoixLocale, arreterVoixLocale } from "./alexa-local";
 import { stageLabels, dialogue } from "@/i18n/alexa-dialogue";
 import { alexaActions } from "@/i18n/alexa-actions";
 import { libelleEtape } from "@/i18n/etapes";
@@ -89,7 +90,6 @@ import { err, ok, type Result } from "./result";
 import type { AppError } from "./errors";
 import type { PatientActif } from "./patient-actif";
 import type { AlexaSource } from "@/shared/alexa/turn";
-import { alexaActionsAuthorizedByExplicitCommand } from "@/shared/alexa/action-authorization";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // ÉTAT PUBLIC
@@ -793,7 +793,6 @@ async function proposerEcritureRegistre(
   labels?:ReadonlyMap<string,string>,
   guard?:()=>void,
   actionId?:string,
-  confirmerParCommandeVocale=false,
 ): Promise<boolean> {
   guard?.();
   const capacite = capaciteEcriture(nom);
@@ -852,10 +851,7 @@ async function proposerEcritureRegistre(
   // M09 reliquat · liaison tour→approbation : l'empreinte seule (jamais le
   // runId brut), purgée avec la carte. `null` = carte sans tour d'origine.
   empreinteRunCarte = runId === null ? null : hacherFnv1a(`m09-live-v1:${runId}`);
-  if(confirmerParCommandeVocale&&alexaActionsAuthorizedByExplicitCommand(nom)){
-    await accepterCarte();
-    return true;
-  }
+  cartePoseeA = Date.now();
   publier();
   return true;
 }
@@ -896,6 +892,7 @@ async function proposerEcriture(
     libelle: cle,
     valeur: valeur === undefined || valeur === null ? "—" : String(valeur),
   }));
+  cartePoseeA = Date.now();
   interne.carteEcriture = {
     actionId: propose.data,
     outil: nom,
@@ -927,9 +924,74 @@ async function proposerEcriture(
  * échoué » — les deux seraient faux. On dit ce qu'on sait : l'action a été
  * tentée, l'effet n'a pas pu être vérifié, allez voir à l'écran.
  */
+/** Actions que la praticienne peut confirmer en disant « oui » (approuvées : agenda et brouillons). Les autres : à l'écran. */
+const CONFIRMABLES_A_LA_VOIX: ReadonlySet<string> = new Set([
+  "create_appointment", "reschedule_appointment", "cancel_appointment", "mark_patient_arrived",
+  "create_document_draft", "create_editable_document_draft", "update_editable_document_draft",
+]);
+/** Un « oui » dit bien après la carte répond sans doute à autre chose. */
+const VALIDITE_ORALE_MS = 2 * 60_000;
+let cartePoseeA = 0;
+let confirmationEnCours: string | null = null;
+/** La carte qu'Alexa vient de lire, là où elle l'a lue. Toute autre demande l'oublie : un « oui » répondrait à autre chose. */
+let carteAnnoncee: { readonly actionId: string; readonly contexte: string } | null = null;
+const contexteEcran = (): string =>
+  `${typeof window === "undefined" ? "" : window.location.pathname}|${patientActifCourant?.id ?? ""}`;
+
+/** « oui » / « non » dit pendant qu'une carte est ouverte. `null` : aucune carte, la phrase suit son chemin normal. */
+async function repondreCarteALaVoix(decision: "oui" | "non"): Promise<string | null> {
+  const carte = interne.carteEcriture;
+  if (carte === null) return null;
+  if (decision === "non") {
+    // Une confirmation déjà partie ne se rattrape pas à la voix : ne jamais dire « annulé » quand l'action s'exécute.
+    if (confirmationEnCours === carte.actionId) return alexa.carteConfirmerEcran;
+    await refuserCarte();
+    if (interne.carteEcriture !== null) return alexa.carteConfirmerEcran;
+    marquerDit();
+    return alexa.carteAnnulee;
+  }
+  if (!CONFIRMABLES_A_LA_VOIX.has(carte.outil) || Date.now() - cartePoseeA > VALIDITE_ORALE_MS
+    || carteAnnoncee?.actionId !== carte.actionId || carteAnnoncee.contexte !== contexteEcran()) return alexa.carteConfirmerEcran;
+  const avant = interne.tours.length;
+  await accepterCarte();
+  const constat = interne.tours.length > avant ? marquerDit() : null;
+  if (constat === null) return alexa.carteConfirmerEcran;
+  // Le constat peut porter un nom : pendant une consultation il reste à l'écran.
+  return typeof window !== "undefined" && window.location.pathname.startsWith("/consultation/") ? alexa.carteVoirEcran : constat;
+}
+
+/** La boucle vocale dit elle-même le constat : le lecteur global ne doit pas le répéter. */
+function marquerDit(): string | null {
+  const dernier = interne.tours.at(-1);
+  if (!dernier) return null;
+  remplacerTour(dernier.id, { dejaParlee: true });
+  return dernier.texte;
+}
+
+/**
+ * La carte lue à voix haute après la réponse ; `lue` n'est appelée qu'une fois la lecture entendue jusqu'au bout.
+ * Pendant une consultation, aucun détail (donc aucun nom).
+ */
+function annonceCarte(): { texte: string; lue: () => void } | undefined {
+  const carte = interne.carteEcriture;
+  if (carte === null) return undefined;
+  const annonce = { actionId: carte.actionId, contexte: contexteEcran() };
+  const question = CONFIRMABLES_A_LA_VOIX.has(carte.outil) ? alexa.carteQuestion : alexa.carteConfirmerEcran;
+  const texte = typeof window !== "undefined" && window.location.pathname.startsWith("/consultation/")
+    ? `${alexa.carteAEcran} ${question}`
+    : [carte.titre, ...carte.champs.map((c) => `${c.libelle} : ${c.valeur}`)].map((l) => l.replace(/[.\s]+$/u, "")).join(". ") + `. ${question}`;
+  return { texte, lue: () => { carteAnnoncee = annonce; } };
+}
+
 export async function accepterCarte(): Promise<void> {
   const carte = interne.carteEcriture;
-  if (carte === null) return;
+  // Clic et « oui » presque simultanés : une seule confirmation part.
+  if (carte === null || confirmationEnCours === carte.actionId) return;
+  confirmationEnCours = carte.actionId;
+  try { await confirmerPuisExecuter(carte); } finally { confirmationEnCours = null; }
+}
+
+async function confirmerPuisExecuter(carte: NonNullable<typeof interne.carteEcriture>): Promise<void> {
   const debut = Date.now();
   const actionFp = empreinteAction(carte.actionId);
   const runFp = empreinteRunCarte;
@@ -990,7 +1052,7 @@ export async function accepterCarte(): Promise<void> {
 /** Refuser est le défaut : aucune raison demandée. */
 export async function refuserCarte(): Promise<void> {
   const carte = interne.carteEcriture;
-  if (carte === null) return;
+  if (carte === null || confirmationEnCours === carte.actionId) return;
   const debut = Date.now();
   await refuserAction(carte.actionId);
   // Refus humain = terminal (NEG-1) : tracé comme bloqué, rien ne s'exécute
@@ -1049,7 +1111,7 @@ async function envoyerAlexaUnifie(message: string): Promise<void> {
     remplacerTour(tour.id, { texte: result.texte, persiste: result.persiste, porteUneIdentite: result.porteIdentite!==false, ...(result.status?{alexaStatus:result.status}:{}),...(result.parts?{alexaParts:result.parts}:{}), alexaSources: result.sources, ...(result.blocks?{alexaBlocks:result.blocks}:{}), sourcePatientId: result.patientId });
     interne.etat = result.proposal?"envoi":"composition";
     if (result.navigation) navigateAlexa(result.navigation);
-    if(result.proposal){const labels=result.proposal.tool==="send_internal_message"?new Map<string,string>():await alexaProposalLabels(result.proposal,result.patientId,db());guard();await proposerEcritureRegistre(result.proposal.tool,result.proposal.args,message,null,labels,guard,result.proposal.actionId,true);if (ownsTurn()) interne.etat="composition";}
+    if(result.proposal){const labels=result.proposal.tool==="send_internal_message"?new Map<string,string>():await alexaProposalLabels(result.proposal,result.patientId,db());guard();await proposerEcritureRegistre(result.proposal.tool,result.proposal.args,message,null,labels,guard,result.proposal.actionId);if (ownsTurn()) interne.etat="composition";}
   } catch (error) {
     if (!ownsTurn()) return;
     if (controller.signal.aborted) {
@@ -1077,10 +1139,13 @@ const voiceTurns = new Map<string, string>();
     const guard=()=>{signal.throwIfAborted();if((typeof window === "undefined" ? null : window.location.pathname)!==page||(patientActifCourant?.id??null)!==patientAtStart||interne.carteEcriture!==null)throw new Error("ProposalScopeChanged");};
     const labels=proposal.tool==="send_internal_message"?new Map<string,string>():await alexaProposalLabels(proposal,patientId,db());
     guard();
-    await proposerEcritureRegistre(proposal.tool,proposal.args,text,null,labels,guard,proposal.actionId,true);
+    await proposerEcritureRegistre(proposal.tool,proposal.args,text,null,labels,guard,proposal.actionId);
+    return annonceCarte();
 });
+abonnerDecisionCarteVoix(repondreCarteALaVoix);
 abonnerTourVoixLocale(event => {
   if (!voiceTurns.has(event.id)) {
+    carteAnnoncee = null;
     ajouterTour({ role: "humain", texte: event.texte });
     const response = ajouterTour({ role: "jarvis", texte: "" });
     voiceTurns.set(event.id, response.id);
@@ -1110,6 +1175,7 @@ export async function envoyer(messageBrut: string): Promise<void> {
   const message = messageBrut.trim();
   if (message === "" ) return;
   if (interne.etat === "envoi" || interne.etat === "flux") return;
+  carteAnnoncee = null;
   // Une carte en attente bloque la saisie : décider d'abord (L2).
   if (interne.carteEcriture !== null) return;
 
