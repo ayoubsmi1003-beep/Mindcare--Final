@@ -5,13 +5,17 @@ The loop reads PLAN.md §0 and this file first. Take only the first unchecked ta
 Owner 2026-12-01 (credits are limited): finish fast, spend few tokens. Do not redo the lost v1 per-turn results. No review agents except for a database migration or auth change; short updates; no idle wakeups.
 Decided: skip T2.12 (measurement only) and T3.x (update path: the doctor installs fresh); go from T2.11 to T4. T4.1 is checked by unit tests (no per-turn v1 comparison).
 
+## Owner decisions 2026-12-01
+See PLAN.md « Owner changes of 2026-12-01 ». Migration 238 applied to `mindcare` (backup first:
+`E:\MindCare\backups\mindcare-avant-238.dump`, 369 MB, 214 -> 215 migrations, 1558 patients unchanged).
+
 ## Next
 T6 (voice), then T7. T4.11 and T4.12 are not done; v2 stays off by default.
 
 Handoff: packaged test copy is `.eval-out/dist-t23` (after `pnpm build:desktop`, copy `dist/win-unpacked/resources/{serveur,voix}` over it). `.eval-out/dist-v1` and the v1 per-turn results are deleted. Never push or merge, never write to the `mindcare` database, never put campaign sentences in code, tests or prompts.
 
 ## BLOCKED
-- Left undone for the owner: migration 238 is NOT applied to `mindcare` (the app on `mindcare` will refuse to start from this branch until it is). Nothing pushed or merged.
+- Nothing pushed or merged.
 - Owner question (does not block before T6.4): Pocket TTS needs PyTorch (~2.5 GB) and a gated Hugging Face download (accept terms with an account). Recommendation: drop it; compare Kokoro and Piper only. Not downloaded.
 
 

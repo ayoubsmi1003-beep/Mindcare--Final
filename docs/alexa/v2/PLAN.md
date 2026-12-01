@@ -181,6 +181,18 @@ Voice choices are made on synthetic audio only (owner's choice), and every repor
 
 Legend for every task: **Goal · Files · Steps · Reuse · Proof (command → expected) · Rollback · Commit.** Unless stated otherwise, rollback = `git revert <hash>`.
 
+### Owner changes of 2026-12-01 (these override the tasks below where they differ)
+
+1. **Understanding = match by meaning.** The plan is chosen by a small classifier on the e5 vector of the question
+   (trained on example questions written for it, never on campaign sentences); names, dates, states and filters are read
+   by code. The local LLM is only asked when the classifier is unsure; if still unsure, Alexa asks. French only.
+2. **All four areas** matter: patient record, agenda, lists and numbers, books and actions.
+3. **Books:** no summary. Show the 3 best passages exactly as written, with title and page, the first one open.
+   No re-chunking or re-indexing (T5.2, T5.3 dropped).
+4. **Voice:** follow Phase 6; short checks only (no mic available, no soak).
+5. **Gate unchanged:** v2 becomes the default only at 80 %.
+6. **Migrations approved** (backup first). Delivery: update folder for this PC and the doctor's PC (USB).
+
 ### Phase 0: Set up, measure, reproduce (no behaviour change except T0.8)
 
 **T0.1 Start point and environment**
