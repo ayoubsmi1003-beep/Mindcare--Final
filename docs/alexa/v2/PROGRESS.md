@@ -11,6 +11,18 @@ See PLAN.md « Owner changes of 2026-12-01 ». Migration 238 applied to `mindcar
 
 ## Round 3 (2026-12-01): see PLAN.md « Round 3 ». Architecture: hybrid, classifier + TypeScript primary, Qwen fallback. T4.6 and 238 kept; T5.1-T5.8 kept; Phase 3 / ADR-043 DEFERRED with owner approval; no real-microphone tests, no soak; only the 555 campaign. Done today: router (77 % on 43 unseen wordings), slots, STT measured (Parakeet 28.4 % WER 1.6 s vs Whisper 31.2 % 11.7 s), TTS measured (no candidate passes: keep Kokoro), book passages as written in v2, package built. Next: E1 measure.
 
+## E1 dev exam, 2026-12-02 (357 dev turns, packaged server, clone database)
+| Run | Turn correctness | Wrong-patient answers | Values from nowhere |
+|---|---|---|---|
+| v1, T1 baseline (model working) | 30.1 % (103/342) | see baseline-v1.md | see baseline-v1.md |
+| v2 router first, model refused (invalid test copy) | 19.3 % | 13 | 31 |
+| v2 router first, Qwen fallback working (prepared copy) | 21.1 % (72/342) | 43 | 65 |
+| v1 + classifier judge (ALEXA_MEANING=2), model refused (invalid test copy) | 29.2 % | 11 | 23 |
+
+Reading: the 80 % gate is far away. Routing is not the main loss: most failures are « valeur-absente » (the answer lacks the expected value) because the v2 executor re-implements reads v1 does better (next / first / last appointment, finance measures, name filters). The Qwen fallback adds wrong-patient and invented answers (43 and 65): it must not answer a clinical or patient turn in v2. A fair v1 + ALEXA_MEANING=2 run needs the prepared copy and about 4 h (v1 model turns take 35-226 s): NOT RUN.
+Router: 37 of 43 unseen wordings (86 %); catalogue classifier 36 of 51, 19 of 19 when sure. v2 and ALEXA_MEANING stay OFF by default; v1 is unchanged.
+Owner changes of the same day: book cloning and re-indexing dropped (T5.2, T5.3 cancelled; improve retrieval on the existing index only); migration 238 no longer a delivery problem (fresh install on the doctor's PC).
+
 ## Next
 T6 (voice), then T7. T4.11 and T4.12 are not done; v2 stays off by default.
 
