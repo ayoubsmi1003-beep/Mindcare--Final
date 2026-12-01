@@ -24,6 +24,10 @@ import Link from "next/link";
 import { marquerTourLu, type EtatConversationPublique } from "@/services/conversation";
 import {
   definirPreferenceLectureAuto,
+  definirVolumeVoix,
+  lireVolumeVoix,
+  VOLUMES_VOIX,
+  type VolumeVoix,
   lirePreferenceLectureAuto,
   texteALire,
 } from "@/services/lecture-auto";
@@ -85,6 +89,8 @@ export function FilJarvis({
   useEffect(() => {
     finRef.current?.scrollIntoView({ block: "end" });
   }, [etat.tours, etat.etat]);
+
+  const [volume, setVolume] = useState<VolumeVoix>(() => lireVolumeVoix());
 
   const basculerLectureAuto = useCallback(() => {
     arreterLecture();
@@ -148,7 +154,21 @@ export function FilJarvis({
   return (
     <>
       {/* Interrupteur muet persistant (spec §2.4) : Alexa répond à voix haute par défaut. */}
-      <div className="flex justify-end">
+      <div className="flex items-center justify-end gap-2">
+        <label className="flex items-center gap-2 font-ui text-label text-ink-500">
+          <span>{alexa.volumeVoix}</span>
+          <select
+            value={volume}
+            onChange={(e) => {
+              const choisi = VOLUMES_VOIX.find((v) => v === e.target.value) ?? "fort";
+              definirVolumeVoix(choisi);
+              setVolume(choisi);
+            }}
+            className="min-h-target cursor-pointer rounded-lg border border-rule bg-card px-2 font-ui text-label text-ink-900"
+          >
+            {VOLUMES_VOIX.map((v) => <option key={v} value={v}>{alexa.volumes[v]}</option>)}
+          </select>
+        </label>
         <button
           type="button"
           onClick={basculerLectureAuto}

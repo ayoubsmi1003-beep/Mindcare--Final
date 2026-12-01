@@ -75,6 +75,46 @@ export function abonnerPreferenceLectureAuto(abonne: (active: boolean) => void):
   };
 }
 
+export type VolumeVoix = "fort" | "normal" | "doux";
+export const VOLUMES_VOIX: readonly VolumeVoix[] = ["fort", "normal", "doux"];
+const CLE_VOLUME = "mindcare:alexa:volume-voix";
+const GAINS: Record<VolumeVoix, number> = { fort: 1.6, normal: 1, doux: 0.5 };
+
+/** Réglage de confort propre à ce poste. Défaut : fort. */
+export function lireVolumeVoix(): VolumeVoix {
+  try {
+    const lu = window.localStorage.getItem(CLE_VOLUME);
+    return VOLUMES_VOIX.find((v) => v === lu) ?? "fort";
+  } catch {
+    return "fort";
+  }
+}
+
+export function definirVolumeVoix(volume: VolumeVoix): void {
+  try {
+    window.localStorage.setItem(CLE_VOLUME, volume);
+  } catch {
+    // Préférence seule : sans stockage, la voix reste au volume par défaut.
+  }
+}
+
+/**
+ * Applique le volume au WAV PCM16 lui-même (aucun AudioContext qui, suspendu, rendrait la voix muette, et l'écho mesuré
+ * par le micro suit le son réel). Les pointes sont arrondies et ne dépassent jamais -1 dBFS.
+ */
+export function reglerVolume(tampon: ArrayBuffer, volume: VolumeVoix = lireVolumeVoix()): ArrayBuffer {
+  const gain = GAINS[volume];
+  if (gain === 1 || tampon.byteLength <= 44) return tampon;
+  const copie = tampon.slice(0), vue = new DataView(copie), genou = 0.63, plafond = 0.891;
+  for (let o = 44; o + 1 < copie.byteLength; o += 2) {
+    let v = (vue.getInt16(o, true) / 32768) * gain;
+    const niveau = Math.abs(v);
+    if (niveau > genou) v = Math.sign(v) * (genou + (plafond - genou) * Math.tanh((niveau - genou) / (plafond - genou)));
+    vue.setInt16(o, Math.round(v * 32767), true);
+  }
+  return copie;
+}
+
 /**
  * Le texte que la voix dit pour ce tour, décidé AU MOMENT de lire : une réponse demandée avant la consultation, ou
  * relue depuis l'historique, est discrète elle aussi.

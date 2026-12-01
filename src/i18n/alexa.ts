@@ -59,4 +59,6 @@ export const alexa = {
   voixParole: "Alexa parle. Vous pouvez l’interrompre.",
   lectureAutoActiver: "Lecture automatique",
   lectureAutoCouper: "Couper la lecture automatique",
+  volumeVoix: "Volume de la voix",
+  volumes: { fort: "Fort", normal: "Normal", doux: "Doux" },
 } as const;

@@ -17,6 +17,7 @@
  */
 
 import { encoderPCM16 } from "@/shared/jarvis/pcm";
+import { reglerVolume } from "./lecture-auto";
 import { fr } from "@/i18n/fr";
 
 import { db } from "./db";
@@ -570,12 +571,13 @@ function jouerSegment(tampon: ArrayBuffer, generation: number, controle: AbortCo
   return new Promise((resolve) => {
     if (generation !== generationLecture || controle.signal.aborted) { resolve("interrompu"); return; }
     if (lectureEnCours !== null) URL.revokeObjectURL(lectureEnCours.url);
-    const url = URL.createObjectURL(new Blob([tampon], { type: "audio/wav" }));
+    const son = reglerVolume(tampon);
+    const url = URL.createObjectURL(new Blob([son], { type: "audio/wav" }));
     const audio = new Audio(url);
-    // The local worker normalizes its PCM; keep the player at unity.
+    // The local worker normalizes its PCM and the volume setting is applied to it; keep the player at unity.
     audio.volume = 1;
     audio.muted = false;
-    lectureEnCours = { audio, url, enveloppe: enveloppeWav(tampon) };
+    lectureEnCours = { audio, url, enveloppe: enveloppeWav(son) };
     let demarre = false;
     const fin = (valeur: FinSegment) => {
       clearTimeout(premierSon);
@@ -743,7 +745,7 @@ export async function lireTexte(
   if (!synthese.ok) return synthese;
 
   try {
-    const tampon = synthese.data;
+    const tampon = reglerVolume(synthese.data);
     try {
       const contexte = new OfflineAudioContext(1, 1, 16000);
       const ref = await contexte.decodeAudioData(tampon.slice(0));

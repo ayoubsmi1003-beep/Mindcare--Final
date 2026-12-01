@@ -94,19 +94,24 @@ FR_PROMPT = (
 AR_PROMPT = "أليكسا. المريض القادم. آخر جلسة. برنامج اليوم. الدواء."
 
 
-def normalize_pcm(samples: np.ndarray, peak: float = 0.95) -> np.ndarray:
+# Same loudness for every sentence: -18 dBFS RMS, peaks rounded above the knee and never past -1 dBFS.
+TARGET_RMS = 10 ** (-18 / 20)
+CEILING = 10 ** (-1 / 20)
+KNEE = 0.6
+
+
+def normalize_pcm(samples: np.ndarray) -> np.ndarray:
     audio = np.asarray(samples, dtype=np.float32)
     if audio.size == 0:
         return audio
-    maximum = float(np.max(np.abs(audio)))
-    if maximum <= 0.0:
+    rms = float(np.sqrt(np.mean(np.square(audio, dtype=np.float64))))
+    if rms <= 1e-4:  # silence: amplifying it would only raise noise
         return audio
-    # Kokoro ff_siwis renders around 0.55 peak on this content. A quiet model
-    # plus an untouched player volume reads as "Alexa ne parle pas". Lift
-    # soft renders toward 0.89 (bounded 2x, never into clipping); loud renders
-    # are only capped. Deterministic, no dynamics processing.
-    target = peak if maximum >= 0.70 else min(0.89, maximum * 2.0)
-    return np.clip(audio * (target / maximum), -1.0, 1.0)
+    audio = audio * np.float32(TARGET_RMS / rms)
+    level = np.abs(audio)
+    over = level > KNEE
+    audio[over] = np.sign(audio[over]) * (KNEE + (CEILING - KNEE) * np.tanh((level[over] - KNEE) / (CEILING - KNEE)))
+    return audio
 
 
 def wav_base64(samples: np.ndarray, rate: int) -> str:
