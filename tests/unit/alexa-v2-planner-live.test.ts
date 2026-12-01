@@ -11,18 +11,18 @@ import { planJsonSchema } from "@/shared/alexa/v2/plan";
 
 // Fresh wordings with the intent each must give. Never taken from a campaign.
 const CASES: readonly (readonly [string, string])[] = [
-  ["on voit qui après-demain", "agenda"],
-  ["nombre d'hommes de moins de trente ans", "patients"],
-  ["rappelle-moi ses diagnostics", "patient"],
-  ["la recette du mois dernier", "finance"],
-  ["que disent les livres sur le sevrage des benzodiazépines", "book"],
-  ["ouvre la page des documents", "navigate"],
-  ["annule le rendez-vous de demain matin", "action"],
-  ["les certificats faits cette semaine", "documents"],
-  ["quels dossiers n'ont pas de carte d'identité", "patients"],
-  ["quelle est sa posologie actuelle", "patient"],
-  ["séances non signées de ce mois", "consultations"],
-  ["combien a coûté le loyer et les autres charges", "finance"],
+  ["planning d'après-demain, ça donne quoi", "agenda"],
+  ["messieurs âgés de moins de trente ans : leur effectif", "patients"],
+  ["diagnostics notés chez cette personne", "patient"],
+  ["recette encaissée sur novembre", "finance"],
+  ["ouvrages de référence : conduite du sevrage en benzodiazépines", "book"],
+  ["bascule vers l'écran documents", "navigate"],
+  ["supprime ce rdv fixé demain en matinée", "action"],
+  ["certificats délivrés depuis dimanche", "documents"],
+  ["fiches dépourvues de pièce d'identité", "patients"],
+  ["posologie en vigueur chez cette personne", "patient"],
+  ["séances de décembre restées sans signature", "consultations"],
+  ["montant total des charges du cabinet", "finance"],
 ];
 const state: PlannerState = { page: "/jarvis", pagePatient: false, focusPatient: true, listSize: 0, lastPlan: null };
 

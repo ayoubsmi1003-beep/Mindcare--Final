@@ -37,7 +37,9 @@ export function plannerSystemPrompt(): string {
   return [
     "Tu traduis la demande d'une psychiatre en un plan JSON. Tu ne réponds jamais à la question. Les fautes d'orthographe et de dictée sont normales.",
     "N'écris que ce que la demande dit. « et ... ? » reprend lastPlan en changeant seulement ce qui est dit.",
+    "Pas de « status » si aucun état n'est dit. Pas de « period » si aucun moment n'est dit ; sinon recopie ses mots exacts.",
     planCatalogue(),
+    "Choisir intent : recettes, encaissements, loyer, charges = finance ; certificats, ordonnances = documents ; diagnostics, traitement, posologie d'un patient = patient ; séances = consultations ; ouvrir ou afficher une page = navigate.",
     "Exemples :",
     ...EXAMPLES.map(([q, plan]) => `Q: ${q}\nP: ${JSON.stringify(plan)}`),
   ].join("\n");
