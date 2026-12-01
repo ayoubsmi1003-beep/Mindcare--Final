@@ -6,11 +6,12 @@ Owner 2026-12-01 (credits are limited): finish fast, spend few tokens. Do not re
 Decided: skip T2.12 (measurement only) and T3.x (update path: the doctor installs fresh); go from T2.11 to T4. T4.1 is checked by unit tests (no per-turn v1 comparison).
 
 ## Next
-T4.2. Owner 2026-12-01: run the whole plan in a loop without asking; irreversible steps stay undone and are listed.
+T4.3 result, then T4.11. Owner 2026-12-01: run the whole plan in a loop without asking; irreversible steps stay undone and are listed.
 
 Handoff: packaged test copy is `.eval-out/dist-t23` (after `pnpm build:desktop`, copy `dist/win-unpacked/resources/{serveur,voix}` over it). `.eval-out/dist-v1` and the v1 per-turn results are deleted. Never push or merge, never write to the `mindcare` database, never put campaign sentences in code, tests or prompts.
 
 ## BLOCKED
+- Left undone for the owner: migration 238 is NOT applied to `mindcare` (the app on `mindcare` will refuse to start from this branch until it is). Nothing pushed or merged.
 - Owner question (does not block before T6.4): Pocket TTS needs PyTorch (~2.5 GB) and a gated Hugging Face download (accept terms with an account). Recommendation: drop it; compare Kokoro and Piper only. Not downloaded.
 
 
@@ -138,15 +139,19 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
 - [x] T4.1 Split `agent-tools.ts` into readers and grounding (v1 unchanged)
   - `readers/gates.ts` (gate rpc, row schemas, names) and `grounding-v1.ts` (sentence helpers); typecheck, build, 5911 tests, 1 known failure.
   - deviation: checks inlined in the executor stay in `agent-tools.ts` (v1 only, deleted at T10.1); v2 imports `readers/`, never `agent-tools`.
-- [ ] T4.2 Plan schema and catalogue
+- [x] T4.2 Plan schema and catalogue. Commit daffbe11.
 - [ ] T4.3 Choose the planner model (decision rule)
-- [ ] T4.4 Planner
-- [ ] T4.5 Resolution
-- [ ] T4.6 Conversation memory v2 (migration 238)
-- [ ] T4.7 Executor and v2 guard
-- [ ] T4.8 Answers v2
-- [ ] T4.9 Actions v2
-- [ ] T4.10 Engine switch
+  - measuring on fresh wordings (`alexa-v2-planner-live.test.ts`); no candidate meets p50 <= 6 s on this i3 (T0.10).
+- [x] T4.4 Planner. Unit tests with recorded outputs.
+  - deviations: 16 examples (plan: about 40); no slot save (the resident server keeps its cache).
+- [x] T4.5 Resolution. Own period reader `v2/period.ts` (the v1 readers miss common wordings); names through `resolvePatient`.
+- [x] T4.6 Conversation memory v2 (migration 238, applied to `mindcare_eval` only). Security review: no ROUGE; checkpoint `scripts/checkpoint-alexa-memory.sql` passes for 4 roles.
+- [x] T4.7 Executor and v2 guard. Security review: 6 ROUGE + 2 ORANGE fixed (patient of actions, scope of « parmi eux », ranks, dropped conditions, « la suite »); not re-reviewed.
+- [x] T4.8 Answers v2.
+  - deviations: variants only for the « more » and proposal sentences; no « Je regarde. »; invented-value detector not run on these answers (T4.11).
+- [x] T4.9 Actions v2: through the unchanged v1 proposal code, for the resolved patient.
+  - not done: treatment, charge and draft-update actions; no integration test on the clone.
+- [x] T4.10 Engine switch: `ALEXA_ENGINE=v2`, default v1. Build passes.
 - [ ] T4.11 Dev iterations (at most 6)
 - [ ] T4.12 Gate, then flip the default
 - [ ] T5.1 Books baseline
