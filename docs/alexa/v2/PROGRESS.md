@@ -3,13 +3,14 @@
 The loop reads PLAN.md §0 and this file first. Take only the first unchecked task.
 
 ## Next
-T2.3: Resident model and integrity receipts.
+T2.4: Desktop supervision.
 
 ## BLOCKED
 - Owner question (does not block before T6.4): Pocket TTS needs PyTorch (~2.5 GB) and a gated Hugging Face download (accept terms with an account). Recommendation: drop it; compare Kokoro and Piper only. Not downloaded.
 
 
 ## Found while measuring (for the v2 work)
+- T2.3: production builds strip `console.info` (next.config `removeConsole`): `ALEXA_LOCAL_TIMINGS` shows nothing in a packaged server. `pnpm eslint src/server` has one older error (`monograph-roots.ts:29`). `ALEXA_PROFILE` is not yet an allowed cabinet variable (T2.10). One model question = 5 model calls in v1.
 - T2.2: under sustained full load the below-normal helper is starved (first book question never returned within 10 min). Decide at T2.11 whether it runs at normal priority. A hung helper delays a book question up to 180 s before the word-search fallback. `tokenizer_config.json` of E5 is not hash-pinned (older than this change).
 - T2.1: `pnpm build:desktop` in this worktree stops at `verifier:paquet` because `resources/snapshot/{base.dump,manifest.json}` (git-ignored reference snapshot) are absent. Copy them from the deployment worktree or regenerate (T8.1) before any release build.
 - T2.1: revisit engine priority at T2.11/T2.12 (under sustained full load, below-normal engines are starved).
@@ -95,7 +96,9 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
 - [x] T2.2 AI worker outside the Next process
   - four load runs: 0/120 probes failed, p99 67-76 ms; busy: 155-175 turns; saturated: only 2 turns (helper starved, see measures). 8 worker tests (live E5: same vectors), build:desktop and package checker pass. Security review: 2 ROUGE fixed (re-verify before each load; deadline on a hung worker), confirmed closed. Commit 3153c2dd.
   - deviations: helper is `scripts/travailleur-ia.mjs` (no .mjs allowed under src); mmarco not moved.
-- [ ] T2.3 Resident model and integrity receipts
+- [x] T2.3 Resident model and integrity receipts
+  - packaged proof: 52 files verified at start without a question; after 10 min idle 0 re-verified, model answered (101 s then 63 s: generation itself is the slow part). 1286 tests, real-model abort-during-load test, typecheck, build:desktop. Security review: 2 ROUGE fixed (abort killing a loading model; forgeable receipts), confirmed closed. Commit 603f402d.
+  - deviations: profiles in `src/server/alexa/profils.ts` (no JSON); system-prompt slot save/restore left to T4.4 (its prompt does not exist yet); receipts only on an installed cabinet (unit-tested, not measured here).
 - [ ] T2.4 Desktop supervision
 - [ ] T2.5 Voice ready at start; the mic never waits
 - [ ] T2.6 Every answer spoken, streamed, discreet in consultation
