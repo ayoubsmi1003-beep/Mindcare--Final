@@ -1,0 +1,484 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`alexa v2 plan > has a stable JSON schema and catalogue 1`] = `
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "action": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "enum": [
+            "create_appointment",
+            "reschedule_appointment",
+            "cancel_appointment",
+            "mark_patient_arrived",
+            "set_consultation_price",
+            "record_payment_collected",
+            "close_consultation",
+            "create_editable_document_draft",
+            "print_issued_document",
+            "update_treatment",
+            "pause_treatment",
+            "resume_treatment",
+            "stop_treatment",
+            "create_charge",
+            "update_charge",
+            "deactivate_charge",
+            "update_editable_document_draft",
+            "send_internal_message",
+          ],
+          "type": "string",
+        },
+        "slots": {
+          "additionalProperties": {
+            "maxLength": 1000,
+            "type": "string",
+          },
+          "propertyNames": {
+            "maxLength": 40,
+            "type": "string",
+          },
+          "type": "object",
+        },
+      },
+      "required": [
+        "name",
+      ],
+      "type": "object",
+    },
+    "anyOf": {
+      "items": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "field": {
+              "enum": [
+                "phone",
+                "identity_card",
+                "birth_date",
+                "sex",
+                "age",
+                "completed_consultations",
+                "outstanding_balance",
+                "no_completed_days",
+                "no_completed_months",
+                "administrative_incomplete",
+              ],
+              "type": "string",
+            },
+            "op": {
+              "enum": [
+                "missing",
+                "present",
+                "eq",
+                "gte",
+                "gt",
+                "lt",
+                "lte",
+              ],
+              "type": "string",
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "maximum": 1000000,
+                  "minimum": 0,
+                  "type": "integer",
+                },
+                {
+                  "type": "boolean",
+                },
+                {
+                  "enum": [
+                    "M",
+                    "F",
+                  ],
+                  "type": "string",
+                },
+                {
+                  "type": "null",
+                },
+              ],
+            },
+          },
+          "required": [
+            "field",
+            "op",
+            "value",
+          ],
+          "type": "object",
+        },
+        "maxItems": 4,
+        "minItems": 1,
+        "type": "array",
+      },
+      "maxItems": 4,
+      "minItems": 2,
+      "type": "array",
+    },
+    "book": {
+      "additionalProperties": false,
+      "properties": {
+        "question_fr": {
+          "maxLength": 500,
+          "type": "string",
+        },
+        "terms_en": {
+          "items": {
+            "maxLength": 60,
+            "type": "string",
+          },
+          "maxItems": 8,
+          "type": "array",
+        },
+      },
+      "required": [
+        "question_fr",
+        "terms_en",
+      ],
+      "type": "object",
+    },
+    "clarify": {
+      "maxLength": 200,
+      "type": "string",
+    },
+    "compare": {
+      "maxLength": 80,
+      "type": "string",
+    },
+    "dateAxis": {
+      "enum": [
+        "started_at",
+        "ended_at",
+      ],
+      "type": "string",
+    },
+    "filters": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "enum": [
+              "phone",
+              "identity_card",
+              "birth_date",
+              "sex",
+              "age",
+              "completed_consultations",
+              "outstanding_balance",
+              "no_completed_days",
+              "no_completed_months",
+              "administrative_incomplete",
+            ],
+            "type": "string",
+          },
+          "op": {
+            "enum": [
+              "missing",
+              "present",
+              "eq",
+              "gte",
+              "gt",
+              "lt",
+              "lte",
+            ],
+            "type": "string",
+          },
+          "value": {
+            "anyOf": [
+              {
+                "maximum": 1000000,
+                "minimum": 0,
+                "type": "integer",
+              },
+              {
+                "type": "boolean",
+              },
+              {
+                "enum": [
+                  "M",
+                  "F",
+                ],
+                "type": "string",
+              },
+              {
+                "type": "null",
+              },
+            ],
+          },
+        },
+        "required": [
+          "field",
+          "op",
+          "value",
+        ],
+        "type": "object",
+      },
+      "maxItems": 8,
+      "type": "array",
+    },
+    "finance": {
+      "enum": [
+        "overview",
+        "charges",
+        "composition",
+        "evolution",
+        "calendar",
+        "attention",
+      ],
+      "type": "string",
+    },
+    "intent": {
+      "enum": [
+        "patients",
+        "patient",
+        "consultations",
+        "agenda",
+        "documents",
+        "finance",
+        "app",
+        "book",
+        "action",
+        "navigate",
+        "general",
+        "clarify",
+      ],
+      "type": "string",
+    },
+    "kind": {
+      "enum": [
+        "bonne_sante_mentale",
+        "suivi_medical",
+        "certificat_medical",
+        "justification",
+        "ordonnance",
+      ],
+      "type": "string",
+    },
+    "limit": {
+      "maximum": 20,
+      "minimum": 1,
+      "type": "integer",
+    },
+    "metrics": {
+      "items": {
+        "enum": [
+          "active",
+          "missing_identity_card",
+          "missing_phone",
+          "children",
+          "unknown_age",
+          "not_seen_6m",
+          "never_seen",
+        ],
+        "type": "string",
+      },
+      "maxItems": 7,
+      "type": "array",
+    },
+    "output": {
+      "enum": [
+        "count",
+        "list",
+        "totals",
+        "detail",
+        "yesno",
+        "group",
+        "review",
+        "metrics",
+      ],
+      "type": "string",
+    },
+    "period": {
+      "maxLength": 80,
+      "type": "string",
+    },
+    "periodAxis": {
+      "enum": [
+        "consultation",
+        "created",
+      ],
+      "type": "string",
+    },
+    "population": {
+      "enum": [
+        "active",
+        "archived",
+        "all",
+      ],
+      "type": "string",
+    },
+    "query": {
+      "maxLength": 160,
+      "type": "string",
+    },
+    "section": {
+      "description": "profile : téléphone, coordonnées, identité et administratif ; summary : résumé clinique ; diagnoses : diagnostics ; scales : échelles ; treatments : traitements ; history : consultations passées ; current : séance en cours ; notes : texte intégral des notes par pages.",
+      "enum": [
+        "summary",
+        "history",
+        "treatments",
+        "profile",
+        "diagnoses",
+        "scales",
+        "current",
+        "notes",
+        "timeline",
+        "allergies",
+        "adverse_events",
+        "adherence",
+        "measurements",
+        "medication_timeline",
+        "case_summary_status",
+      ],
+      "type": "string",
+    },
+    "sort": {
+      "enum": [
+        "name",
+        "outstanding_desc",
+      ],
+      "type": "string",
+    },
+    "status": {
+      "items": {
+        "enum": [
+          "all",
+          "open",
+          "closed",
+          "unsigned",
+          "requested",
+          "confirmed",
+          "arrived",
+          "in_session",
+          "completed",
+          "no_show",
+          "cancelled",
+          "pending",
+          "collected",
+          "issued",
+          "voided",
+          "draft",
+        ],
+        "type": "string",
+      },
+      "maxItems": 7,
+      "type": "array",
+    },
+    "subject": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 160,
+          "type": "string",
+        },
+        "ordinal": {
+          "maximum": 500,
+          "minimum": -1,
+          "type": "integer",
+        },
+        "ref": {
+          "enum": [
+            "named",
+            "page",
+            "focus",
+            "listItem",
+            "list",
+            "none",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "ref",
+      ],
+      "type": "object",
+    },
+    "target": {
+      "enum": [
+        "patients",
+        "agenda",
+        "dashboard",
+        "patient",
+        "documents",
+        "finances",
+        "parametres",
+        "jarvis",
+      ],
+      "type": "string",
+    },
+    "unpriced": {
+      "type": "boolean",
+    },
+    "view": {
+      "enum": [
+        "cabinet",
+        "practitioner",
+        "notifications",
+        "system",
+        "message_draft",
+        "reception",
+        "medication_catalog",
+        "internal_messages",
+        "statistics",
+        "medication_workload",
+        "aftercare_radar",
+        "aftercare_brief",
+        "aftercare_briefing",
+      ],
+      "type": "string",
+    },
+  },
+  "required": [
+    "intent",
+    "subject",
+  ],
+  "type": "object",
+}
+`;
+
+exports[`alexa v2 plan > has a stable JSON schema and catalogue 2`] = `
+"intent: patients|patient|consultations|agenda|documents|finance|app|book|action|navigate|general|clarify
+intent patients = trouver ou compter des patients selon des critères ; patient = lire le dossier d'un seul patient (section) ; book = question sur les livres de référence ; action = préparer une action à confirmer ; clarify = demande incompréhensible ou incomplète.
+subject.ref: named (nom écrit dans la question, recopié dans subject.name) | page (patient affiché) | focus (patient dont on parlait) | listItem (rang dans la dernière liste, subject.ordinal, -1 = dernier) | list (parmi la dernière liste) | none
+output: count|list|totals|detail|yesno|group|review|metrics
+section (intent patient): summary|history|treatments|profile|diagnoses|scales|current|notes|timeline|allergies|adverse_events|adherence|measurements|medication_timeline|case_summary_status
+filters (intent patients): {field,op,value}. field: age|sex|phone|identity_card|birth_date|completed_consultations|outstanding_balance|no_completed_days|no_completed_months|administrative_incomplete. op: missing|present|eq|gte|gt|lt|lte. anyOf = groupes reliés par « ou ».
+metrics: active|missing_identity_card|missing_phone|children|unknown_age|not_seen_6m|never_seen
+status: agenda requested|confirmed|arrived|in_session|completed|no_show|cancelled ; consultations open|closed|unsigned ; paiements pending|collected ; documents issued|voided|draft
+finance (cabinet): overview|charges|composition|evolution|calendar|attention
+view (intent app): cabinet|practitioner|notifications|system|message_draft|reception|medication_catalog|internal_messages|statistics|medication_workload|aftercare_radar|aftercare_brief|aftercare_briefing
+period et compare: recopier les mots de la période tels qu'ils sont dans la question. periodAxis created = date de création du dossier.
+book: question_fr = question autonome en français ; terms_en = mots-clés anglais.
+action.name: create_appointment|reschedule_appointment|cancel_appointment|mark_patient_arrived|set_consultation_price|record_payment_collected|close_consultation|create_editable_document_draft|print_issued_document|update_treatment|pause_treatment|resume_treatment|stop_treatment|create_charge|update_charge|deactivate_charge|update_editable_document_draft|send_internal_message
+Lectures connues :
+- résumé du dossier d'un patient
+- liste ou historique des consultations d'un patient
+- traitement en cours d'un patient (médicaments, dose, rythme, début)
+- modifications passées du traitement d'un patient
+- nombre de consultations d'un patient
+- date de la dernière consultation d'un patient
+- date de la première consultation d'un patient
+- contenu de la dernière note de consultation d'un patient
+- les dernières consultations d'un patient, avec leurs dates
+- prochain rendez-vous d'un patient
+- documents du dossier d'un patient
+- scores d'échelles d'évaluation d'un patient
+- diagnostics enregistrés d'un patient
+- identité ou profil administratif d'un patient
+- nombre de rendez-vous sur une période
+- liste des rendez-vous sur une période
+- rendez-vous annulés sur une période
+- prochain rendez-vous du cabinet
+- premier rendez-vous d'une journée
+- dernier rendez-vous d'une journée
+- disponibilité ou créneau libre
+- nombre de consultations déjà faites sur une période
+- recettes encaissées sur une période
+- dépenses ou charges sur une période
+- résultat net ou bénéfice sur une période
+- montants restant à encaisser
+- statistiques d'activité du cabinet"
+`;
