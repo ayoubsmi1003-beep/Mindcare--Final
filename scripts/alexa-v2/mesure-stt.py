@@ -44,6 +44,9 @@ def noter():
     with open(resultats, encoding="utf-8") as f:
         lignes = [json.loads(x) for x in f if x.strip()]
     clips = {m["fichier"]: m for m in manifeste}
+    # Only clips every engine transcribed are compared.
+    communs = set.intersection(*({x["fichier"] for x in lignes if x["moteur"] == m} for m in {x["moteur"] for x in lignes}))
+    lignes = [x for x in lignes if x["fichier"] in communs]
 
     def resume(choix):
         e = n = trouves = noms = med = meds = 0

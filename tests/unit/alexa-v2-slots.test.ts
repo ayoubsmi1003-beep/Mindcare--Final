@@ -1,0 +1,41 @@
+// What the code reads from a question once its kind is known: names, dates, states, filters, and what it leaves unread.
+import { describe, expect, it } from "vitest";
+import { planFor } from "@/server/alexa/v2/slots";
+
+const ASOF = "2026-12-02T09:00:00+01:00";
+const none = { listSize: 0, pagePatient: false, focusPatient: false };
+const plan = (label: Parameters<typeof planFor>[0], question: string, state = none) => planFor(label, question, state, ASOF);
+
+describe("alexa v2 slots", () => {
+  it("reads sex, age and a missing phone as conditions", () => {
+    const { plan: p, unread } = plan("patients", "combien de femmes de plus de soixante ans sans numéro de téléphone");
+    expect(p).toMatchObject({ intent: "patients", output: "count" });
+    expect(p.filters).toEqual([{ field: "sex", op: "eq", value: "F" }, { field: "age", op: "gt", value: 60 }, { field: "phone", op: "missing", value: null }]);
+    expect(unread).toEqual([]);
+  });
+  it("lists debtors, biggest first", () => {
+    expect(plan("patients", "qui nous doit de l'argent").plan).toMatchObject({ sort: "outstanding_desc", filters: [{ field: "outstanding_balance", op: "gt", value: 0 }] });
+  });
+  it("reports a condition it cannot read instead of dropping it", () => {
+    expect(plan("patients", "les patients sous clozapine").unread).toContain("clozapine");
+  });
+  it("reads a period and a state for the agenda", () => {
+    expect(plan("appointments", "qui a annulé demain matin").plan).toMatchObject({ intent: "agenda", status: ["cancelled"], period: "demain" });
+  });
+  it("passes on a time word it cannot read, so the resolver asks", () => {
+    expect(plan("appointments", "qui vient avant le week-end").plan.period).toBe("avant");
+  });
+  it("reads a document kind and a comparison of two months", () => {
+    expect(plan("documents", "les ordonnances de novembre").plan).toMatchObject({ kind: "ordonnance", period: "novembre" });
+    expect(plan("finance", "recettes de novembre par rapport à octobre").plan).toMatchObject({ period: "novembre", compare: "octobre" });
+  });
+  it("tells a pronoun from « il y a », and takes a list rank", () => {
+    expect(plan("patient_treatments", "qu'est-ce qu'il prend").plan.subject).toEqual({ ref: "focus" });
+    expect(plan("appointments", "est-ce qu'il y a du monde demain").plan.subject).toEqual({ ref: "none" });
+    expect(plan("patient_profile", "son âge", { ...none, listSize: 5 }).plan.subject).toEqual({ ref: "focus" });
+    expect(plan("patient_profile", "le troisième il a quel âge", { ...none, listSize: 5 }).plan.subject).toEqual({ ref: "listItem", ordinal: 3 });
+  });
+  it("does not take « la dernière consultation » for a list rank", () => {
+    expect(plan("patient_history", "la dernière consultation", { ...none, listSize: 5 }).plan.subject.ref).not.toBe("listItem");
+  });
+});

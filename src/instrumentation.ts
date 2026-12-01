@@ -14,7 +14,7 @@ export async function register(): Promise<void> {
             import("./server/voice/wake-runtime").then((m) => m.prechaufferReveil()),
           ]).catch(() => { console.error("[alexa] préparation de la voix impossible"); });
         }
-        await import("./server/alexa/local-model").then(async (m) => { await m.prechaufferModele(); if (process.env["ALEXA_ENGINE"] === "v2") await (await import("./server/alexa/v2/planner")).warmPlanner(AbortSignal.timeout(180000)); }).catch(() => { console.error("[alexa] préchargement du modèle impossible"); });
+        await import("./server/alexa/local-model").then(async (m) => { await m.prechaufferModele(); if (process.env["ALEXA_ENGINE"] === "v2") { await (await import("./server/alexa/v2/router")).classify("bonjour").catch(() => null); await (await import("./server/alexa/v2/planner")).warmPlanner(AbortSignal.timeout(180000)); } }).catch(() => { console.error("[alexa] préchargement du modèle impossible"); });
       })();
     }, 30_000).unref();
   }

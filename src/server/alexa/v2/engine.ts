@@ -12,6 +12,7 @@ import { asksForTheRest, compose } from "./answer";
 import { executePlan, type Execution } from "./execute";
 import { nextMemory, readMemory } from "./memory";
 import { planQuestion, type PlannerInfer } from "./planner";
+import { routePlan, type Embed } from "./router";
 import { resolvePlan, type Memory } from "./resolve";
 
 export interface V2Dependencies {
@@ -19,6 +20,7 @@ export interface V2Dependencies {
   readonly db: Pick<DbPort, "rpc">;
   readonly knowledge: ClientSql;
   readonly infer?: PlannerInfer;
+  readonly embed?: Embed;
   readonly asOf?: string;
 }
 
@@ -52,10 +54,13 @@ export async function runAlexaV2(rawInput: TurnInput, deps: V2Dependencies, emit
 
   try {
     emit({ type: "stage", stage: "analysis" });
-    const plan = await planQuestion(input.text, {
+    const state = {
       page: input.appContext.page, pagePatient: !!pagePatientId, focusPatient: !!memory.focusPatientId,
       listSize: memory.listIds.length, lastPlan: memory.lastPlan,
-    }, signal, deps.infer);
+    };
+    // The classifier reads the question in a fraction of a second; the local model is asked only when it is unsure.
+    const routed = await routePlan(input.text, state, asOf, deps.embed).catch(() => null);
+    const plan = routed?.sure ? routed.plan : await planQuestion(input.text, state, signal, deps.infer);
     const resolved = await resolvePlan(deps.db, plan, { question: input.text, pagePatientId, memory, asOf, signal });
     if (!resolved.ok) {
       say(resolved.ask);

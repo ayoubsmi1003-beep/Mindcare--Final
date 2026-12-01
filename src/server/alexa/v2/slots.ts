@@ -1,0 +1,202 @@
+import type { RouteLabel } from "@/i18n/alexa-routes";
+import { unknownNameRuns } from "@/shared/alexa/patient-question";
+import type { Plan } from "@/shared/alexa/v2/plan";
+import { resolvePeriod } from "./period";
+
+/** What the code reads from the words once the classifier has said what kind of question it is. */
+export interface SlotState { readonly listSize: number; readonly pagePatient: boolean; readonly focusPatient: boolean }
+export interface Slots { readonly plan: Plan; /** Words that may carry a condition nothing read: never answered silently. */ readonly unread: readonly string[] }
+
+export const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[’']/gu, "'").replace(/\s+/gu, " ").trim();
+
+const PATIENT_LABELS: Partial<Record<RouteLabel, NonNullable<Plan["section"]>>> = {
+  patient_summary: "summary", patient_treatments: "treatments", patient_medtimeline: "medication_timeline", patient_diagnoses: "diagnoses",
+  patient_history: "history", patient_current: "current", patient_profile: "profile", patient_scales: "scales", patient_allergies: "allergies",
+  patient_adverse: "adverse_events", patient_adherence: "adherence", patient_measurements: "measurements",
+};
+const APP_VIEWS: Partial<Record<RouteLabel, NonNullable<Plan["view"]>>> = {
+  app_statistics: "statistics", app_reception: "reception", app_notifications: "notifications", app_messages: "internal_messages",
+  app_medication: "medication_catalog", app_aftercare: "aftercare_radar", app_cabinet: "system",
+};
+/** Reads where one named patient, a pronoun or a list may be the subject. */
+const TAKES_SUBJECT = new Set<RouteLabel>([...Object.keys(PATIENT_LABELS) as RouteLabel[], "appointments", "consultations", "documents", "payments", "action", "navigate"]);
+
+const NUMBERS: Record<string, number> = { un: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, douze: 12, quinze: 15, dix_huit: 18, vingt: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60, soixante_dix: 70, quatre_vingts: 80 };
+const digits = (t: string) => t.replace(/\bsoixante[- ]dix\b/gu, "70").replace(/\bquatre[- ]vingts?\b/gu, "80").replace(/\bdix[- ]huit\b/gu, "18")
+  .replace(/\b(deux|trois|quatre|cinq|six|sept|huit|neuf|dix|douze|quinze|vingt|trente|quarante|cinquante|soixante)\b/gu, (w) => String(NUMBERS[w]));
+
+/** The longest stretches of words the period reader understands, in the order they are said. */
+export function findPeriods(text: string, asOf: string): string[] {
+  const words = fold(text).replace(/[?!.,;:«»()]/gu, " ")
+    .replace(/\bce (?:matin|soir)\b|\bcet(?:te)? apres[- ]midi\b/gu, "aujourd'hui").replace(/\b(demain|hier) (?:matin|soir|apres[- ]midi)\b/gu, "$1")
+    .split(" ").filter(Boolean);
+  const found: string[] = [];
+  for (let i = 0; i < words.length;) {
+    let size = Math.min(6, words.length - i);
+    while (size > 0 && !resolvePeriod(words.slice(i, i + size).join(" "), asOf)) size--;
+    if (size) { found.push(words.slice(i, i + size).join(" ")); i += size; } else i++;
+  }
+  return found;
+}
+/** A time word left over means a period was said that nothing read. */
+const TIME_LEFT = /\b(?:avant|entre|jusqu\w*|week[- ]?end|trimestre|semestre|quinzaine|fin|debut|matinee|vacances|ramadan|aid)\b/u;
+
+const ORDINALS = ["premier", "deuxieme", "troisieme", "quatrieme", "cinquieme", "sixieme", "septieme", "huitieme", "neuvieme", "dixieme"];
+function ordinalOf(t: string): number | null {
+  const found = /\b(?:le|la|du|au|numero) (premiere|premier|seconde|second|\w+ieme|derniere|dernier|\d{1,2} ?(?:e|eme|er))\b(?! (?:\w+ )?(?:consultation|seance|visite|semaine|mois|annee|ordonnance|certificat|rendez|fois|document|paiement|score|bilan|an\b|trimestre|jour|entretien|compte))/u.exec(t);
+  if (!found) return null;
+  const word = found[1]!;
+  if (word.startsWith("dern")) return -1;
+  if (word.startsWith("premi")) return 1;
+  if (word.startsWith("second")) return 2;
+  const index = ORDINALS.indexOf(word);
+  return index >= 0 ? index + 1 : Number.parseInt(word, 10) || null;
+}
+
+const NOT_NAMES = /^(?:alexa|bonjour|salut|merci|monsieur|madame|mademoiselle|mme|mr|docteur|patient|patiente|dossier)$/iu;
+export function nameIn(question: string): string | undefined {
+  const runs = unknownNameRuns(question)
+    .map((run) => ({ ...run, words: run.words.filter((w) => !NOT_NAMES.test(w)) }))
+    .filter((run) => run.words.length && (run.words.length >= 2 || run.upper));
+  return runs[0]?.words.join(" ");
+}
+
+function subjectOf(t: string, question: string, label: RouteLabel, state: SlotState): Plan["subject"] {
+  const ordinal = state.listSize ? ordinalOf(t) : null;
+  if (ordinal !== null) return { ref: "listItem", ordinal };
+  if (/\bparmi (?:eux|elles|ceux|celles|ces)\b|\bd'entre (?:eux|elles)\b|\bceux[- ]la\b|\bde (?:cette|la) liste\b/u.test(t)) return { ref: "list" };
+  if (!TAKES_SUBJECT.has(label)) return { ref: "none" };
+  const name = nameIn(question);
+  if (name) return { ref: "named", name };
+  if (/\bce(?:tte)? (?:patiente?|dossier|monsieur|dame|personne|fiche)\b/u.test(t)) return { ref: "page" };
+  // « y a-t-il », « est-il prévu » speak of nobody.
+  const spoken = t.replace(/\bil y a\b|\by(?: en)? a[- ]t[- ]il\b|\best[- ]ce\b|\bs'il (?:te|vous) plait\b|\b(?:reste|faut)[- ]t?[- ]?il\b/gu, " ");
+  if (/\b(?:il|elle|son|sa|ses|lui)\b|\ble patient\b|\bla patiente\b/u.test(spoken) && (state.focusPatient || state.pagePatient || label in PATIENT_LABELS)) return { ref: "focus" };
+  return { ref: "none" };
+}
+
+type Condition = NonNullable<Plan["filters"]>[number];
+const missing = (field: Condition["field"]): Condition => ({ field, op: "missing", value: null });
+function patientFilters(t: string): { filters: Condition[]; rest: string; sort?: "outstanding_desc"; population?: "archived" | "all" } {
+  let rest = digits(t);
+  const filters: Condition[] = [];
+  const take = (pattern: RegExp, make: (m: RegExpExecArray) => void) => {
+    const m = pattern.exec(rest);
+    if (m) { make(m); rest = rest.replace(m[0], " "); }
+  };
+  const women = /\b(?:femmes?|dames?|patientes)\b/u.test(rest), men = /\b(?:hommes?|messieurs)\b/u.test(rest);
+  if (women !== men) filters.push({ field: "sex", op: "eq", value: women ? "F" : "M" });
+  rest = rest.replace(/\b(?:femmes?|dames?|patientes|hommes?|messieurs)\b/gu, " ");
+  const age = (op: Condition["op"], value: string) => filters.push({ field: "age", op, value: Number(value) });
+  take(/\bentre (\d{1,3}) et (\d{1,3}) ans\b/u, (m) => { age("gte", m[1]!); age("lte", m[2]!); });
+  take(/\b(?:de )?plus de (\d{1,3}) ans\b|\bau[- ]dessus de (\d{1,3}) ans\b/u, (m) => age("gt", m[1] ?? m[2]!));
+  take(/\b(?:de )?moins de (\d{1,3}) ans\b|\ben dessous de (\d{1,3}) ans\b/u, (m) => age("lt", m[1] ?? m[2]!));
+  take(/\b(?:au moins|a partir de) (\d{1,3}) ans\b|\b(\d{1,3}) ans (?:ou|et) plus\b/u, (m) => age("gte", m[1] ?? m[2]!));
+  take(/\b(?:enfants?|mineurs?)\b/u, () => age("lt", "18"));
+  take(/\badultes?\b/u, () => age("gte", "18"));
+  const without = "(?:sans|pas de|pas d'|aucune?|manque\\w*|depourvu\\w* d[e']|n'ont pas (?:de |d'|laisse (?:de )?)|n'a pas (?:de |d')|absence de|absence d')\\s*(?:\\w+ )?";
+  take(new RegExp(`${without}(?:numero(?: de telephone)?|telephone|portable)\\b`, "u"), () => filters.push(missing("phone")));
+  take(new RegExp(`${without}(?:carte(?: nationale)?(?: d'identite)?|piece d'identite|cni)\\b`, "u"), () => filters.push(missing("identity_card")));
+  take(new RegExp(`${without}(?:date de naissance|age (?:renseigne|connu))\\b|\\bage inconnu\\b`, "u"), () => filters.push(missing("birth_date")));
+  take(/\b(?:fiches?|dossiers?) (?:administrati\w+ )?incomplete?s?\b/u, () => filters.push({ field: "administrative_incomplete", op: "eq", value: true }));
+  let sort: "outstanding_desc" | undefined;
+  take(/\b(?:nous )?(?:doivent|doit)(?: (?:encore )?de l'argent)?\b|\bimpayes?\b|\bdettes?\b|\bsoldes? (?:impaye|restant|du)\w*\b|\b(?:n'ont|n'a) pas (?:encore )?(?:paye|regle)\b/u, () => {
+    filters.push({ field: "outstanding_balance", op: "gt", value: 0 }); sort = "outstanding_desc";
+  });
+  take(/\bjamais (?:\w+ )?(?:vus?|consultes?|venus?|revenus?)\b/u, () => filters.push({ field: "completed_consultations", op: "eq", value: 0 }));
+  take(/\b(?:pas|plus)(?: ete)? (?:vus?|venus?|revenus?|consultes?) depuis (?:plus de )?(\d{1,3}|un) (mois|ans?|annee)\b/u, (m) => {
+    const n = m[1] === "un" ? 1 : Number(m[1]);
+    filters.push({ field: "no_completed_months", op: "eq", value: m[2] === "mois" ? n : n * 12 });
+  });
+  let population: "archived" | "all" | undefined;
+  take(/\barchives?\b|\barchivees?\b/u, () => { population = "archived"; });
+  return { filters, rest, ...(sort ? { sort } : {}), ...(population ? { population } : {}) };
+}
+
+/** Words a patient list may contain without adding a condition. */
+const PLAIN = new Set(("a ai au aux avec avons avez as ce ces cet cette ceux celles c chez combien d dans de des donne donnez dis dit dites dossier dossiers du effectif elle elles en entre est et eux fais faire faut fiche fiches grand il ils j je l la le les leur leurs liste listes lister lesquels lesquelles m mes moi mon montre montrez nombre nos notre nous on ont ou par parmi patient patients patiente patientele malade malades personne personnes gens peux peut pouvez affiche afficher sors sortir quel quelle quels quelles qu que qui s sa se ses si son sont suivi suivis suivie suivies sur t te toi total tous tout toute toutes un une vous voir veux voudrais y ans an age ages plus moins gros grands abord aussi encore actuellement maintenant cabinet alexa plait stp svp il-y-a vu vus vue venu venus consulte consultes recu recus nouveau nouveaux nouvelles nouvelle cree crees ajoute ajoutes inscrit inscrits depuis pendant durant ce-mois mois semaine annee jour jours aujourd'hui actifs actif enregistre enregistres numero telephone parmi d'abord merci bonjour je-voudrais savoir recherche cherche trouve retrouve donc alors fait faites").split(" "));
+
+function unreadWords(rest: string, periods: readonly string[], name?: string): string[] {
+  let left = ` ${rest} `;
+  for (const period of periods) left = left.replace(period, " ");
+  const spoken = new Set(fold(name ?? "").split(" "));
+  return left.split(/[^a-z0-9']+/u).map((w) => w.replace(/^(?:l|d|j|qu|s|n|c|m|t)'/u, ""))
+    .filter((w) => w.length > 1 && !PLAIN.has(w) && !spoken.has(w));
+}
+
+export function planFor(label: RouteLabel, question: string, state: SlotState, asOf: string): Slots {
+  const t = fold(question);
+  const subject = subjectOf(t, question, label, state);
+  const periods = findPeriods(question, asOf);
+  const count = /\b(?:combien|nombre|effectif|total de)\b/u.test(t);
+  const compare = /\bpar rapport\b|\bcompar\w*\b|\bcontre\b|\bversus\b|\bque (?:le|la|l')/u.test(t);
+  const when: { period?: string; compare?: string } = {};
+  if (periods[0]) when.period = periods[0];
+  if (compare && periods[1]) when.compare = periods[1];
+  // A time word nobody read is passed on, so the resolver asks instead of answering for all time.
+  const left = TIME_LEFT.exec(periods.reduce((s, p) => s.replace(p, " "), t));
+  if (!when.period && left) when.period = left[0];
+  const base = { subject, ...when };
+  const done = (plan: Plan, unread: readonly string[] = []): Slots => ({ plan, unread });
+
+  const section = PATIENT_LABELS[label];
+  if (section) return done({ ...base, intent: "patient", section });
+  const view = APP_VIEWS[label];
+  if (view) {
+    const drug = view === "medication_catalog" ? unreadWords(t, periods).filter((w) => /(?:ine|ol|am|ate|ide|one|um|pram)$/u.test(w))[0] : undefined;
+    return done({ ...base, intent: "app", view, ...(drug ? { query: drug } : {}) });
+  }
+  const status = (pairs: readonly (readonly [RegExp, NonNullable<Plan["status"]>[number]])[]) => pairs.filter(([p]) => p.test(t)).map(([, s]) => s);
+  const output = count ? "count" as const : "list" as const;
+  switch (label) {
+    case "appointments": {
+      const found = status([[/\bannul\w*/u, "cancelled"], [/\bmanqu\w*|\babsen\w*|pas (?:\w+ )?(?:venus?|presentee?s?)\b|\blapin\b/u, "no_show"],
+        [/\bconfirme[es]?\b/u, "confirmed"], [/\barrivee?s?\b/u, "arrived"], [/\bdemande?s?\b|a confirmer|d'etre confirme/u, "requested"], [/\btermine[es]?\b|\bhonore[es]?\b/u, "completed"]]);
+      return done({ ...base, intent: "agenda", output, ...(found.length ? { status: /a confirmer|d'etre confirme/u.test(t) ? ["requested"] : found } : {}) });
+    }
+    case "consultations": {
+      const found = status([[/non[- ]signe\w*|sans signature|pas (?:encore )?signe\w*|a signer/u, "unsigned"], [/\bouverte?s?\b|\ben cours\b|non clotur\w*|pas (?:encore )?(?:cloture|termine)\w*/u, "open"], [/\bcloture[es]?\b|\btermine[es]?\b/u, "closed"]]);
+      return done({ ...base, intent: "consultations", output, ...(found.length ? { status: found.slice(0, 1) } : {}) });
+    }
+    case "documents": {
+      const kind = /ordonnances?|prescriptions?/u.test(t) ? "ordonnance" as const : /bonne sante/u.test(t) ? "bonne_sante_mentale" as const
+        : /suivi medical/u.test(t) ? "suivi_medical" as const : /certificats? medic/u.test(t) ? "certificat_medical" as const : /justificat\w*/u.test(t) ? "justification" as const : undefined;
+      const found = status([[/\bbrouillons?\b/u, "draft"], [/\bannule[es]?\b/u, "voided"], [/\bemis(?:es)?\b|\bdelivre[es]?\b/u, "issued"]]);
+      return done({ ...base, intent: "documents", output, ...(kind ? { kind } : {}), ...(found.length ? { status: found.slice(0, 1) } : {}) });
+    }
+    case "patients": {
+      const found = patientFilters(t);
+      const named = /(?:s'appellent?|au nom de|nommee?s?|dont le nom est)\s+([a-z'-]+)/u.exec(found.rest);
+      const rest = named ? found.rest.replace(named[0], " ") : found.rest;
+      const created = /\bnouve\w+|\bcree?s?\b|\bajoute?s?\b|\binscrits?\b/u.test(t);
+      return done({
+        ...base, intent: "patients", output,
+        ...(found.filters.length ? { filters: found.filters } : {}), ...(found.sort ? { sort: found.sort } : {}), ...(found.population ? { population: found.population } : {}),
+        ...(named ? { query: named[1]! } : {}), ...(created ? { periodAxis: "created" as const } : {}),
+      }, unreadWords(rest, periods, subject.name));
+    }
+    case "finance": {
+      const mode = /\bcharges?\b|\bdepenses?\b|\bloyer\b|\bfrais\b/u.test(t) ? "charges" as const : /repartition|composition/u.test(t) ? "composition" as const
+        : /evolution|tendance/u.test(t) ? "evolution" as const : /calendrier/u.test(t) ? "calendar" as const : /surveiller|attention/u.test(t) ? "attention" as const : "overview" as const;
+      return done({ ...base, intent: "finance", finance: mode });
+    }
+    case "payments": {
+      const found = status([[/en attente|pas (?:encore )?(?:regle|paye)\w*|n'a pas|non paye\w*|en suspens/u, "pending"], [/\bencaisse\w*|\bregles?\b|\bpayes?\b/u, "collected"], [/\bannule\w*/u, "voided"]]);
+      const unpriced = /sans (?:tarif|prix|montant)/u.test(t);
+      return done({ ...base, intent: "finance", output: count || /\btotal\b|montant/u.test(t) ? "totals" : "list", ...(found.length ? { status: found.slice(0, 1) } : {}), ...(unpriced ? { unpriced } : {}) });
+    }
+    case "book": return done({ intent: "book", subject: { ref: "none" }, book: { question_fr: question.slice(0, 500), terms_en: [] } });
+    case "action": {
+      const name = /\bcharges?\b|\bloyer\b/u.test(t) ? "create_charge" as const : /message/u.test(t) ? "send_internal_message" as const : "create_appointment" as const;
+      return done({ intent: "action", subject, action: { name } });
+    }
+    case "navigate": {
+      const target = /agenda|planning/u.test(t) ? "agenda" as const : /dossier|fiche/u.test(t) && subject.ref !== "none" ? "patient" as const
+        : /patients?/u.test(t) ? "patients" as const : /documents?/u.test(t) ? "documents" as const : /financ|compta|caisse/u.test(t) ? "finances" as const
+          : /parametre|reglage/u.test(t) ? "parametres" as const : /assistant|alexa/u.test(t) ? "jarvis" as const : /dossier|fiche/u.test(t) ? "patient" as const : "dashboard" as const;
+      return done({ intent: "navigate", subject, target });
+    }
+    case "general": return done({ intent: "general", subject: { ref: "none" } });
+    default: return done({ intent: "clarify", subject: { ref: "none" } });
+  }
+}
