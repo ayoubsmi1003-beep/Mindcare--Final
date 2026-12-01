@@ -1,8 +1,9 @@
+import { reponseInachevee } from "./parole";
 import type { AlexaNavigation, AlexaSource } from "./turn";
 import type { MarqueVoix } from "./voice-trace";
 
 export interface TrameVoix { readonly samples: Float32Array; readonly sampleRate: number }
-export interface ResultatTourVoix { readonly texte: string; readonly sources?: readonly AlexaSource[]; readonly patientId?: string | null; readonly persiste?: boolean; readonly navigation?: AlexaNavigation; readonly speechAllowed?:boolean; readonly speechLimited?: true }
+export interface ResultatTourVoix { readonly texte: string; readonly sources?: readonly AlexaSource[]; readonly patientId?: string | null; readonly persiste?: boolean; readonly navigation?: AlexaNavigation; readonly speechAllowed?:boolean; readonly speechLimited?: true; readonly status?: string; readonly parole?: string; readonly porteIdentite?: boolean; readonly parts?: readonly { readonly status: string }[] }
 export interface TourVoix extends Omit<ResultatTourVoix, "texte"> { readonly id: string; readonly texte: string; readonly reponse?: string; readonly error?: "capture" | "stt" | "turn" | "tts" | "interrompu" }
 /**
  * `voixDetectee`: the doctor is speaking, live partials are shown.
@@ -19,6 +20,8 @@ export interface PortsVoixLocale {
   tour: (turn: TourVoix) => void;
   navigate?: (target: AlexaNavigation) => void;
   speechLimitNotice?: (utterance: string) => string;
+  /** Dite après une réponse incomplète. */
+  noticePartielle?: () => string;
   /** Affiché, et dit une fois, quand l'énoncé ne donne aucun texte : jamais de silence sans explication. */
   noticeIncompris?: () => string;
   /** Said instead of an answer that may not be read aloud, so a partial or failed turn is never silent. */
@@ -161,33 +164,40 @@ export function creerBoucleVoixLocale(ports: PortsVoixLocale) {
       ports.phase("traitement");
       const id = typeof transcribed==="string"?crypto.randomUUID():transcribed.utteranceId; pendingTurn = { id, texte }; ports.tour({ id, texte }); stage = "turn";
       let audioError = false, speechLimited = false, spoken = false, queue = Promise.resolve();
+      let dites = 0, retenues = 0, longueur = 0;
+      // Chaque appel s'ajoute à la file : les phrases arrivées pendant la lecture suivent sans coupure.
       const speak = (text: string) => {
         // The speech queue (ports.lire) synthesizes sentence by sentence with
         // prefetch. Here only the bound is decided: text and source verification
         // continue when speech reaches it; never fail the clinical turn for it.
-        const kept: string[] = []; let chars = 0;
+        const kept: string[] = [];
         for (const segment of splitSentences(text)) {
-          if (kept.length >= 32 || chars + segment.length > 20_000 || segment.length > 2_000) { speechLimited = true; break; }
-          kept.push(segment); chars += segment.length;
+          if (retenues >= 32 || longueur + segment.length > 20_000 || segment.length > 2_000) { speechLimited = true; break; }
+          kept.push(segment); retenues += 1; longueur += segment.length;
         }
         if (!kept.length || !alive(epoch, c)) return;
         spoken = true;
-        queue = (async () => {
+        queue = queue.then(async () => {
+          if (audioError || !alive(epoch, c)) return;
           try { const all = kept.join(" "); await say(all, (p) => ports.lire(all, c.signal, p), epoch, c); }
           // STOP is not a voice failure: the turn ends normally, back to listening.
           catch (cause) { if (alive(epoch, c) && !isCancelled(cause)) audioError = true; }
-        })();
+        });
       };
       ports.trace?.("tourEnvoye");
-      const result = await ports.repondre(texte, c.signal, ()=>{},id);
+      const result = await ports.repondre(texte, c.signal, (phrase) => { if (alive(epoch, c)) { dites += 1; speak(phrase); } },id);
       ports.trace?.("tourRecu");
       if (!alive(epoch, c)) return;
-      if (result.speechAllowed!==false)speak(result.texte);
+      if (result.speechAllowed!==false) {
+        if (!dites) speak(result.parole ?? result.texte);
+        if (reponseInachevee(result.status, result.parts, result.sources) && ports.noticePartielle) speak(ports.noticePartielle());
+      }
       pendingTurn = null; ports.tour({ id, texte, reponse: result.texte,
         ...(result.sources !== undefined ? { sources: result.sources } : {}),
         ...(result.patientId !== undefined ? { patientId: result.patientId } : {}),
         ...(result.persiste !== undefined ? { persiste: result.persiste } : {}),
         speechAllowed:result.speechAllowed===true,
+        ...(result.porteIdentite !== undefined ? { porteIdentite: result.porteIdentite } : {}),
         ...(speechLimited ? { speechLimited: true } : {}),
       });
       stage = "tts"; await queue;

@@ -27,6 +27,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 
 import { fr } from "@/i18n/fr";
 import {
@@ -41,9 +42,10 @@ import {
   abonnerPreferenceLectureAuto,
   choisirTourAuto,
   lirePreferenceLectureAuto,
+  texteALire,
   type CandidatLectureAuto,
 } from "@/services/lecture-auto";
-import { parlerVoixLocale } from "@/services/alexa-local";
+import { arreterVoixLocale, parlerVoixLocale } from "@/services/alexa-local";
 import { arreterLecture, estLectureInterrompue, lireTexteLong } from "@/services/jarvis-voix";
 import type { EtatVoix } from "@/services/jarvis-reveil";
 import {
@@ -129,6 +131,16 @@ export function AlexaAutoRead(): React.JSX.Element | null {
   const enCours = useRef(false);
   const preference = useRef(lectureAuto);
   preference.current = lectureAuto;
+  const page = usePathname();
+  const phaseVoix = useRef(voix.etat);
+  phaseVoix.current = voix.etat;
+
+  // Une consultation s'ouvre : ce qui était préparé hors consultation (avec des noms) ne continue pas à se lire.
+  useEffect(() => {
+    if (!page?.startsWith("/consultation/")) return;
+    arreterLecture();
+    if (phaseVoix.current === "parole" || phaseVoix.current === "traitement") arreterVoixLocale();
+  }, [page]);
 
   useEffect(() => abonnerConversation(setEtat), []);
   useEffect(() => abonnerPreferenceLectureAuto(setLectureAuto), []);
@@ -175,7 +187,7 @@ export function AlexaAutoRead(): React.JSX.Element | null {
     if (decision.voie === "boucle") {
       enCours.current = true;
       setErreur(false);
-      void parlerVoixLocale(tour.texte)
+      void parlerVoixLocale(texteALire(tour))
         .then((fin) => {
           // `occupe` : la boucle a repris la parole ou l'écoute active entre-temps ;
           // le tour reste non lu et sera prononcé à son prochain retour à l'écoute.
@@ -195,7 +207,7 @@ export function AlexaAutoRead(): React.JSX.Element | null {
     enCours.current = true;
     setErreur(false);
     void lireTexteLong(
-      tour.texte,
+      texteALire(tour),
       tour.porteUneIdentite === true,
       () => preference.current !== true || captureActive(),
     )

@@ -18,11 +18,19 @@
  *   défaut ON (réponse toujours à voix haute, demande du 2026-10-25).
  */
 
+import { alexa } from "@/i18n/alexa";
+import type { AlexaAnswerBlock } from "@/shared/alexa/answer-links";
+import { paroleDiscrete, reponseInachevee } from "@/shared/alexa/parole";
+import type { AlexaSource } from "@/shared/alexa/turn";
+
 export interface CandidatLectureAuto {
   readonly id: string;
   readonly role: "humain" | "jarvis" | "systeme";
   readonly texte: string;
   readonly porteUneIdentite?: boolean;
+  readonly alexaBlocks?: readonly AlexaAnswerBlock[];
+  readonly alexaSources?: readonly AlexaSource[];
+  readonly alexaParts?: readonly { readonly status: string }[];
   readonly interrompu?: boolean;
   /** Statut terminal du tour natif : seul `completed` est lisible. */
   readonly alexaStatus?: string;
@@ -68,6 +76,20 @@ export function abonnerPreferenceLectureAuto(abonne: (active: boolean) => void):
 }
 
 /**
+ * Le texte que la voix dit pour ce tour, décidé AU MOMENT de lire : une réponse demandée avant la consultation, ou
+ * relue depuis l'historique, est discrète elle aussi.
+ */
+export function texteALire(tour: CandidatLectureAuto): string {
+  const consultation = typeof window !== "undefined" && window.location.pathname.startsWith("/consultation/");
+  // Hors d'un tour Alexa (pas de sources), « aucune identité » n'est pas une preuve : on ne s'y fie pas.
+  const texte = consultation
+    ? paroleDiscrete(tour.alexaBlocks?.length ? tour.alexaBlocks : [{ text: tour.texte }], tour.alexaSources ?? [],
+      tour.porteUneIdentite !== false || tour.alexaSources === undefined)
+    : tour.texte;
+  return reponseInachevee(tour.alexaStatus, tour.alexaParts, tour.alexaSources) ? `${texte} ${alexa.voixPartielle}` : texte;
+}
+
+/**
  * La réponse est-elle candidate à la lecture automatique ?
  * Pur et synchrone — testé sans micro ni réseau.
  */
@@ -82,19 +104,9 @@ export function fautLireAuto(
   if (!opts.conversationChargee) return false;
   if (tour.role !== "jarvis") return false;
   if (tour.interrompu === true) return false;
-  // Une clarification (`needs_input`) et une demande de confirmation
-  // (`needs_confirmation`) SONT des réponses complètes : la praticienne doit
-  // les entendre, sinon « toujours à voix haute » est faux. Un tour partiel,
-  // échoué ou annulé reste muet : ce n'est pas un corps de réponse.
-  // `conversation.ts` porte le statut terminal ; on ne le devine pas.
-  if (
-    tour.alexaStatus !== undefined &&
-    tour.alexaStatus !== "completed" &&
-    tour.alexaStatus !== "needs_input" &&
-    tour.alexaStatus !== "needs_confirmation"
-  ) {
-    return false;
-  }
+  // Toute réponse est lue (clarification, confirmation, incomplète ou échec, avec la mention d'inachèvement) ;
+  // seul un tour annulé par la praticienne reste muet. `conversation.ts` porte le statut ; on ne le devine pas.
+  if (tour.alexaStatus === "cancelled") return false;
   if (tour.dejaParlee === true) return false;
   // La synthèse est locale: un nom de dossier ne franchit plus de frontière
   // fournisseur. Il n'y a donc plus de raison de rendre la réponse muette.

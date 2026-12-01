@@ -81,13 +81,13 @@ describe("le lecteur automatique global", () => {
     })).toBeNull();
   });
 
-  it("refuse un tour interrompu, partiel, échoué ou annulé", () => {
+  it("refuse un tour interrompu ou annulé, lit une réponse partielle ou en échec (T2.6)", () => {
     expect(choisirActionLectureAuto([{ ...BASE, interrompu: true }], new Set(), new Set(), OPTS)).toBeNull();
-    for (const statut of ["partial", "failed", "cancelled"] as const) {
-      expect(choisirActionLectureAuto([{ ...BASE, alexaStatus: statut }], new Set(), new Set(), OPTS)).toBeNull();
+    expect(choisirActionLectureAuto([{ ...BASE, alexaStatus: "cancelled" }], new Set(), new Set(), OPTS)).toBeNull();
+    for (const statut of ["partial", "failed", "completed"] as const) {
+      expect(choisirActionLectureAuto([{ ...BASE, alexaStatus: statut }], new Set(), new Set(), OPTS))
+        .toMatchObject({ action: "lire" });
     }
-    expect(choisirActionLectureAuto([{ ...BASE, alexaStatus: "completed" }], new Set(), new Set(), OPTS))
-      .toMatchObject({ action: "lire" });
   });
 
   it("lit une clarification et une demande de confirmation, pas seulement un succès", () => {

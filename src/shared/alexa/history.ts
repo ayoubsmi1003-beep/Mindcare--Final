@@ -11,7 +11,7 @@ export function readAlexaHistory(value:unknown):{alexaStatus?:AgentTerminal;alex
  const parsed=z.object({version:z.literal(1),events:z.array(z.unknown()).max(100)}).safeParse(value);
  if(!parsed.success)return denied;
  const terminal=[...parsed.data.events].reverse().find(e=>!!e&&typeof e==='object'&&'type' in e&&e.type==='done');
- const done=z.object({type:z.literal('done'),status,parts:z.array(part).max(12),patientId:z.uuid().nullable(),speechAllowed:z.boolean().optional()}).safeParse(terminal);
+ const done=z.object({type:z.literal('done'),status,parts:z.array(part).max(12),patientId:z.uuid().nullable(),speechAllowed:z.boolean().optional(),porteIdentite:z.boolean().optional()}).safeParse(terminal);
  if(!done.success)return denied;
  const sources=parsed.data.events.flatMap(event=>{const sentence=z.object({type:z.literal('sentence'),sources:z.array(source).max(100)}).safeParse(event);return sentence.success?sentence.data.sources:[];});
  const blocks:AlexaAnswerBlock[]=[];let valid=true;
@@ -22,5 +22,5 @@ export function readAlexaHistory(value:unknown):{alexaStatus?:AgentTerminal;alex
   if(links!==undefined&&!validAnswerLinks(text,links)){valid=false;break;}
   blocks.push({text,...(validAnswerLinks(text,links)?{links}:{})});
  }
- return {alexaStatus:done.data.status,alexaParts:done.data.parts as RequestPart[],alexaSources:sources as AlexaSource[],...(valid&&blocks.length?{alexaBlocks:blocks}:{}),sourcePatientId:done.data.patientId,porteUneIdentite:done.data.speechAllowed!==true};
+ return {alexaStatus:done.data.status,alexaParts:done.data.parts as RequestPart[],alexaSources:sources as AlexaSource[],...(valid&&blocks.length?{alexaBlocks:blocks}:{}),sourcePatientId:done.data.patientId,porteUneIdentite:done.data.porteIdentite!==false};
 }

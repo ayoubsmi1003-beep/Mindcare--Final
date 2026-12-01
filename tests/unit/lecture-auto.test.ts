@@ -44,9 +44,10 @@ describe("fautLireAuto", () => {
       fautLireAuto({ ...BASE, texte: "x".repeat(2001) }, { lectureAuto: true, dejaLu: false, conversationChargee: true }),
     ).toBe(true);
   });
-  it("lit les réponses complètes et garde les réponses partielles muettes", () => {
+  it("lit toute réponse, y compris incomplète (T2.6)", () => {
     const opts = { lectureAuto: true, dejaLu: false, conversationChargee: true } as const;
-    expect(fautLireAuto({ ...BASE, alexaStatus: "partial" }, opts)).toBe(false);
+    expect(fautLireAuto({ ...BASE, alexaStatus: "partial" }, opts)).toBe(true);
+    expect(fautLireAuto({ ...BASE, alexaStatus: "cancelled" }, opts)).toBe(false);
     expect(fautLireAuto({ ...BASE, alexaStatus: "needs_input" }, opts)).toBe(true);
     expect(fautLireAuto({ ...BASE, alexaStatus: "needs_confirmation" }, opts)).toBe(true);
     expect(fautLireAuto({ ...BASE, alexaStatus: "completed" }, opts)).toBe(true);

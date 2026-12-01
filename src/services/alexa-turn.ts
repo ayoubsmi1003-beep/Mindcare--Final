@@ -2,6 +2,7 @@ import { db } from "./db";
 import {validAnswerLinks,type AlexaAnswerBlock} from '@/shared/alexa/answer-links';
 import { abonnerPatientActif, patientActifCourant } from "./patient-actif";
 import { alexa } from "@/i18n/alexa";
+import { paroleDiscrete } from "@/shared/alexa/parole";
 import { validAlexaSources, alexaNavigationSchema, alexaProposalSchema, type AlexaProposal, type AlexaEvent, type AlexaNavigation, type AlexaSource } from "@/shared/alexa/turn";
 
 let conversation: string | null = null;
@@ -35,7 +36,7 @@ export async function ensureAlexaConversation(): Promise<string> {
   return conversationPending;
 }
 export interface AlexaContinuationProgress {kind:"application"|"analysis"|"document"|"notes"|"calendar"|"timeline";completedBatches:number;position:number}
-export interface AlexaTurnResult { texte: string; sources: AlexaSource[]; blocks?:AlexaAnswerBlock[]; patientId: string | null; limited: boolean; persiste: boolean; status?: import("@/shared/alexa/agent").AgentTerminal; parts?: import("@/shared/alexa/agent").RequestPart[]; speechAllowed?:boolean; navigation?: AlexaNavigation; proposal?:AlexaProposal; progress?:{completedBatches:number;complete:boolean} }
+export interface AlexaTurnResult { texte: string; sources: AlexaSource[]; blocks?:AlexaAnswerBlock[]; patientId: string | null; limited: boolean; persiste: boolean; status?: import("@/shared/alexa/agent").AgentTerminal; parts?: import("@/shared/alexa/agent").RequestPart[]; speechAllowed?:boolean; porteIdentite?:boolean; /** Ce que la voix doit dire, quand il diffère du texte affiché (consultation ouverte). */ parole?:string; navigation?: AlexaNavigation; proposal?:AlexaProposal; progress?:{completedBatches:number;complete:boolean} }
 export class AlexaTurnError extends Error {
   constructor(message: string, readonly partial: boolean) { super(message); this.name = "AlexaTurnError"; }
 }
@@ -51,7 +52,7 @@ async function sha256(value:string):Promise<string|null>{
 function alexaContinuationStorage():Storage|null{
   try{return typeof window==="undefined"?null:window.sessionStorage;}catch{return null;}
 }
-export async function envoyerTourAlexa(text: string, signal?: AbortSignal, callbacks: { onSentence?: (text: string) => void; onStage?: (stage: string) => void; onProgress?: (progress:AlexaContinuationProgress,complete:boolean) => void; clientTurnId?:string } = {}): Promise<AlexaTurnResult> {
+export async function envoyerTourAlexa(text: string, signal?: AbortSignal, callbacks: { onSentence?: (text: string) => void; /** Chaque phrase dès son arrivée, pour la lire sans attendre la fin (jamais pendant une consultation). */ onPhrase?: (text: string) => void; onStage?: (stage: string) => void; onProgress?: (progress:AlexaContinuationProgress,complete:boolean) => void; clientTurnId?:string } = {}): Promise<AlexaTurnResult> {
   signal?.throwIfAborted();
   const page = typeof window === "undefined" ? "" : window.location.pathname;
   const activePatient = patientActifCourant()?.id ?? null;
@@ -82,7 +83,7 @@ export async function envoyerTourAlexa(text: string, signal?: AbortSignal, callb
     }catch{continuationToken=undefined;}
   }
   let combinedAnswer="",limited=true,persiste=true,sourcePatientId:string|null=null;
-  let navigation:AlexaNavigation|undefined,proposal:AlexaProposal|undefined,status:AlexaTurnResult["status"],parts:AlexaTurnResult["parts"],speechAllowed=false;
+  let navigation:AlexaNavigation|undefined,proposal:AlexaProposal|undefined,status:AlexaTurnResult["status"],parts:AlexaTurnResult["parts"],speechAllowed=false,porteIdentite=false;
   let finalProgress:AlexaTurnResult["progress"];
   const allSources:AlexaSource[]=[],allBlocks:AlexaAnswerBlock[]=[],seenTokens=new Set<string>();
   let batchNumber=0;
@@ -112,6 +113,7 @@ export async function envoyerTourAlexa(text: string, signal?: AbortSignal, callb
             if(!validAlexaSources(raw.sources)||raw.links!==undefined&&!validAnswerLinks(raw.text,raw.links))throw new Error(alexa.format);
             batchBlocks.push({text:raw.text,...(raw.links?{links:raw.links}:{})});batchAnswer+=`${batchAnswer?"\n":""}${raw.text}`;
             if(batchAnswer.length>64_000)throw new Error(alexa.format);batchSources.push(...raw.sources);
+            if(!consultationId)callbacks.onPhrase?.(raw.text);
           }else if(raw.type==="proposal"){
             if(batchProposal)throw new Error(alexa.format);const parsed=alexaProposalSchema.safeParse({tool:raw.tool,args:raw.args,...(raw.actionId?{actionId:raw.actionId}:{})});
             if(!parsed.success)throw new Error(alexa.format);batchProposal=parsed.data;
@@ -128,7 +130,7 @@ export async function envoyerTourAlexa(text: string, signal?: AbortSignal, callb
             }
             if(raw.progress!==undefined){if(!Number.isSafeInteger(raw.progress.completedBatches)||raw.progress.completedBatches<1||typeof raw.progress.complete!=="boolean")throw new Error(alexa.format);batchProgress=raw.progress;}
             if(nextContinuation&&batchProgress&&(batchProgress.complete||batchProgress.completedBatches!==nextContinuation.progress.completedBatches))throw new Error(alexa.format);
-            batchStatus=raw.status;batchParts=raw.parts;batchSpeechAllowed=raw.speechAllowed===true;batchDone=true;batchLimited=raw.limited;batchPersiste=raw.persiste===true;
+            batchStatus=raw.status;batchParts=raw.parts;batchSpeechAllowed=raw.speechAllowed===true;porteIdentite||=raw.porteIdentite!==false;batchDone=true;batchLimited=raw.limited;batchPersiste=raw.persiste===true;
             batchPatientId=raw.patientId;batchReplacePatient=raw.patientScope!=="preserve";
           }
         }
@@ -159,5 +161,5 @@ export async function envoyerTourAlexa(text: string, signal?: AbortSignal, callb
   checkScope();
   const sourceMap=new Map<string,AlexaSource>();for(const source of allSources)sourceMap.set(JSON.stringify([source.type,source.id,source.version]),source);
   callbacks.onSentence?.(combinedAnswer);
-  return {texte:combinedAnswer,sources:[...sourceMap.values()],blocks:allBlocks,patientId:sourcePatientId,limited,persiste,...(status?{status}:{}),...(parts?{parts}:{}),speechAllowed:batchNumber>1?false:speechAllowed,...(navigation?{navigation}:{}),...(proposal?{proposal}:{}),...(finalProgress?{progress:finalProgress}:{})};
+  return {texte:combinedAnswer,sources:[...sourceMap.values()],blocks:allBlocks,patientId:sourcePatientId,limited,persiste,...(status?{status}:{}),...(parts?{parts}:{}),speechAllowed,porteIdentite,...(consultationId?{parole:paroleDiscrete(allBlocks,[...sourceMap.values()],porteIdentite)}:{}),...(navigation?{navigation}:{}),...(proposal?{proposal}:{}),...(finalProgress?{progress:finalProgress}:{})};
 }

@@ -153,12 +153,13 @@ const loop = creerBoucleVoixLocale({
     return {texte:result.data.texte,utteranceId};
   },
   repondre: async (text, signal, onSentence,clientTurnId) => {
-    const result=await envoyerTourAlexa(text,signal,{onSentence,clientTurnId});signal.throwIfAborted();
+    const result=await envoyerTourAlexa(text,signal,{onPhrase:onSentence,clientTurnId});signal.throwIfAborted();
     if(result.proposal)for(const handler of proposalSubscribers){signal.throwIfAborted();await handler(result.proposal,text,result.patientId,signal);}
     return result;
   },
   navigate: navigateAlexa,
   speechLimitNotice: text => dialogue(planRequest(text, null).language).speechLimit,
+  noticePartielle: () => alexa.voixPartielle,
   speechWithheldNotice: text => dialogue(planRequest(text, null).language).speechWithheld,
   noticeIncompris: () => alexa.voixIncompris,
   lire: lireLocalement,

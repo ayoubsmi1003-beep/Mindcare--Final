@@ -43,6 +43,11 @@ export const alexa = {
   voixSuivi: "Je vous écoute. Parlez sans dire Alexa.",
   vagueEcoute: "Écoute en cours",
   voixPreparation: "Ouverture du microphone…",
+  voixPartielle: "Je n’ai pas pu tout terminer.",
+  // Consultation ouverte : la voix ne nomme pas les autres patients (l'écran les montre).
+  unPatient: "le patient",
+  detailEcran: "Le détail est affiché à l’écran.",
+  parolePrivee: "La réponse est affichée à l’écran.",
   voixEcoutePreparation: "Microphone actif, parlez. La voix finit de se préparer.",
   voixVeille: "Mains-libres en veille. Dites « Alexa » pour me réveiller.",
   voixLocalePrete: "Voix locale prête.",

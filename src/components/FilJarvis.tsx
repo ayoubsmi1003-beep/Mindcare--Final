@@ -25,6 +25,7 @@ import { marquerTourLu, type EtatConversationPublique } from "@/services/convers
 import {
   definirPreferenceLectureAuto,
   lirePreferenceLectureAuto,
+  texteALire,
 } from "@/services/lecture-auto";
 import {
   abonnerLecture,
@@ -277,7 +278,7 @@ export function FilJarvis({
               {lisible && (
                 <button
                   type="button"
-                  onClick={() => void relire(tour.id, tour.texte, tour.porteUneIdentite === true)}
+                  onClick={() => void relire(tour.id, texteALire(tour), tour.porteUneIdentite === true)}
                   aria-label={enLecture ? fr.jarvis.flux.stopLecture : fr.jarvis.flux.relire}
                   title={enLecture ? fr.jarvis.flux.stopLecture : fr.jarvis.flux.relire}
                   aria-pressed={enLecture}

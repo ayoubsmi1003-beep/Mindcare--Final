@@ -99,9 +99,10 @@ describe("a sequence goes through whole turns", () => {
     expect(done.status).not.toBe("completed");
   });
 
-  it("doesn't allow speech when a goal may not be spoken", async () => {
+  it("speaks a partly failed sequence too (T2.6)", async () => {
     const { done } = await run("Quels traitements à revoir ? Puis montre mes statistiques", () => null);
-    expect(done.speechAllowed).toBe(false);
+    expect(done.status).not.toBe("completed");
+    expect(done.speechAllowed).toBe(true);
   });
 
   it("doesn't run later goals after one asks a question", async () => {

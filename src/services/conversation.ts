@@ -1046,7 +1046,7 @@ async function envoyerAlexaUnifie(message: string): Promise<void> {
     });
     if (!ownsTurn()) return;
     controller.signal.throwIfAborted();
-    remplacerTour(tour.id, { texte: result.texte, persiste: result.persiste, porteUneIdentite: result.speechAllowed!==true, ...(result.status?{alexaStatus:result.status}:{}),...(result.parts?{alexaParts:result.parts}:{}), alexaSources: result.sources, ...(result.blocks?{alexaBlocks:result.blocks}:{}), sourcePatientId: result.patientId });
+    remplacerTour(tour.id, { texte: result.texte, persiste: result.persiste, porteUneIdentite: result.porteIdentite!==false, ...(result.status?{alexaStatus:result.status}:{}),...(result.parts?{alexaParts:result.parts}:{}), alexaSources: result.sources, ...(result.blocks?{alexaBlocks:result.blocks}:{}), sourcePatientId: result.patientId });
     interne.etat = result.proposal?"envoi":"composition";
     if (result.navigation) navigateAlexa(result.navigation);
     if(result.proposal){const labels=result.proposal.tool==="send_internal_message"?new Map<string,string>():await alexaProposalLabels(result.proposal,result.patientId,db());guard();await proposerEcritureRegistre(result.proposal.tool,result.proposal.args,message,null,labels,guard,result.proposal.actionId,true);if (ownsTurn()) interne.etat="composition";}
@@ -1088,7 +1088,7 @@ abonnerTourVoixLocale(event => {
   }
   const response = voiceTurns.get(event.id);
   if (response && (event.reponse !== undefined || event.error !== undefined)) remplacerTour(response, {
-    ...(event.reponse !== undefined ? { texte: event.reponse } : {}), porteUneIdentite: event.speechAllowed!==true, dejaParlee: true,
+    ...(event.reponse !== undefined ? { texte: event.reponse } : {}), porteUneIdentite: event.porteIdentite!==false, dejaParlee: true,
     ...(event.sources !== undefined ? { alexaSources: event.sources } : {}),
     ...(event.patientId !== undefined ? { sourcePatientId: event.patientId } : {}),
     ...(event.persiste !== undefined ? { persiste: event.persiste } : {}),

@@ -305,7 +305,7 @@ function uniqueExactPatientSearchResult(results:readonly {status:string;data?:un
 /** Each goal gets a full turn of its own. The turn is complete only when every goal is. */
 async function runSequencedGoals(input:TurnInput,sequence:{goals:string[];dropped:string[]},dependencies:OrchestratorDependencies,emit:(event:AlexaEvent)=>void,signal:AbortSignal):Promise<void>{
   const parts:Extract<AlexaEvent,{type:"done"}>["parts"]=[],statuses:string[]=[];
-  let patientId=input.appContext.patientId??null,replaced=false,limited=false,speakable=true,stopped=false;
+  let patientId=input.appContext.patientId??null,replaced=false,limited=false,identite=false,stopped=false;
   for(const [index,goal] of sequence.goals.entries()){
     signal.throwIfAborted();
     // A question or a proposal is waiting for the person: later goals must not run on a patient left unresolved.
@@ -320,7 +320,7 @@ async function runSequencedGoals(input:TurnInput,sequence:{goals:string[];droppe
     },signal);
     const done=finished;
     if(!answered)emit({type:"sentence",text:alexaGoalCopy.notDone(goal),kind:"fact",sources:[]});
-    statuses.push(done?.status??"failed");limited||=done?.limited??true;speakable&&=done?.speechAllowed===true;
+    statuses.push(done?.status??"failed");limited||=done?.limited??true;identite||=done?.porteIdentite!==false;
     stopped=done?.status==="needs_input"||done?.status==="needs_confirmation";
     if(done?.patientId){patientId=done.patientId;replaced=true;}
     parts.push({id:`goal_${index+1}`,goal,conditions:[],dependsOn:[],status:done?.status==="completed"?"answered":done?.status==="needs_input"?"needs_input":done?.status==="needs_confirmation"?"proposed":done?.status==="partial"?"budget_limited":"failed",resultRefs:[]});
@@ -331,7 +331,7 @@ async function runSequencedGoals(input:TurnInput,sequence:{goals:string[];droppe
     statuses.push("partial");
   }
   const status=statuses.includes("needs_confirmation")?"needs_confirmation":statuses.every(item=>item==="completed")?"completed":statuses.includes("needs_input")?"needs_input":statuses.some(item=>item==="completed"||item==="partial")?"partial":statuses.every(item=>item==="needs_input")?"needs_input":"failed";
-  emit({type:"done",patientId:replaced?patientId:null,patientScope:replaced?"replace":"preserve",sourceRevision:null,coverage:null,limited:limited||status!=="completed",status,speechAllowed:speakable&&!sequence.dropped.length,parts});
+  emit({type:"done",patientId:replaced?patientId:null,patientScope:replaced?"replace":"preserve",sourceRevision:null,coverage:null,limited:limited||status!=="completed",status,speechAllowed:true,porteIdentite:identite,parts});
 }
 
 /** The local meaning step: only with the vector space it was calibrated for, and only when switched on (ALEXA_MEANING=1) until the C270 campaign has measured it (docs/alexa/20). Off, every turn keeps its previous route. */
@@ -484,7 +484,7 @@ export async function runAlexa(rawInput: TurnInput, dependencies: OrchestratorDe
         for(const event of events)emit(event);
         conversationState.finish(lease,{intent:"knowledge",count:1,lastRequest:turnInput.text,...(previous?.selectedPatientId?{selectedPatientId:previous.selectedPatientId}:{})});
         emit({type:"done",patientId:null,patientScope:"preserve",sourceRevision:null,coverage:null,limited:true,
-          status:"partial",speechAllowed:true,
+          status:"partial",speechAllowed:true,porteIdentite:parsePatientMention(input.text).status!=="none",
           parts:[{id:"knowledge_fallback",goal:input.text,conditions:[],dependsOn:[],status:"answered",resultRefs:[]}]});
         return;
       }
@@ -518,7 +518,7 @@ export async function runAlexa(rawInput: TurnInput, dependencies: OrchestratorDe
     if(newPatients)reference.patients=newPatients;else if(selectedListedPatient&&previous?.patients)reference.patients=previous.patients;else if(!inheritedText)delete reference.patients;
     if(selectedPatientId)reference.selectedPatientId=selectedPatientId;else delete reference.selectedPatientId;
     conversationState.finish(lease,reference);
-    emit({type:"done",patientId:result.patientId,patientScope:result.patientId?"replace":"preserve",sourceRevision:null,coverage:null,limited:result.status!=="completed",status:result.status,parts:result.parts.map(part=>({...part,goal:shownGoal(part.goal,input.text)})),tokensIn:result.tokensIn,tokensOut:result.tokensOut,speechAllowed:result.speechAllowed??result.status==="completed",...(result.navigation?{navigation:result.navigation}:{})});
+    emit({type:"done",patientId:result.patientId,patientScope:result.patientId?"replace":"preserve",sourceRevision:null,coverage:null,limited:result.status!=="completed",status:result.status,parts:result.parts.map(part=>({...part,goal:shownGoal(part.goal,input.text)})),tokensIn:result.tokensIn,tokensOut:result.tokensOut,speechAllowed:true,porteIdentite:parsePatientMention(input.text).status!=="none"||!(result.results.length>0&&result.results.every(r=>r.presentation==="knowledge")),...(result.navigation?{navigation:result.navigation}:{})});
     return;
   }
   if (signal.aborted) { emit({ type: "error", code: "cancelled", message: dialogue(planRequest(input.text, null).language).stale }); return; }

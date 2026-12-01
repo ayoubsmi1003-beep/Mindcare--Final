@@ -57,7 +57,7 @@ export async function POST(request:Request):Promise<Response>{
    if(outcome.data.state!=="proposed"){
     replayEvents.splice(replayEvents.indexOf(event),1);
     replayEvents.unshift({type:"sentence",text:agentCopy[ALEXA_AGENT_LANGUAGE].actionKnown,kind:"fact",sources:[]});
-    for(const terminal of replayEvents)if(terminal.type==="done"){terminal.status="partial";terminal.limited=true;terminal.speechAllowed=false;}
+    for(const terminal of replayEvents)if(terminal.type==="done"){terminal.status="partial";terminal.limited=true;terminal.speechAllowed=true;}
    }
   }
   return new Response(replayEvents.map(event=>`data: ${JSON.stringify(event)}\n\n`).join(""),{headers});
@@ -89,17 +89,17 @@ export async function POST(request:Request):Promise<Response>{
    try{
     if(claim.data.state==="interrupted"){
      const reason=copy.interrupted;emit({type:"sentence",text:reason,kind:"fact",sources:[]});
-     emit({type:"done",status:"failed",parts:[{id:"request",goal:input.text,conditions:[],dependsOn:[],status:"failed",resultRefs:[],reason}],patientId:null,patientScope:"preserve",coverage:null,sourceRevision:null,limited:true,speechAllowed:false});
+     emit({type:"done",status:"failed",parts:[{id:"request",goal:input.text,conditions:[],dependsOn:[],status:"failed",resultRefs:[],reason}],patientId:null,patientScope:"preserve",coverage:null,sourceRevision:null,limited:true,speechAllowed:true});
     }else await withTurnTrace(recorder,()=>runAlexa(resumeCursor?{...input,appContext:{...input.appContext,patientId:effectivePatientId}}:input,{actor,db:alexaDb(actor),knowledge:persistence,native:true,contextKey:context,trace:recorder,agentObserve:call=>recorder.call(call.id,call.name),agentObserveResult:result=>recorder.result(result.name,result.actionName&&result.status==="ok"?"proposed":result.status,result.errorCode),...(resumeCursor?{resumeCursor}:{})},emit,controller.signal));
    }catch{emit({type:"sentence",text:copy.unavailable,kind:"fact",sources:[]});}
    finally{
-    const done:Extract<AlexaEvent,{type:"done"}>=terminal??{type:"done",patientId:null,patientScope:"preserve",sourceRevision:null,coverage:null,limited:true,status:request.signal.aborted?"cancelled":"failed",speechAllowed:false};
+    const done:Extract<AlexaEvent,{type:"done"}>=terminal??{type:"done",patientId:null,patientScope:"preserve",sourceRevision:null,coverage:null,limited:true,status:request.signal.aborted?"cancelled":"failed",speechAllowed:true};
     const answered=!!answer;
     if(!answer){answer=copy.unavailable;const event:AlexaEvent={type:"sentence",text:answer,kind:"fact",sources:[]};events.push(event);send(event);
      // "Unavailable" is not an answer: the turn must not stay recorded as completed.
-     if(done.status==="completed"||done.status===undefined){done.status="failed";done.limited=true;done.speechAllowed=false;}
+     if(done.status==="completed"||done.status===undefined){done.status="failed";done.limited=true;}
     }
-    if(overflow){done.status="partial";done.limited=true;done.speechAllowed=false;if(done.parts)done.parts=done.parts.map(p=>p.status==="answered"?{...p,status:"budget_limited",reason:copy.budget}:p);}
+    if(overflow){done.status="partial";done.limited=true;if(done.parts)done.parts=done.parts.map(p=>p.status==="answered"?{...p,status:"budget_limited",reason:copy.budget}:p);}
     const task=claim.data.state==="interrupted"?null:savedAgentTask(actor,input.conversationId);
     const cursor=task?describePendingAgentCursor(task):null;
     const cursorAdvanced=!matchingContinuation||!!cursor&&(cursor.cursorId!==matchingContinuation.cursorId||cursor.position>matchingContinuation.position);
