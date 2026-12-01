@@ -208,7 +208,53 @@ Legend for every task: **Goal · Files · Steps · Reuse · Proof (command → e
 | 9 | Qwen3 0.6B evaluation | T4.3: 8/12 intents, p50 16.5 s in app | done; now fallback only |
 | 10 | 500+ utterance benchmark with component metrics | 555 campaign (answer vs SQL truth) | GAP: no plan-level gold, ASR errors, multi-intent set |
 
-Open decisions are the ten questions put to the owner on 2026-12-01 (second round); no new phase starts before they are answered.
+## Final decisions of 2026-12-01 (round 2) and roadmap R0-R8
+
+These override the older tasks where they differ. Nothing below is built until the owner approves this section.
+
+### Decisions
+1. **Memory: server-process, no migration.** Migration 238 is withdrawn (R0). Key = authenticated user id + conversation id; TTL 8 h after the last turn; hard cap 500 conversations (oldest evicted).
+2. **Parsing: classifier + deterministic TypeScript extraction.** Qwen is never in the primary path.
+3. **Qwen3 0.6B: fallback only.** One controlled benchmark of a larger model on the doctor's i7 (the owner runs one script); adopted only for a measured gain (at least +10 points intent accuracy, p50 at most 8 s).
+4. **v1 word lists reused for details** (filters, states, periods); no sentence-level phrase routing in v2. v1 is retired only after the acceptance gate (T10, on the owner's go).
+5. **Multi-intent:** split into clauses, classify each, run up to 3 independent reads in order, one composed answer; dependent clauses resolve through the conversation context.
+6. **Risk-based confidence**, calibrated on the benchmark. Tiers: aggregates and agenda (lenient); one patient's record (strict); patient identity and actions (strictest, actions always proposed and confirmed).
+7. **Clarification:** offer the two closest readings, at most once per turn; never guess a patient; after a second miss, say plainly that Alexa did not understand.
+8. **Speech recovery:** fuzzy and phonetic patient matching through the existing search gate; medication names normalised against the existing medication catalogue; Parakeet benchmarked and adopted only after it beats Whisper on accuracy and latency and passes Windows packaging. Whisper stays until then.
+9. **Evaluation:** sealed 555 untouched; a new benchmark of at least 500 synthetic utterances with gold plans, speech-error, multi-intent and follow-up cases; component metrics and hallucination tracking.
+10. **Answers:** varied French lead-ins and variants; every name, number and fact comes from a gate result; no generated clinical or financial fact.
+
+Constants: French only; local only (rule 1); existing RLS, gates and audit untouched; no free-form SQL; actions = propose, doctor confirms, execute, verify.
+
+### Server memory: what it costs, and the rules that keep it safe
+- **Restart trade-off.** A server restart, crash or update empties the memory. The next question that needs a reference (it, the second one, among them, the rest) then gets "De quel patient parlez-vous ?" and works again from there. Nothing wrong is ever answered; only the follow-up context of that conversation is lost.
+- **Isolation.** The key is `userId:conversationId`; the user id comes from the authenticated session on the server, never from the request body. A conversation id that belongs to another user finds nothing. The store is one `globalThis` singleton (same pattern as `local-model.ts`) so every route shares it.
+- **Expiry.** TTL 8 h after the last turn, checked on every read; entries are removed on logout and when the session's role or practitioner changes; 500-entry cap.
+- **Content.** Only what v2 already keeps (focus patient id, list ids, last plan, rest lines). It never reaches the model, the logs (codes only) or the client.
+- **Not shared** between the two PCs (each runs its own server process).
+
+### Roadmap
+| Phase | Work | Depends on | Acceptance (measured, reported as numbers) |
+|---|---|---|---|
+| R0 | Withdraw migration 238 (file, engine read, checkpoint); in-process memory store | - | tests: user A never reads user B, other conversation empty, TTL, cap, logout; the server starts on a database without 238; no `get_alexa_conversation_memory` call remains |
+| R1 | Benchmark first: at least 500 synthetic utterances with gold plans: 200 paraphrases, 80 follow-ups and corrections, 50 ambiguous, 70 speech-error, 60 multi-intent, 40 out-of-scope or unsafe. Component scorer | R0 | file and scorer committed; zero overlap with training examples and with the 555 (automatic check); baseline measured for intent, entities, context, tool, hallucination, latency |
+| R2 | Router and slots: add routes the benchmark shows missing; take v1 word lists for details; risk-tier thresholds from the benchmark | R1 | intent at least 90 % on paraphrases; trusted answers at least 95 % right for aggregates, 98 % for patient record, 99.5 % for identity and actions |
+| R3 | Clarification: two closest readings, once per turn; second miss message | R2 | every ambiguous-identity case asks; 0 guessed identities; 100 % of ambiguous cases ask or answer correctly |
+| R4 | Multi-intent: clause split, up to 3 reads, composed answer, dependencies through context | R2 | split correct at least 90 % on the 60 cases; each clause as accurate as single questions; total latency at most clauses x single |
+| R5 | Speech recovery: phonetic patient matching, medication catalogue normalisation; Parakeet packaging and gate | R1 | at least 80 % of corrupted names resolved or asked, 0 wrong patient chosen silently; at least 90 % of corrupted drug names fixed; Parakeet adopted only if WER no worse than Whisper, p95 at most 3 s, `pnpm voix:verifier` and the fake-microphone test pass |
+| R6 | Answers: variants and lead-ins, fact provenance check | R2 | 0 facts in answers that are not in a gate result, over the whole benchmark; at least 3 variants per answer type |
+| R7 | Gate: dev 357 + benchmark; then sealed 555 once | R2-R6 | at least 80 % sealed (existing gate); intent at least 90 %; hallucination 0; classified answers p50 at most 2 s, fallback p95 at most 20 s; only then does the `ALEXA_ENGINE` default change |
+| R8 | Build, update both PCs (no database change needed), doctor's i7 benchmark by the owner | R7 | `pnpm build:desktop` and `verifier:paquet` pass; the installed server starts on the unchanged database |
+
+Order: R0, R1, R2, R3, R4, R5 (in parallel with R4), R6, R7, R8.
+
+### Remaining risks and decisions for the owner
+1. **Deleting migration 238.** It is applied on `mindcare` (with a backup) and `mindcare_eval`, never shipped. I would delete the file and leave the unused function in those two databases. Needed so installed PCs, which refuse to start on a missing migration, keep starting. Confirm.
+2. **Synthetic benchmark bias.** I write both the training examples and the benchmark; scores will be optimistic. Mitigation: separate files, automatic overlap check, the untouched sealed 555 as the real judge. Optional: 30-50 real questions from the doctor (no names) would be the best correction.
+3. **General questions** (not about patients or books) are answered by Qwen 0.6B through the existing restricted gateway. Keep (default) or switch off for clinical safety?
+4. **Qwen fallback latency** (16 s p50 on the i3) will be heard whenever the classifier is unsure; the doctor is told Alexa is thinking.
+5. **The package just built** includes migration 238; it is used only for the exam. The delivery build comes after R0.
+
 
 ### Phase 0: Set up, measure, reproduce (no behaviour change except T0.8)
 
