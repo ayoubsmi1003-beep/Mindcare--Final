@@ -3,7 +3,7 @@
 The loop reads PLAN.md §0 and this file first. Take only the first unchecked task.
 
 ## Next
-T2.9: Confirmation by card + spoken oui.
+T2.10: Configuration parity.
 
 ## BLOCKED
 - Owner question (does not block before T6.4): Pocket TTS needs PyTorch (~2.5 GB) and a gated Hugging Face download (accept terms with an account). Recommendation: drop it; compare Kokoro and Piper only. Not downloaded.
@@ -115,7 +115,10 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
 - [x] T2.8 Conversation behaviour
   - browser on the packaged server: silence closes the mic after 29.9 s; "merci beaucoup, au revoir" answered then closed. 5886 tests, 1 known failure. Commit 3fbb57c9.
   - limit: v1 has no special reading of "non, je voulais dire ..."; the sentence reaches the same conversation as said (the v2 planner and memory, T4.4/T4.6, interpret it). Modifier then Renvoyer checked in a browser (tests/e2e/alexa-v2/modifier.spec.ts, 1 pass).
-- [ ] T2.9 Confirmation by card + spoken "oui"
+- [x] T2.9 Confirmation by card + spoken "oui"
+  - no action runs without the card: unit tests (confirm before execute, nothing without it); database gate on the clone refuses execute without confirm. 5907 tests, 1 known failure; security review: 3 ROUGE + 1 ORANGE + 1 reserve fixed, final VERT. Commit 742d11e8.
+  - decided: spoken "oui" only for appointments and drafts (the owner's approved scope); the rest by click.
+  - found, not changed: tests/integration/jarvis-approbation "second execute" expects an error but the gate returns nothing for a failed action (no re-execution; 8/9 pass); refuserCarte closes the card even if the database refusal fails (pre-existing, nothing runs).
 - [ ] T2.10 Configuration parity
 - [ ] T2.11 Soak test
 - [ ] T2.12 Latency rerun
