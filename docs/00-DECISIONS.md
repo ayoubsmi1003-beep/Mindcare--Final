@@ -1297,6 +1297,24 @@ Les deux ont le mot de passe `admin`. Le propriétaire lève, **pour ces deux co
 
 ---
 
+### ADR-045 — Alexa v2 : plans typés sur les portes auditées, profils, commutateur
+**Date.** 2026-12-01. **Statut.** ACTIVE. Plan détaillé : `docs/alexa/v2/PLAN.md` §2 et phase 4. (ADR-043 et ADR-044 sont réservés par ce plan.)
+
+**Décision.**
+- Un petit modèle local résident (~1B sur CPU) transforme la question en un **plan typé** (Zod, `json_schema`). Il n'écrit jamais de SQL et ne lit jamais la base.
+- Le plan s'exécute uniquement par des lecteurs typés qui appellent les **portes SQL existantes** : la RLS décide, la lecture est journalisée (règles 4 et 6).
+- Tout identifiant patient vient de la page, de la mémoire de conversation, des résultats du tour ou d'un nom présent dans la question et résolu par une porte.
+- Toute valeur dite ou affichée vient d'un résultat. Les actions gardent carte et confirmation (règle 7).
+- Rien ne quitte la machine : aucun modèle cloud.
+
+**Profils.** `cabinet-cpu` (actuel) et `cabinet-gpu` (configuré, non vérifié), `src/server/alexa/profils.ts`, forcés par `ALEXA_PROFILE`.
+
+**Commutateur.** `ALEXA_ENGINE=v1|v2`, défaut `v1` jusqu'au seuil de T4.12. v1 n'est supprimé qu'en T10.1, sur accord explicite du propriétaire.
+
+**Écarté.** Réparer les règles de v1 (chaque formulation exige une règle) ; texte-vers-SQL libre (contourne portes et RLS) ; planificateur 3–4B sur CPU (~30 s par question) ; API cloud.
+
+---
+
 ## M08 HUMAN DECISION GATE — Taylor 2021 (ouvert, en attente de décisions humaines)
 
 **Date.** 2026-09-26. **Statut.** GATE OUVERT — aucune décision D1–D8 n'est enregistrée ci-dessous ; aucune n'est présumée.
