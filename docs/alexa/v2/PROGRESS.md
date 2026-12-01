@@ -9,6 +9,8 @@ Decided: skip T2.12 (measurement only) and T3.x (update path: the doctor install
 See PLAN.md « Owner changes of 2026-12-01 ». Migration 238 applied to `mindcare` (backup first:
 `E:\MindCare\backups\mindcare-avant-238.dump`, 369 MB, 214 -> 215 migrations, 1558 patients unchanged).
 
+## Round 3 (2026-12-01): see PLAN.md « Round 3 ». Architecture: hybrid, classifier + TypeScript primary, Qwen fallback. T4.6 and 238 kept; T5.1-T5.8 kept; Phase 3 / ADR-043 DEFERRED with owner approval; no real-microphone tests, no soak; only the 555 campaign. Done today: router (77 % on 43 unseen wordings), slots, STT measured (Parakeet 28.4 % WER 1.6 s vs Whisper 31.2 % 11.7 s), TTS measured (no candidate passes: keep Kokoro), book passages as written in v2, package built. Next: E1 measure.
+
 ## Next
 T6 (voice), then T7. T4.11 and T4.12 are not done; v2 stays off by default.
 

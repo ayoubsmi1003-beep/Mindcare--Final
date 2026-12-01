@@ -210,7 +210,7 @@ Legend for every task: **Goal · Files · Steps · Reuse · Proof (command → e
 
 ## Final decisions of 2026-12-01 (round 2) and roadmap R0-R8
 
-These override the older tasks where they differ. Nothing below is built until the owner approves this section.
+Superseded in part by « Round 3 » below: R0 (withdraw migration 238) and R1 (new 500-utterance benchmark) are withdrawn.
 
 ### Decisions
 1. **Memory: server-process, no migration.** Migration 238 is withdrawn (R0). Key = authenticated user id + conversation id; TTL 8 h after the last turn; hard cap 500 conversations (oldest evicted).
@@ -255,6 +255,54 @@ Order: R0, R1, R2, R3, R4, R5 (in parallel with R4), R6, R7, R8.
 4. **Qwen fallback latency** (16 s p50 on the i3) will be heard whenever the classifier is unsure; the doctor is told Alexa is thinking.
 5. **The package just built** includes migration 238; it is used only for the exam. The delivery build comes after R0.
 
+
+## Round 3 (authoritative, 2026-12-01): architecture comparison and scope
+
+### Classifier + TypeScript (A) against an LLM planner (B): evidence in this repository
+| Criterion | A: e5 classifier + TypeScript | B: Qwen3 0.6B planner | Source |
+|---|---|---|---|
+| Accuracy, new wordings | 33 of 43 hard unseen wordings (77 %); trusted answers 17 of 18 | 8 of 12 intents, whole plans worse; MiniCPM 4 of 8; Qwen3 1.7B 8 of 12; Granite 3 of 12; LFM 2 of 12 | `measures/`, router training run, T4.3 |
+| Latency, i3 (cabinet is about 2x faster, unmeasured) | about 0.14 s e5 query (T0.10) + code | 7-8 s with 4 threads, 16.5 s p50 / 29 s worst in the app's own flags | T0.10, T4.3 |
+| RAM / CPU | e5-base is already resident for the books; classifier = 0.2 MB of weights | second resident model (Qwen about 0.5 GB), CPU at 100 % for 10-30 s per turn | package, T0.10 |
+| Determinism, hallucination | same input, same plan; unread words are asked about; gates unchanged | sampled text; wrong intent or invented filter possible; needs retries | code |
+| Patient names | code + existing search gate (identical in both) | the model copies names and can mangle them | `resolve.ts` |
+| Multi-intent, dependencies | clause split in code (to build) | no evidence at 0.6B | none measured |
+| Ambiguity | top-2 routes are available from the classifier (to build) | one answer, no calibrated confidence | `router.ts` |
+| Algerian French, Arabic, Darija | not measured; examples can be added in minutes; e5 is multilingual | not measured; a 0.6B model is weak outside French/English | **not measured** |
+| Maintenance | add examples, retrain in 2 min, unit tests | prompt edits, behaviour drifts with each | repo |
+| Integration | already wired (`engine.ts`) | already wired as fallback | repo |
+| Operating cost | none (local) | none (local), but the slow turns | - |
+
+**Decision: hybrid, A as the primary path.** Classifier = which kind of question (per clause); TypeScript = names, periods, states, filters, ordinals, pronouns, multi-intent split; the two best routes = ambiguity question; Qwen = only when the classifier is unsure or words stayed unread, and only to propose a plan that must pass the same validators; a second miss = ask the doctor. B alone fails on the measured accuracy and latency of this hardware. The two are not built twice: B is the existing fallback, and one switch (`ALEXA_ROUTER=off`) runs it alone on a 60-turn dev subset so the comparison is measured on the same exam, not argued.
+
+Arabic and Darija: the owner's round 2 said French only. Treated as out of scope unless the owner says otherwise; Algerian French vocabulary is added to the examples.
+
+### Task status after round 3
+- **Kept:** T4.6 and migration 238 (in place; memory stays in the database). T5.3, T5.4, T5.5, T5.6. T7. T4.11, T4.12.
+- **Kept because T5.3-T5.6 need them:** T5.1 (baseline), T5.2 (re-chunk on the clone only, never on `mindcare`), T5.8 (report). T5.7 (apply to `mindcare`) comes last, only with a verified backup of the knowledge tables.
+- **Withdrawn:** R0 (withdraw 238), R1 (new 500-utterance benchmark). The only benchmark is the existing 555 campaign (dev 357 open, sealed intact, never edited).
+- **Deferred with explicit owner approval (2026-12-01):** Phase 3 / ADR-043 (Windows DPAPI migration credential and in-place update path).
+- **Removed:** every real-microphone test (T2.12, T6.3 turn detection, T9.2 manual voice checklist, the live part of T6.6) and every soak (T2.11, T8.3). Voice is checked with synthetic speech, fixtures and the fake-microphone browser test only.
+- **Security:** no new work; existing RLS, gates, audit, confirmation and patient-selection protections are untouched.
+
+### Execution order
+1. E1 Measure: run the dev set on the built package with the chosen architecture; run the LLM-only switch on a 60-turn subset; report both.
+2. E2 Improve from the dev failures (T4.11, at most 6 iterations): examples, slots, risk thresholds, v1 word lists for details.
+3. E3 Clarification (two closest routes, once per turn), multi-intent (up to 3 clauses), phonetic patient names and drug-name normalisation.
+4. E4 Answer variants with provenance.
+5. E5 Books: T5.1, T5.2 (clone), T5.3, T5.4, T5.5, T5.6, T5.8, then T5.7.
+6. E6 Voice, synthetic only: Parakeet into the worker behind the plan's gate, T6.5, T6.6 with the fake microphone.
+7. E7 T7 failure log.
+8. E8 T4.12 gate (sealed once), T8 final build and verification, T9 guides, delivery.
+
+### Genuine blockers and assumptions
+1. **Delivery to installed PCs.** With ADR-043 skipped there is no in-place way to apply migration 238 to an installed cluster (its superuser password is not stored; the installed server refuses to start on a missing migration). Delivery therefore follows the earlier route: a package with a fresh snapshot (it contains 238), the old data folder kept aside as `.ancien-<date>`. The owner must confirm no real data newer than the snapshot exists on the doctor's PC at install time.
+2. **Book indexing time.** About 14 h (e5 at 512 tokens) to 41 h (BGE-M3) for the whole corpus on this PC. T5.3 is measured on a sample (the dev book turns' books plus distractors) in the background; the full index is built only for the winner.
+3. **« New 55 campaign »** is read as the existing 555 campaign. Say so if a different one is meant.
+4. **Qwen3 0.6B for the v2 exam** needs its file inside the test package; the shipped package carries MiniCPM only until the gate passes.
+
+### Loop instructions (for /loop)
+Read PLAN §0 and this section, then PROGRESS.md; do the next unchecked task in the order above; test it, tick it with the numbers; commit; never push or merge; never write to `mindcare` except T5.7 after a verified backup; sealed set only at T4.12; no real-microphone test, no soak; stop only at a genuine blocker listed here.
 
 ### Phase 0: Set up, measure, reproduce (no behaviour change except T0.8)
 
