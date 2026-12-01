@@ -36,6 +36,8 @@ Tone of voice, pauses and pronunciation (voice is measured in T6), and whether a
 
 - It checks that the expected values are in the answer; it does not read the sentence around them.
 - Long lists (more than 10 rows) pass when the total is stated.
-- A refusal passes when the answer says it cannot, whatever the reason given.
+- A refusal passes when the answer says it cannot, whatever the reason given. The generic « Je n’ai pas de réponse fiable à vous donner » is a failure message, not a refusal.
+- A correct count about no one in particular may show the people counted: they are not flagged as wrong patients.
+- Wrong-patient and unknown-value flags are strict: true details nobody asked for are flagged too.
 - Book answers pass when an expected page is cited and at least half of the key facts are in the answer.
 - Turns with no database truth (app usage) are listed as « to grade by hand » and left out of the percentages.

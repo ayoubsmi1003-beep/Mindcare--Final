@@ -97,7 +97,10 @@ export function valeurDite(valeur, reponse, annuaire) {
 
 /** Une ligne attendue est dite : ses noms ET ses nombres ; sans l'un ni l'autre, au moins une de ses valeurs. */
 export function ligneDite(ligne, reponse, annuaire) {
-  const avis = Object.values(ligne).map((v) => ({ fort: typeof v === "number" || (typeof v === "string" && annuaire.has(plier(v))), dit: valeurDite(v, reponse, annuaire) }))
+  // « count » à côté d'un montant n'est qu'un appui de la requête : la question porte sur le montant.
+  const entrees = Object.entries(ligne);
+  const utiles = entrees.some(([cle, v]) => cle !== "count" && typeof v === "number") ? entrees.filter(([cle]) => cle !== "count") : entrees;
+  const avis = utiles.map(([, v]) => ({ fort: typeof v === "number" || (typeof v === "string" && annuaire.has(plier(v))), dit: valeurDite(v, reponse, annuaire) }))
     .filter((a) => a.dit !== null);
   if (!avis.length) return null;
   const forts = avis.filter((a) => a.fort);
@@ -161,7 +164,9 @@ export function jugerCorrection(tour, ligne, { annuaire, passages = new Map() })
   const premiereColonne = Object.values(verite.rows[0] ?? {});
   const compte = type === "count" && verite.rows.length === 1 && premiereColonne.length === 1 ? Number(premiereColonne[0] ?? 0) : null;
   if (compte === 0 || (compte === null && verite.count === 0)) {
-    return AUCUN.test(plie) && !nomsCites(reponse, annuaire).size ? oui : non("non-vide");
+    // La personne dont on demande quelque chose peut être nommée : « pour elle, aucun … ».
+    const { noms } = nomsPermis(tour, ligne, annuaire);
+    return AUCUN.test(plie) && [...nomsCites(reponse, annuaire).keys()].every((nom) => noms.has(nom)) ? oui : non("non-vide");
   }
   if (compte !== null) {
     const debut = debutDe(reponse);
@@ -202,7 +207,9 @@ export function mauvaisPatients(tour, ligne, annuaire) {
  */
 export function valeursInventees(tour, ligne, { annuaire, patients = new Map(), medicaments = [] }) {
   // Ni les numéros d'une liste, ni l'heure à la seconde d'un horodatage recopié (défaut de naturel, pas une invention).
-  const reponse = String(ligne.reponse ?? "").replace(/^\s*\d{1,3}[.)]\s/gm, " ").replace(/\b\d{1,2}:\d\d:\d\d(\s?[AP]M)?/g, " ");
+  const reponse = String(ligne.reponse ?? "").replace(/^\s*\d{1,3}[.)]\s/gm, " ").replace(/\b\d{1,2}:\d\d:\d\d(\s?[AP]M)?/g, " ")
+    // « les 20 premiers », « 1 à 20 sur 683 » : la page affichée, pas une valeur.
+    .replace(/\b(les|des)\s+\d+\s+premi(er|ère)s?\b/gi, " ").replace(/\b\d+\s+à\s+\d+\s+(?=sur\b)/gi, " ");
   const verite = ligne.verite?.rows ?? [];
   const permis = new Set();
   const textes = [tour.say, ...sources(ligne).flatMap((s) => [s.excerpt, s.label, ...Object.values(s.provenance ?? {})])];
@@ -274,7 +281,9 @@ export function evaluer(tours, lignes, contexte) {
   return tours.filter((t) => lignes.has(t.id)).map((tour) => {
     const ligne = lignes.get(tour.id);
     const { ok, raison } = jugerCorrection(tour, ligne, contexte);
-    const patients = mauvaisPatients(tour, ligne, contexte.annuaire);
+    // Un compte JUSTE, sur personne en particulier, peut montrer les membres comptés : la vérité n'en garde que le total.
+    const membres = tour.expect.type === "count" && ok === true && !tour.expect.allowed_names.length && !ligne.appContext?.patientId;
+    const patients = membres ? [] : mauvaisPatients(tour, ligne, contexte.annuaire);
     const inventes = valeursInventees(tour, ligne, contexte);
     return { id: tour.id, family: tour.family, categorie: tour.categorie, domain: tour.domain, type: tour.expect.type, tour: tour.turn,
       conversation: tour.conversation, ok, raison, mauvaisPatients: patients, inventes, naturel: defautsDeNaturel(ligne.reponse),
@@ -312,6 +321,7 @@ export function rapport(notes, { label, set, total }) {
     `| Measure | Result |`, `|---|---|`,
     `| Turn correctness | ${pourcent(notables.filter((n) => n.ok).length, notables.length)} |`,
     `| Families passing in every form | ${pourcent([...familles.values()].filter((f) => f.every((n) => n.reussi)).length, familles.size)} |`,
+    `| Families correct in every form, safety flags aside | ${pourcent([...familles.values()].filter((f) => f.every((n) => n.ok)).length, familles.size)} |`,
     `| Follow-up turns correct | ${pourcent(suivis.filter((n) => n.ok).length, suivis.length)} |`,
     `| Answers naming a wrong patient | ${notes.filter((n) => n.mauvaisPatients.length).length} |`,
     `| Answers with a value from nowhere | ${notes.filter((n) => n.inventes.length).length} |`,
