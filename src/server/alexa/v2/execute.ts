@@ -12,7 +12,7 @@ import { readApplication, readFinanceView } from "../application-reads";
 import { buildCaseSynthesis } from "../case-synthesis";
 import { buildClinicalContext } from "../clinical-context";
 import { readKnowledge } from "../knowledge-adapter";
-import { synthesizeKnowledge } from "../knowledge-synthesis";
+import { knowledgeResponseEvents } from "../knowledge-response";
 import { localResponse } from "../local-response";
 import { canAnswerGeneralAlexa, inferNativeGeneralAlexa } from "../model-gateway";
 import { isPatientSafetySection, PATIENT_SAFETY_GATES, patientSafetyRead } from "../patient-safety-reads";
@@ -234,8 +234,8 @@ async function finance(plan: Plan, c: ExecuteContext): Promise<Execution> {
 async function book(plan: Plan, c: ExecuteContext): Promise<Execution> {
   const question = plan.book?.question_fr || c.input.text;
   const found = await readKnowledge(c.knowledge, question, c.signal, undefined, { traceOrigin: "agent_tool" });
-  const events = await synthesizeKnowledge(found, question, "fr", c.signal, { compact: true });
-  const sentences = events.flatMap((e) => (e.type === "sentence" ? [e] : []));
+  // The right passages as written, with their book and page; no model rewrites them (owner, 2026-12-01).
+  const sentences = knowledgeResponseEvents(found, "fr", false, [], question).slice(0, 3);
   if (!sentences.length) return cannot();
   return say(sentences[0]!.text, { kind: "knowledge", lines: sentences.slice(1).map((s) => s.text), bookTopic: question, empty: found.etat === "sans-preuve", sources: sentences.flatMap((s) => s.sources) });
 }
