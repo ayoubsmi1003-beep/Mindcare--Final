@@ -19,7 +19,9 @@ import { fitLocalOutputTokens, buildLocalRequest, localModelTimeoutMs, parseLoca
 
 export const LOCAL_MODEL_PIN = {
   model: ALEXA_CONVERSATION_MODEL,
-  sha256: "588c6c94c82f756b86dba35c42ed9ba9ec187d65824eb52f039c347df563e63d",
+  sha256: ALEXA_CONVERSATION_MODEL.startsWith("Qwen3-0.6B")
+    ? "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a"
+    : "588c6c94c82f756b86dba35c42ed9ba9ec187d65824eb52f039c347df563e63d",
   runtime: "b11429",
   archiveSha256: "1283323272b04cd07905816a597a0da810918102de958f4ff6f7bbaa70ed2efe",
   runtimeManifestSha256: "a57e54357f5ca5a5fa0d70de662a076fc2150232bccd183abaf5d83982694465",

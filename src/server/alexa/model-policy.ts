@@ -6,7 +6,9 @@ import { normaliserModeleGratuit, type ModeleGratuit } from "@/server/egress/mod
  * Gemini is restricted to a confirmed unpaid project and synthetic deployment.
  */
 /** Current delivery pins. All active Alexa transports import these values. */
-export const ALEXA_CONVERSATION_MODEL = "MiniCPM-V-4_7-1B-Q4_K_M.gguf";
+// One resident model per process: ALEXA_ENGINE=v2 runs on the planner model the owner chose (T4.3, 2026-12-01),
+// so every recorded provenance carries the model that really answered.
+export const ALEXA_CONVERSATION_MODEL = process.env["ALEXA_ENGINE"] === "v2" ? "Qwen3-0.6B-Q4_K_M.gguf" : "MiniCPM-V-4_7-1B-Q4_K_M.gguf";
 // Retained provider pin for dormant cloud qualification; conversation uses local MiniCPM.
 export const ALEXA_DIRECT_MODEL = "gemini-3.5-flash";
 // Delivery speech is local only. These identifiers are the ones the native
