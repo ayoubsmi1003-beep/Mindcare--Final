@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { DbPort } from "@/services/db/port";
 import type { ClinicalConsultation, ClinicalContext } from "@/shared/alexa/clinical";
 import { consultationNotesDigest, consultationNotesSnapshot, consultationNarrativeSources, NARRATIVE_HASH, NARRATIVE_VERSION, rewriteNoteClause, synthesizeClinicalNarrative, type NoteArea } from "./clinical-narrative";
-import { ALEXA_CONVERSATION_MODEL } from "./model-policy";
+import { ACTIVE_CONVERSATION_MODEL as ALEXA_CONVERSATION_MODEL } from "./model-policy";
 import { sessionDetailsSchema,measureChanges } from '@/shared/alexa/session-details';
 import { narrativeCopy } from '@/i18n/alexa-narrative';
 import {dialogue} from '@/i18n/alexa-dialogue';

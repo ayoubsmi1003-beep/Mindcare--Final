@@ -1,4 +1,4 @@
-import { ALEXA_CONVERSATION_MODEL } from "../model-policy";
+import { ACTIVE_CONVERSATION_MODEL as ALEXA_CONVERSATION_MODEL } from "../model-policy";
 import { inferLocalCompletion, inferLocalText } from "../local-model";
 import type { LocalCompletion, LocalMessage } from "../local-model-protocol";
 import { noteTurnCode } from "../turn-trace";

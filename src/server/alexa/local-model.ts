@@ -10,7 +10,7 @@ import { request as httpRequest } from "node:http";
 import { createServer } from "node:net";
 import { semanticRequestSchema } from "@/shared/alexa/semantic-request";
 import { LOCAL_SEMANTIC_PROMPT } from "@/i18n/alexa-semantic";
-import { ALEXA_CONVERSATION_MODEL } from "./model-policy";
+import { ACTIVE_CONVERSATION_MODEL as ALEXA_CONVERSATION_MODEL } from "./model-policy";
 import { localAssetLayout, verifyLocalAssetAccess } from "./local-model-assets";
 import { profilModele } from "./profils";
 import { LocalModelSlot } from "./local-model-slot";

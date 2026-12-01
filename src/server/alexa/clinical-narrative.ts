@@ -6,7 +6,7 @@ import { inferTextForTask } from "./inference/registry";
 import { localModelFailureCode } from "./local-model-protocol";
 import { consultationExcerpts } from "./note-excerpts";
 import { narrativeCopy as copy } from "@/i18n/alexa-narrative";
-import { ALEXA_CONVERSATION_MODEL } from './model-policy';
+import { ACTIVE_CONVERSATION_MODEL as ALEXA_CONVERSATION_MODEL } from './model-policy';
 import {dialogue} from '@/i18n/alexa-dialogue';
 import {alexaRecordCopy} from '@/i18n/alexa-records';
 

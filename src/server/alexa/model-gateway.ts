@@ -3,7 +3,7 @@ import { preparerPoolModelesGratuits, preparerGeminiGratuit, preparerGroqGratuit
   type LlmRequest, type LlmResult } from "@/server/egress/external-call";
 import { ALEXA_CLINICAL_PROMPT, ALEXA_CLINICAL_TRANSFORM, SafeClinicalPayloadSchema, isIssuedSafeClinicalPayload, safeClinicalMessages, type SafeClinicalPayload } from "./privacy-boundary";
 import { validateAlexaResponse, type AlexaAnswer } from "./response-validator";
-import { ALEXA_CONVERSATION_MODEL as ALEXA_DIRECT_MODEL } from "./model-policy";
+import { ACTIVE_CONVERSATION_MODEL as ALEXA_DIRECT_MODEL } from "./model-policy";
 import { SentenceStream } from "./sentence-stream";
 import { classerCharge } from "@/server/egress/classification";
 import { mentionsMedication } from "@/shared/alexa/medications";
@@ -17,7 +17,7 @@ import { isFrenchAlexaCapabilityQuestion, isFrenchClarificationCapabilityQuestio
 
 import { inferTextForTask } from "./inference/registry";
 /** Delivered text stays on the pinned local MiniCPM engine. Gemini voice remains separate. */
-export { ALEXA_CONVERSATION_MODEL as ALEXA_DIRECT_MODEL } from "./model-policy";
+export { ACTIVE_CONVERSATION_MODEL as ALEXA_DIRECT_MODEL } from "./model-policy";
 
 export type AlexaInferenceResult = { readonly ok: true; readonly data: AlexaAnswer; readonly model: string | null }
   | { readonly ok: false; readonly code: "privacy" | "unavailable" | "invalid-response" | "cancelled"; readonly localFallback: true; readonly partial?: boolean };
