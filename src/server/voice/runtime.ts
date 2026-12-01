@@ -1,9 +1,9 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { availableParallelism } from "node:os";
 import { isAbsolute, join } from "node:path";
 
 import { env } from "@/server/env";
 import { suivre } from "../ops/activite";
+import { enRetrait, filsSynthese, filsWhisper } from "../ops/budget-fils";
 import { codeSur, noterVoix, suivreStderr } from "../ops/erreurs-voix";
 import { resoudreCheminsVoix } from "./chemins";
 import { MODELES_VOIX, verifierDossierModele, verifierFichierModele } from "./modeles";
@@ -15,15 +15,6 @@ import { CanalVoixNative, type EntreeVoix, type ReponseVoix } from "./protocole"
 const READY_TIMEOUT_MS = 360_000;
 const STT_TIMEOUT_MS = 120_000;
 const TTS_TIMEOUT_MS = 240_000;
-
-/**
- * Whisper threads. Kokoro runs in its own process at the same time (prefetch,
- * barge-in), so Whisper takes half the logical cores, never fewer than 2.
- * Measured in ALEXA_STT_BENCHMARK.md.
- */
-export function threadsWhisper(coeurs = availableParallelism()): number {
-  return Math.max(2, Math.min(8, Math.floor(coeurs / 2)));
-}
 
 /** STT and TTS live in two processes: neither blocks the other. */
 export type RoleVoix = "stt" | "tts";
@@ -90,7 +81,7 @@ function ouvrir(role: RoleVoix, sessionId: string): Travailleur {
 
   r.etat = "starting";
   r.dernierErreur = null;
-  const threads = String(threadsWhisper());
+  const threads = String(role === "stt" ? filsWhisper() : filsSynthese());
   const processus = spawn(c.python, ["-I", "-B", "-u", c.worker, c.packages, c.assets], {
     shell: false,
     windowsHide: true,
@@ -106,7 +97,8 @@ function ouvrir(role: RoleVoix, sessionId: string): Travailleur {
       USERPROFILE: process.env["USERPROFILE"] ?? "",
       OMP_NUM_THREADS: threads,
       ALEXA_VOICE_ROLE: role,
-      ALEXA_STT_THREADS: threads,
+      ALEXA_STT_THREADS: String(filsWhisper()),
+      ALEXA_TTS_THREADS: String(filsSynthese()),
       ALEXA_VOICE_STT_MODEL: join(c.assets, MODELES_VOIX.stt.dir),
       ALEXA_KOKORO_MODEL: join(c.assets, MODELES_VOIX.ttsModel.file),
       ALEXA_KOKORO_VOICES: join(c.assets, MODELES_VOIX.ttsVoices.file),
@@ -115,6 +107,8 @@ function ouvrir(role: RoleVoix, sessionId: string): Travailleur {
       ALEXA_VOICE_HEALTH: process.env["ALEXA_VOICE_HEALTH"] ?? "1",
     },
   });
+
+  enRetrait(processus.pid);
 
   const canal = new CanalVoixNative(
     (ligne) => {

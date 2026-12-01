@@ -131,8 +131,8 @@
   },
   {
     "path": "native-voice-worker.py",
-    "bytes": 9393,
-    "sha256": "178469d6cac3049519ce623ac52f1fa72a79861a62325844996d53d6e6e896a6"
+    "bytes": 9945,
+    "sha256": "f0a803737fb068dc38a5054d2d469b56285d0056d62f0a0d98477f16f637abd0"
   },
   {
     "path": "packages/_cffi_backend.cp312-win_amd64.pyd",

@@ -29,7 +29,11 @@ if ROLE not in ("stt", "tts", "both"):
 STT_THREADS = int(os.environ.get("ALEXA_STT_THREADS", "2"))
 if not 1 <= STT_THREADS <= 16:
     raise RuntimeError("configuration:threads")
-os.environ["OMP_NUM_THREADS"] = str(STT_THREADS)
+# 0 = ONNX Runtime default (every physical core); the server passes its budget.
+TTS_THREADS = int(os.environ.get("ALEXA_TTS_THREADS") or "0")
+if not 0 <= TTS_THREADS <= 16:
+    raise RuntimeError("configuration:threads")
+os.environ["OMP_NUM_THREADS"] = str(TTS_THREADS if ROLE == "tts" and TTS_THREADS else STT_THREADS)
 
 import numpy as np
 from importlib.metadata import version
@@ -74,9 +78,14 @@ if ROLE != "tts":
         local_files_only=True,
     )
 if ROLE != "stt":
+    import onnxruntime
     from kokoro_onnx import Kokoro
+    from kokoro_onnx.session import resolve_providers
 
-    kokoro = Kokoro(str(kokoro_path), str(voices_path))
+    options = onnxruntime.SessionOptions()
+    options.intra_op_num_threads = TTS_THREADS
+    session = onnxruntime.InferenceSession(str(kokoro_path), options, providers=resolve_providers())
+    kokoro = Kokoro.from_session(session, str(voices_path))
 
 FR_PROMPT = (
     "Alexa. Prochain patient. Dernière séance. Agenda. Ordonnance. "

@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { suivre } from "../ops/activite";
 import { randomBytes, createHash } from "node:crypto";
-import { availableParallelism } from "node:os";
+import { enRetrait, filsModele } from "../ops/budget-fils";
 import { createReadStream } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -31,12 +31,9 @@ export const LOCAL_MODEL_PIN = {
  *   2 threads = 54.0 prompt tok/s (20 s)
  *   4 threads = 63.1 prompt tok/s (17 s), but generation dropped to 7.7 tok/s.
  * Two threads keep generation at ~10.8 tok/s while cutting prompt time 6.5x.
- * One thread is kept only on a genuinely 1-2 thread CPU.
+ * One thread is kept only on a genuinely 1-2 thread CPU. The rule lives with the other engines' budget.
  */
-export function localModelThreadCountFor(available: number): number {
-  if (available <= 2) return 1;
-  return Math.max(2, Math.min(4, Math.floor(available / 2)));
-}
+export { filsModele as localModelThreadCountFor };
 interface LocalRuntimeState {
   child: ChildProcess | null;
   slot: LocalModelSlot;
@@ -132,10 +129,11 @@ async function prepare(signal: AbortSignal): Promise<void> {
   signal.throwIfAborted();
   const port = await allocateLoopbackPort();
   runtimeState.port = port;
-  const handle = spawn(runtime, ["-m", model, "--host", "127.0.0.1", "--port", String(port), "-c", "4096", "-t", String(localModelThreadCountFor(availableParallelism())), "--gpu-layers", "0", "--batch-size", "128", "--ubatch-size", "128", "--load-mode", "none", "--parallel", "1",
+  const handle = spawn(runtime, ["-m", model, "--host", "127.0.0.1", "--port", String(port), "-c", "4096", "-t", String(filsModele()), "--gpu-layers", "0", "--batch-size", "128", "--ubatch-size", "128", "--load-mode", "none", "--parallel", "1",
     "--jinja", "--reasoning", "off", "--no-context-shift", "--no-warmup", "--api-key", runtimeState.token, "--no-webui", "--log-disable"],
   { cwd: directory, windowsHide: true, stdio: "ignore",
-    env: { NODE_ENV: "production", SystemRoot: process.env["SystemRoot"] ?? "C:\\Windows", WINDIR: process.env["WINDIR"] ?? "C:\\Windows", OMP_NUM_THREADS: String(localModelThreadCountFor(availableParallelism())) } });
+    env: { NODE_ENV: "production", SystemRoot: process.env["SystemRoot"] ?? "C:\\Windows", WINDIR: process.env["WINDIR"] ?? "C:\\Windows", OMP_NUM_THREADS: String(filsModele()) } });
+  enRetrait(handle.pid);
   runtimeState.child = handle;
   let failed = false; handle.once("error", () => { failed = true; });
   // Integrity, startup and inference share the caller's bounded deadline.

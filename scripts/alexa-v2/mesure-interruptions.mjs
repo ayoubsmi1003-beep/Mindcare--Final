@@ -1,7 +1,7 @@
 // Les six scénarios de T0.6 : (repos | charge | charge + processeur saturé) × (priorité basse | normale).
 // Reprenable : un scénario déjà mesuré (fichier présent) est sauté.
 //
-//   node --env-file=.env scripts/alexa-v2/mesure-interruptions.mjs [--minutes 10] [--dist <resources>] [--essai] [--seulement S2]
+//   node --env-file=.env scripts/alexa-v2/mesure-interruptions.mjs [--minutes 10] [--dist <resources>] [--essai] [--seulement S2] [--dossier <nom>]
 // Résultats rangés par durée : un essai court ne passe jamais pour la mesure de 10 minutes.
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -16,7 +16,7 @@ const RACINE = fileURLToPath(new URL("../../", import.meta.url));
 const option = (nom, defaut) => (process.argv.includes(nom) ? process.argv[process.argv.indexOf(nom) + 1] : defaut);
 const MINUTES = Number(option("--minutes", "10"));
 const DIST = path.resolve(option("--dist", distParDefaut("obs2")));
-const SORTIE = path.join(RACINE, ".eval-out", "alexa-v2", process.argv.includes("--essai") ? "interruptions-essai" : `interruptions-${MINUTES}min`);
+const SORTIE = path.join(RACINE, ".eval-out", "alexa-v2", option("--dossier", process.argv.includes("--essai") ? "interruptions-essai" : `interruptions-${MINUTES}min`));
 
 // Phrases de CHARGE seulement (pas la campagne d'évaluation).
 const GENERALES = [

@@ -306,7 +306,8 @@ if ($Mode -eq 'Host') {
     $commandExe = Join-Path $env:SystemRoot 'System32\cmd.exe'
     $action = New-ScheduledTaskAction -Execute $commandExe -Argument $arguments
     $trigger = @(New-ScheduledTaskTrigger -AtStartup; New-ScheduledTaskTrigger -AtLogOn)
-    $settings = New-ScheduledTaskSettingsSet -RestartCount 10 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+    # -Priority 4 (normale) : sans lui, Windows lance la tache SOUS la normale et tout programme passe devant le serveur.
+    $settings = New-ScheduledTaskSettingsSet -Priority 4 -RestartCount 10 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
     $identity = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
     if ($task -and $task.State -eq 'Running') { Stop-ScheduledTask -TaskName $taskName; Start-Sleep -Seconds 2 }
     Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings -Principal $identity -Description 'Serveur clinique MindCare OS — configuration administrateur' -Force | Out-Null

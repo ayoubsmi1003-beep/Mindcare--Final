@@ -50,3 +50,16 @@ $d="$env:USERPROFILE\Desktop\mindcare-journaux-$(Get-Date -f yyyyMMdd-HHmm)"; Ne
 ```
 
 Logs rotate. From the next build they keep several days, but run it the same day anyway.
+
+## After T2.1 (2026-12-01): server raises itself to normal, AI engines below normal
+
+Same saturated scenario (4 busy threads on the 4-thread i3), 10 minutes each, build of this branch.
+
+| Started at | Server runs at | Probes | Failed > 3 s / banners | Turns answered | Voice preparation | Longest event-loop block |
+|---|---|---|---|---|---|---|
+| low (as the old clinic task) | normal (raised itself) | 118 | 1 / 0 | 15 of 15 | unfinished | 15.1 s |
+| normal | normal | 119 | 1 / 0 | 15 of 15 | unfinished | 9.5 s |
+
+Before (T0.6): low = 56/83 failed, 4 banners, 0 answers; normal for everything = 2/118, 0 banners, 31 of 33 answers, voice ready.
+
+**Trade-off.** Banners are gone. Under an artificial full load, the engines below normal are starved: half as many answers and the voice not ready in 10 minutes, against all-at-normal. Kept as approved (the doctor’s own programs go first); to revisit with the soak (T2.11) and the latency rerun (T2.12). The event-loop blocks come from work still inside the server (T2.2).

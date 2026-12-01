@@ -3,6 +3,7 @@ import { access } from "node:fs/promises";
 import { join, isAbsolute } from "node:path";
 
 import { env } from "@/server/env";
+import { enRetrait } from "../ops/budget-fils";
 import { noterVoix, suivreStderr } from "../ops/erreurs-voix";
 import { resoudreCheminsVoix } from "./chemins";
 import { MODELES_VOIX } from "./modeles";
@@ -112,6 +113,8 @@ function ouvrir(sessionId: string): NonNullable<Etat["courant"]> {
       ALEXA_WAKE_MODEL: MODELES_VOIX.wake.file,
     },
   });
+
+  enRetrait(processus.pid);
 
   let resolvePret!: () => void;
   let rejectPret!: (error: Error) => void;
