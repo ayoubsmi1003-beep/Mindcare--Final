@@ -114,7 +114,7 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
   - decided: volume (Fort default +4 dB / Normal / Doux -6 dB) is applied to the audio samples with a soft limiter, not with a browser GainNode + DynamicsCompressor (a suspended AudioContext would have muted answers). Loudness in the room not judged by ear.
 - [x] T2.8 Conversation behaviour
   - browser on the packaged server: silence closes the mic after 29.9 s; "merci beaucoup, au revoir" answered then closed. 5886 tests, 1 known failure. Commit 3fbb57c9.
-  - limit: v1 has no special reading of "non, je voulais dire ..."; the sentence reaches the same conversation as said (the v2 planner and memory, T4.4/T4.6, interpret it). The Modifier button was not clicked in a browser.
+  - limit: v1 has no special reading of "non, je voulais dire ..."; the sentence reaches the same conversation as said (the v2 planner and memory, T4.4/T4.6, interpret it). Modifier then Renvoyer checked in a browser (tests/e2e/alexa-v2/modifier.spec.ts, 1 pass).
 - [ ] T2.9 Confirmation by card + spoken "oui"
 - [ ] T2.10 Configuration parity
 - [ ] T2.11 Soak test
