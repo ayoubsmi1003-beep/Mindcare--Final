@@ -36,6 +36,9 @@ describe("alexa v2 resolution", () => {
     expect(await run({ intent: "patients", subject: { ref: "list" } })).toMatchObject({ ok: true, patientIds: ["a", "b", "c"] });
     expect(await run({ intent: "patient", subject: { ref: "listItem", ordinal: 9 } })).toMatchObject({ ok: false });
   });
+  it("does not take part of a word for a name", async () => {
+    expect(await run({ intent: "patient", subject: { ref: "named", name: "Ali" } }, { question: "le dossier d'Alice" })).toMatchObject({ ok: false });
+  });
   it("asks when the page and the conversation disagree", async () => {
     expect(await run({ intent: "patient", subject: { ref: "focus" } }, { pagePatientId: "other" })).toMatchObject({ ok: false });
   });

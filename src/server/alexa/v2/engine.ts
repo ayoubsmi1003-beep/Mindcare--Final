@@ -1,0 +1,88 @@
+import { agentCopy } from "@/i18n/alexa-agent";
+import { alexaIdentityCopy } from "@/i18n/alexa-practice-reads";
+import { alexaV2Copy as copy } from "@/i18n/alexa-v2";
+import { AgentReadError, type AgentTerminal } from "@/shared/alexa/agent";
+import { turnInput, type AlexaEvent, type TurnInput } from "@/shared/alexa/turn";
+import { understandTurn } from "@/shared/alexa/turn-understanding";
+import type { DbPort } from "@/services/db/port";
+import type { ClientSql } from "@/server/jarvis/client-sql";
+import { withConsultationPatient } from "../consultation-context";
+import { localModelFailureCode } from "../local-model-protocol";
+import { asksForTheRest, compose } from "./answer";
+import { executePlan, type Execution } from "./execute";
+import { nextMemory, readMemory } from "./memory";
+import { planQuestion, type PlannerInfer } from "./planner";
+import { resolvePlan, type Memory } from "./resolve";
+
+export interface V2Dependencies {
+  readonly actor: string;
+  readonly db: Pick<DbPort, "rpc">;
+  readonly knowledge: ClientSql;
+  readonly infer?: PlannerInfer;
+  readonly asOf?: string;
+}
+
+/** One v2 turn: plan, resolve, execute, say. Returns the memory the route stores with the answer. */
+export async function runAlexaV2(rawInput: TurnInput, deps: V2Dependencies, emit: (event: AlexaEvent) => void, signal: AbortSignal): Promise<Memory> {
+  const asOf = deps.asOf ?? new Date().toISOString();
+  const stored = await deps.knowledge.rpc<unknown>("get_alexa_conversation_memory", { p_conversation_id: rawInput.conversationId });
+  const memory = readMemory(stored.error ? null : stored.data);
+  const say = (text: string, kind: Execution["kind"] = "fact", sources: Execution["sources"] = []) => emit({ type: "sentence", text, kind, sources: [...sources] });
+  const done = (status: AgentTerminal, extra: Partial<Extract<AlexaEvent, { type: "done" }>> = {}) => emit({
+    type: "done", patientId: null, patientScope: "preserve", sourceRevision: null, coverage: null,
+    limited: status !== "completed" && status !== "needs_confirmation", status, speechAllowed: true, ...extra,
+  });
+
+  if (asksForTheRest(rawInput.text)) {
+    const rest = memory.restPage === (rawInput.appContext.patientId ?? "") ? memory.rest ?? [] : [];
+    for (const line of rest.length ? rest : [copy.noMore]) say(line);
+    done("completed");
+    return { ...memory, rest: [] };
+  }
+
+  const parsed = turnInput.parse(rawInput);
+  // A consultation open on screen fixes whom « ce patient » means, and a stale patient id cannot override it.
+  const { input } = await withConsultationPatient(parsed, deps.db, signal, deps.actor);
+  const pagePatientId = input.appContext.patientId ?? undefined;
+  if (understandTurn(input.text, { selected: !!(pagePatientId ?? memory.focusPatientId) }).subject === "third_party") {
+    say(alexaIdentityCopy.thirdParty);
+    done("needs_input");
+    return memory;
+  }
+
+  try {
+    emit({ type: "stage", stage: "analysis" });
+    const plan = await planQuestion(input.text, {
+      page: input.appContext.page, pagePatient: !!pagePatientId, focusPatient: !!memory.focusPatientId,
+      listSize: memory.listIds.length, lastPlan: memory.lastPlan,
+    }, signal, deps.infer);
+    const resolved = await resolvePlan(deps.db, plan, { question: input.text, pagePatientId, memory, asOf, signal });
+    if (!resolved.ok) {
+      say(resolved.ask);
+      done("needs_input");
+      // Offered names become the current list, so « le deuxième » picks one.
+      return resolved.candidates ? { ...memory, listIds: resolved.candidates.map((c) => c.patientId), listSpec: undefined, listComplete: true, rest: [] } : memory;
+    }
+    emit({ type: "stage", stage: "context" });
+    const execution = await executePlan(plan, { db: deps.db, knowledge: deps.knowledge, input, resolved, memory, asOf, signal });
+    const { sentences, rest } = compose(execution, memory.listIds.length + input.text.length);
+    if (execution.proposal) emit({ type: "proposal", ...execution.proposal });
+    sentences.forEach((text, index) => say(text, execution.kind, index === 0 ? execution.sources : []));
+    const status: AgentTerminal = execution.proposal ? "needs_confirmation" : execution.status;
+    done(status, {
+      patientId: execution.patientId ?? null, patientScope: execution.patientId ? "replace" : "preserve",
+      porteIdentite: plan.intent !== "book" && plan.intent !== "general",
+      ...(execution.navigation ? { navigation: execution.navigation } : {}),
+    });
+    const next = nextMemory(memory, { patientId: execution.patientId, listIds: execution.listIds?.length ? execution.listIds : undefined, listSpec: execution.listSpec, listComplete: execution.listComplete, plan, bookTopic: execution.bookTopic });
+    return { ...next, rest: rest.slice(0, 100), restPage: rawInput.appContext.patientId ?? "" };
+  } catch (error) {
+    if (signal.aborted) { done("cancelled"); return memory; }
+    const modelCode = localModelFailureCode(error);
+    say(error instanceof AgentReadError && error.code === "permission" ? copy.noAccess : modelCode.startsWith("LocalModel") ? agentCopy.fr.modelUnavailable : copy.unavailable);
+    // Codes only: never the question, a name or a value.
+    console.error("[alexa-v2]", error instanceof AgentReadError ? error.code : modelCode);
+    done("failed");
+    return memory;
+  }
+}

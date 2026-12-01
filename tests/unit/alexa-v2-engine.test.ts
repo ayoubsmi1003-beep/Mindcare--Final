@@ -1,0 +1,51 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { compose } from "@/server/alexa/v2/answer";
+import { runAlexaV2, type V2Dependencies } from "@/server/alexa/v2/engine";
+import type { AlexaEvent, TurnInput } from "@/shared/alexa/turn";
+
+const id = "11111111-1111-4111-8111-111111111111";
+const input = (text: string): TurnInput => ({ text, conversationId: id, clientTurnId: id, appContext: { patientId: null, page: "/jarvis" } });
+
+async function turn(text: string, stored: unknown, plan: string, data: unknown) {
+  const events: AlexaEvent[] = [], planned: string[] = [];
+  const deps: V2Dependencies = {
+    actor: id,
+    asOf: "2026-12-01T10:00:00Z",
+    db: { rpc: async <T,>() => { const rows = [data] as T[]; return { ok: true, data: rows }; } },
+    knowledge: { rpc: async <T,>() => ({ data: stored as T, error: null }) },
+    infer: async () => { planned.push(plan); return plan; },
+  };
+  const memory = await runAlexaV2(input(text), deps, (event) => events.push(event), new AbortController().signal);
+  return { events, memory, planned, said: events.flatMap((e) => (e.type === "sentence" ? [e.text] : [])) };
+}
+
+describe("alexa v2 engine", () => {
+  it("answers a turn and keeps the question for the next one", async () => {
+    const empty = { total: 0, rows: [], totals: {}, complete: true, offset: 0 };
+    const result = await turn("qui vient demain", null, '{"intent":"agenda","subject":{"ref":"none"},"period":"demain"}', empty);
+    expect(result.said.join(" ")).toContain("Aucun rendez-vous");
+    expect(result.events.at(-1)).toMatchObject({ type: "done", status: "completed" });
+    expect(result.memory.lastPlan?.period).toBe("demain");
+  });
+  it("gives the rest of a long answer without asking the model", async () => {
+    const result = await turn("la suite", { listIds: [], lastPlan: null, rest: ["quatrième", "cinquième"], restPage: "" }, "{}", null);
+    expect(result.said).toEqual(["quatrième", "cinquième"]);
+    expect(result.planned).toHaveLength(0);
+    expect(result.memory.rest).toEqual([]);
+  });
+  it("does not read the rest over another patient's page", async () => {
+    const result = await turn("la suite", { listIds: [], lastPlan: null, rest: ["secret"], restPage: id }, "{}", null);
+    expect(result.said).not.toContain("secret");
+  });
+  it("cuts a long list and keeps what is left", () => {
+    const answer = compose({ status: "completed", lead: "8 patients.", lines: Array.from({ length: 8 }, (_, i) => `ligne ${i}`), kind: "fact", sources: [] }, 1);
+    expect(answer.sentences).toHaveLength(5);
+    expect(answer.rest).toHaveLength(5);
+  });
+  it("stays on v1 unless ALEXA_ENGINE is v2", () => {
+    const route = readFileSync("src/app/api/alexa/turn/route.ts", "utf8");
+    expect(route).toContain('process.env["ALEXA_ENGINE"]==="v2"');
+    expect(route).toContain("runAlexa(resumeCursor?");
+  });
+});

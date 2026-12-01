@@ -1,13 +1,23 @@
 import { z } from "zod";
+import { conditionSchema } from "@/shared/alexa/agent";
 import { planSchema } from "@/shared/alexa/v2/plan";
 import type { Memory } from "./resolve";
 
 export const LIST_LIMIT = 500;
 const memorySchema = z.object({
   focusPatientId: z.uuid().optional(),
-  listIds: z.array(z.uuid()).max(LIST_LIMIT),
+  listIds: z.array(z.union([z.uuid(), z.literal("")])).max(LIST_LIMIT),
+  listComplete: z.boolean().optional(),
+  listSpec: z.object({
+    population: z.enum(["active", "archived", "all"]), query: z.string().optional(),
+    filters: z.array(conditionSchema).optional(), filterGroups: z.array(z.array(conditionSchema)).optional(),
+    consultationPeriod: z.object({ from: z.string(), to: z.string(), axis: z.literal("started_at") }).optional(),
+    createdPeriod: z.object({ from: z.string(), to: z.string() }).optional(),
+  }).optional(),
+  restPage: z.string().optional(),
   lastPlan: planSchema.nullable(),
   bookTopic: z.string().max(500).optional(),
+  rest: z.array(z.string().max(4000)).max(100).optional(),
 });
 export const emptyMemory: Memory = { listIds: [], lastPlan: null };
 
@@ -21,12 +31,17 @@ export function readMemory(value: unknown): Memory {
 export function nextMemory(previous: Memory, turn: {
   readonly patientId?: string | undefined; readonly listIds?: readonly string[] | undefined;
   readonly plan?: Memory["lastPlan"]; readonly bookTopic?: string | undefined;
+  readonly listSpec?: Memory["listSpec"]; readonly listComplete?: boolean | undefined;
 }): Memory {
+  // A new list replaces its conditions with it.
+  const list = turn.listIds ? { listSpec: turn.listSpec, listComplete: turn.listComplete } : previous;
   const bookTopic = turn.bookTopic ?? previous.bookTopic;
   const focusPatientId = turn.patientId ?? previous.focusPatientId;
   return {
     ...(focusPatientId ? { focusPatientId } : {}),
     listIds: (turn.listIds ?? previous.listIds).slice(0, LIST_LIMIT),
+    ...(list.listSpec ? { listSpec: list.listSpec } : {}),
+    ...(list.listComplete !== undefined ? { listComplete: list.listComplete } : {}),
     // A clarification is not a question to build on.
     lastPlan: turn.plan && turn.plan.intent !== "clarify" ? turn.plan : previous.lastPlan,
     ...(bookTopic ? { bookTopic } : {}),

@@ -4,12 +4,26 @@ import type { DbPort } from "@/services/db/port";
 import { resolvePatient } from "../patient-resolver";
 import { resolvePeriod, type Period } from "./period";
 
+export interface ListSpec {
+  population: "active" | "archived" | "all";
+  query?: string | undefined;
+  filters?: NonNullable<Plan["filters"]> | undefined;
+  filterGroups?: NonNullable<Plan["anyOf"]> | undefined;
+  consultationPeriod?: { from: string; to: string; axis: "started_at" } | undefined;
+  createdPeriod?: { from: string; to: string } | undefined;
+}
 /** Conversation memory: IDs stay here, on the server, and never reach the model. */
 export interface Memory {
   readonly focusPatientId?: string | undefined;
   readonly listIds: readonly string[];
   readonly lastPlan: Plan | null;
+  readonly listSpec?: ListSpec | undefined;
+  readonly listComplete?: boolean | undefined;
+  /** The patient on screen when `rest` was cut: it is not read out over another one. */
+  readonly restPage?: string | undefined;
   readonly bookTopic?: string | undefined;
+  /** Lines not said yet, for « la suite ». */
+  readonly rest?: readonly string[] | undefined;
 }
 export interface Choice { readonly patientId: string; readonly label: string }
 export type Resolution =
@@ -32,7 +46,7 @@ export async function resolvePlan(db: Pick<DbPort, "rpc">, plan: Plan, context: 
   let patientId: string | undefined, patientIds: readonly string[] | undefined;
   const { ref, name, ordinal } = plan.subject;
   if (ref === "named") {
-    if (!name || !fold(context.question).includes(fold(name))) return { ok: false, ask: copy.nameNotHeard };
+    if (!name || !` ${fold(context.question)} `.includes(` ${fold(name)} `)) return { ok: false, ask: copy.nameNotHeard };
     const found = await resolvePatient(db, { name }, signal, asOf);
     if (found.status === "resolved") patientId = found.patientId;
     else if (found.status === "ambiguous") {
@@ -50,11 +64,13 @@ export async function resolvePlan(db: Pick<DbPort, "rpc">, plan: Plan, context: 
     if (!patientId) return { ok: false, ask: copy.whichPatient };
   } else if (ref === "listItem") {
     if (!memory.listIds.length) return { ok: false, ask: copy.noList };
-    patientId = ordinal === -1 ? memory.listIds.at(-1) : memory.listIds[(ordinal ?? 0) - 1];
-    if (!patientId) return { ok: false, ask: copy.noSuchRank(memory.listIds.length) };
+    const entry = ordinal === -1 ? memory.listIds.at(-1) : memory.listIds[(ordinal ?? 0) - 1];
+    if (entry === undefined) return { ok: false, ask: copy.noSuchRank(memory.listIds.length) };
+    if (!entry) return { ok: false, ask: copy.whichPatient };
+    patientId = entry;
   } else if (ref === "list") {
     if (!memory.listIds.length) return { ok: false, ask: copy.noList };
-    patientIds = memory.listIds;
+    patientIds = [...new Set(memory.listIds.filter(Boolean))];
   } else if (needsPatient(plan)) {
     patientId = pagePatientId ?? memory.focusPatientId;
     if (!patientId) return { ok: false, ask: copy.whichPatient };

@@ -21,7 +21,7 @@ import { patientProfileSchema, profileAnswer } from "../profile-answer";
 import { gateReader, patientResult, recordResult } from "../readers/gates";
 import { assertScope } from "./grounding-v2";
 import type { Period } from "./period";
-import type { Resolution } from "./resolve";
+import type { ListSpec, Memory, Resolution } from "./resolve";
 
 /** What a turn found. Every value in `lines` and `lead` comes from a gate result. */
 export interface Execution {
@@ -34,7 +34,11 @@ export interface Execution {
   readonly sources: readonly AlexaSource[];
   readonly empty?: boolean;
   readonly patientId?: string;
+  /** One entry per line said, in order ("" when a line names no patient), so a rank means what was heard. */
   readonly listIds?: readonly string[];
+  /** The exact conditions of the patient search, for « parmi eux ». */
+  readonly listSpec?: ListSpec;
+  readonly listComplete?: boolean;
   readonly bookTopic?: string;
   readonly proposal?: AlexaProposal;
   readonly navigation?: AlexaNavigation;
@@ -44,7 +48,7 @@ export interface ExecuteContext {
   readonly knowledge: ClientSql;
   readonly input: TurnInput;
   readonly resolved: Extract<Resolution, { ok: true }>;
-  readonly lastPlan: Plan | null;
+  readonly memory: Memory;
   readonly asOf: string;
   readonly signal: AbortSignal;
 }
@@ -61,30 +65,41 @@ const querySource = (gate: string): AlexaSource => ({ id: gate, type: "query", l
 
 async function patients(plan: Plan, c: ExecuteContext): Promise<Execution> {
   const { rpc } = gateReader(c.db);
-  // « Parmi eux » after a patient search narrows the same conditions: the memory only holds the page that was listed.
-  const previous = plan.subject.ref === "list" && c.lastPlan?.intent === "patients" ? c.lastPlan : null;
-  const filters = [...(previous?.filters ?? []), ...(plan.filters ?? [])];
+  // « Parmi eux » replays the exact conditions of the listed search and adds to them; it never drops one.
+  const amongList = plan.subject.ref === "list";
+  const previous = amongList ? c.memory.listSpec : undefined;
   const patientIds = previous ? undefined : c.resolved.patientIds ?? (c.resolved.patientId ? [c.resolved.patientId] : undefined);
-  if (patientIds && patientIds.length > 100) return ask(copy.noList);
-  const metrics = plan.output === "metrics" || !!plan.metrics?.length && !filters.length;
+  if (amongList && !previous && (!c.memory.listComplete || !patientIds?.length)) return ask(copy.narrowList);
+  if (patientIds && patientIds.length > 100) return ask(copy.narrowList);
   const period = c.resolved.period;
-  const spec: Record<string, unknown> = {
-    mode: metrics ? "metrics" : "list",
+  const filters = [...(previous?.filters ?? []), ...(plan.filters ?? [])];
+  const metrics = plan.output === "metrics" || !!plan.metrics?.length && !filters.length;
+  if (c.resolved.compare || metrics && (period || filters.length || plan.anyOf || plan.query || previous)) return ask(copy.cannotCombine);
+  if (previous && (plan.anyOf && previous.filterGroups || period && (previous.consultationPeriod || previous.createdPeriod)
+    || plan.query && previous.query && plan.query !== previous.query || plan.population && plan.population !== previous.population)) return ask(copy.cannotCombine);
+  const query = plan.query ?? previous?.query;
+  const groups = plan.anyOf ?? previous?.filterGroups;
+  const scope: ListSpec = {
     population: plan.population ?? previous?.population ?? "active",
-    ...(plan.query ? { query: plan.query } : {}),
-    ...(patientIds ? { patientIds } : {}),
-    ...(metrics ? { metrics: plan.metrics?.length ? plan.metrics : ["active"] } : {
-      ...(plan.anyOf ? { filterGroups: plan.anyOf.map((group) => [...group, ...filters]) } : filters.length ? { filters } : {}),
-      sort: plan.sort ?? "name", limit: plan.limit ?? 20, offset: 0,
-    }),
+    ...(query ? { query } : {}),
+    ...(groups ? { filterGroups: groups.map((group) => [...group, ...filters]) } : filters.length ? { filters } : {}),
+    ...(previous?.consultationPeriod ? { consultationPeriod: previous.consultationPeriod } : {}),
+    ...(previous?.createdPeriod ? { createdPeriod: previous.createdPeriod } : {}),
   };
-  if (period && !metrics) {
-    if (plan.periodAxis === "created") spec.createdPeriod = period;
+  if (period) {
+    if (plan.periodAxis === "created") scope.createdPeriod = period;
     else {
-      spec.consultationPeriod = { ...period, axis: "started_at" };
-      if (!filters.some((f) => f.field === "completed_consultations") && !plan.anyOf) spec.filters = [...filters, { field: "completed_consultations", op: "gte", value: 1 }];
+      if (scope.filterGroups) return ask(copy.cannotCombine);
+      scope.consultationPeriod = { ...period, axis: "started_at" };
+      if (!filters.some((f) => f.field === "completed_consultations")) scope.filters = [...filters, { field: "completed_consultations", op: "gte", value: 1 }];
     }
   }
+  const spec: Record<string, unknown> = {
+    ...scope,
+    mode: metrics ? "metrics" : "list",
+    ...(patientIds ? { patientIds } : {}),
+    ...(metrics ? { metrics: plan.metrics?.length ? plan.metrics : ["active"] } : { sort: plan.sort ?? "name", limit: plan.limit ?? 20, offset: 0 }),
+  };
   const value = patientResult.parse(await rpc("search_patients", { p_spec: JSON.stringify(spec), p_as_of: c.asOf }, c.signal));
   if (patientIds) assertScope(value.rows.map((r) => ({ patientId: r.id })), patientIds);
   const sources = [querySource("search_patients"), ...value.rows.map((r) => ({ id: r.id, type: "patient" as const, label: `${r.first_name} ${r.last_name}` }))];
@@ -95,7 +110,8 @@ async function patients(plan: Plan, c: ExecuteContext): Promise<Execution> {
   const noun = `${value.total} patient${value.total > 1 ? "s" : ""}`;
   const lines = value.rows.map((r) => `${r.first_name} ${r.last_name}${r.outstanding_balance ? ` — ${r.outstanding_balance} DZD` : ""}`);
   if (value.rows.length && value.total > value.rows.length) lines.push(patientListPageParagraph(1, value.rows.length, value.total, true));
-  return say(value.total ? `${noun}.` : copy.noMatch, { lines, sources, empty: !value.total, listIds: value.rows.map((r) => r.id) });
+  return say(value.total ? `${noun}.` : copy.noMatch, { lines, sources, empty: !value.total, listIds: value.rows.map((r) => r.id),
+    listComplete: value.rows.length === value.total, ...(patientIds ? {} : { listSpec: scope }) });
 }
 
 async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
@@ -103,6 +119,10 @@ async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
   const patientId = c.resolved.patientId;
   let period = c.resolved.period;
   const status = plan.status?.filter((s) => s !== "all");
+  // A condition this read cannot apply is asked about, never dropped.
+  if (c.resolved.patientIds) return ask(copy.listNotHere);
+  if (c.resolved.compare || plan.filters?.length || plan.anyOf || plan.query && domain !== "documents") return ask(copy.cannotCombine);
+  if (domain !== "agenda" && (status?.length ?? 0) > 1) return ask(copy.oneStatus);
   const spec: Record<string, unknown> = { ...(patientId ? { patientId } : {}), offset: 0 };
   if (domain === "agenda") {
     // The gate needs a window: today for the practice, the year ahead for one patient's next appointment.
@@ -121,6 +141,7 @@ async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
     if (plan.unpriced) { spec.consultationStatus = "closed"; spec.state = "all"; }
   }
   if (domain === "documents" && plan.kind) spec.kind = plan.kind;
+  if (domain === "documents" && plan.query) spec.query = plan.query;
   const { rpc } = gateReader(c.db);
   const value = recordResult.parse(await rpc("query_alexa_records", { p_domain: domain, p_spec: JSON.stringify(spec), p_as_of: c.asOf }, c.signal));
   assertScope(value.rows, patientId ? [patientId] : undefined);
@@ -131,7 +152,7 @@ async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
   return say(value.total ? `${value.total} ${noun}${plural}.${totals ? ` ${totals}.` : ""}` : `Aucun ${noun} sur cette recherche.`, {
     lines: plan.output === "count" ? [] : lines, empty: !value.total,
     sources: [querySource("query_alexa_records"), ...(patientId ? [patientSource(patientId)] : [])],
-    ...(patientId ? { patientId } : { listIds: [...new Set(value.rows.flatMap((r) => (r.patientId ? [r.patientId] : [])))] }),
+    ...(patientId ? { patientId } : { listIds: value.rows.map((r) => r.patientId ?? ""), listComplete: value.rows.length === value.total }),
   });
 }
 
@@ -139,6 +160,7 @@ async function patientRecord(plan: Plan, c: ExecuteContext): Promise<Execution> 
   const patientId = c.resolved.patientId;
   if (!patientId) return ask(copy.whichPatient);
   const { rpc } = gateReader(c.db), section = plan.section ?? "summary";
+  if (c.resolved.compare || c.resolved.period && section !== "history" && section !== "notes") return ask(copy.periodNotHere);
   const read = (text: string, gate: string, empty = false) => say(text, { patientId, empty, sources: [patientSource(patientId), querySource(gate)] });
   if (section === "profile") return read(profileAnswer(patientProfileSchema.parse(await rpc("get_patient", { p_id: patientId }, c.signal)), c.input.text, c.asOf), "get_patient");
   if (section === "medication_timeline") {
@@ -171,6 +193,8 @@ async function patientRecord(plan: Plan, c: ExecuteContext): Promise<Execution> 
 
 async function application(plan: Plan, c: ExecuteContext): Promise<Execution> {
   const view = plan.view ?? "system", { rpc } = gateReader(c.db), today = aujourdHuiCabinet(new Date(c.asOf));
+  if (c.resolved.patientId || c.resolved.patientIds) return ask(copy.listNotHere);
+  if (c.resolved.period && view !== "statistics" && view !== "reception" || c.resolved.compare && view !== "statistics") return ask(copy.periodNotHere);
   const done = (text: string, gate: string, empty = false) => say(text, { empty, sources: [querySource(gate)] });
   if (view === "statistics") {
     const range = (period: Period | undefined) => {
@@ -199,6 +223,7 @@ async function application(plan: Plan, c: ExecuteContext): Promise<Execution> {
 }
 
 async function finance(plan: Plan, c: ExecuteContext): Promise<Execution> {
+  if (c.resolved.patientIds) return ask(copy.listNotHere);
   const { rpc } = gateReader(c.db), today = aujourdHuiCabinet(new Date(c.asOf));
   const read = (period: Period | undefined) => readFinanceView("v2", plan.finance ?? "overview",
     period ? civilDay(period.from) : `${today.slice(0, 7)}-01`, period ? lastDay(period) : today, 0, (name, args, signal) => rpc(name, args, signal), c.signal);
@@ -216,8 +241,14 @@ async function book(plan: Plan, c: ExecuteContext): Promise<Execution> {
 }
 
 async function action(c: ExecuteContext): Promise<Execution> {
+  if (c.resolved.patientIds) return ask(copy.whichPatient);
+  // The patient resolved from the conversation replaces the one on screen, with the screen's records.
+  const target = c.resolved.patientId;
+  const input: TurnInput = target && target !== c.input.appContext.patientId ? { ...c.input, appContext: { patientId: target, page: c.input.appContext.page } } : c.input;
   // The sentence itself is read by the unchanged v1 admission and proposal code; nothing runs without confirmation.
-  const prepared = await prepareActionProposal(c.input, c.db, c.knowledge, c.signal);
+  const prepared = await prepareActionProposal(input, c.db, c.knowledge, c.signal);
+  // A proposal or a print for anyone else than the resolved patient is not shown.
+  if (target && (prepared.state === "ready" || prepared.state === "print") && prepared.patientId && prepared.patientId !== target) return ask(copy.whichPatient);
   if (prepared.state === "ready") {
     return say("", { proposal: { ...prepared.proposal, actionId: c.input.clientTurnId }, ...(prepared.patientId ? { patientId: prepared.patientId } : {}) });
   }
@@ -248,6 +279,6 @@ export async function executePlan(plan: Plan, c: ExecuteContext): Promise<Execut
       const answer = await inferNativeGeneralAlexa(c.input.text, c.signal);
       return answer.ok ? say(answer.text, { kind: "inference" }) : cannot(agentCopy.fr.modelUnavailable);
     }
-    case "clarify": return ask(plan.clarify || agentCopy.fr.missing);
+    case "clarify": return ask(copy.rephrase);
   }
 }

@@ -4,6 +4,8 @@ import { identite, refusIaClinique } from "@/app/api/jarvis/_commun";
 import { clientSql } from "@/server/jarvis/client-sql";
 import { alexaDb } from "@/server/alexa/db";
 import { runAlexa } from "@/server/alexa/orchestrator";
+import { runAlexaV2 } from "@/server/alexa/v2/engine";
+import type { Memory } from "@/server/alexa/v2/resolve";
 import { savedAgentTask,restoreAgentTask } from "@/server/alexa/agent-loop";
 import { createAgentContinuation, describePendingAgentCursor, resolveAgentContinuation } from "@/server/alexa/agent-continuation";
 import { conversationState,referenceForPersistence } from "@/server/alexa/conversation-state";
@@ -74,6 +76,7 @@ export async function POST(request:Request):Promise<Response>{
  const timer=setTimeout(()=>controller.abort(new DOMException("Deadline", "TimeoutError")),ALEXA_NATIVE_DEADLINE_MS);
  let answer="",events:AlexaEvent[]=[],overflow=false,disconnected=false,terminal:Extract<AlexaEvent,{type:"done"}>|null=null;
  const recorder=new TurnTraceRecorder();
+ let memoryV2:Memory|undefined;
  const stream=new ReadableStream<Uint8Array>({start(sink){
   const send=(event:AlexaEvent)=>{if(!request.signal.aborted&&!disconnected)sink.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));};
   const emit=(event:AlexaEvent)=>{
@@ -90,6 +93,9 @@ export async function POST(request:Request):Promise<Response>{
     if(claim.data.state==="interrupted"){
      const reason=copy.interrupted;emit({type:"sentence",text:reason,kind:"fact",sources:[]});
      emit({type:"done",status:"failed",parts:[{id:"request",goal:input.text,conditions:[],dependsOn:[],status:"failed",resultRefs:[],reason}],patientId:null,patientScope:"preserve",coverage:null,sourceRevision:null,limited:true,speechAllowed:true});
+    }else if(process.env["ALEXA_ENGINE"]==="v2"){
+     // ADR-045: v1 stays the default until the campaign gate (T4.12).
+     memoryV2=await withTurnTrace(recorder,()=>runAlexaV2(input,{actor,db:alexaDb(actor),knowledge:persistence},emit,controller.signal));
     }else await withTurnTrace(recorder,()=>runAlexa(resumeCursor?{...input,appContext:{...input.appContext,patientId:effectivePatientId}}:input,{actor,db:alexaDb(actor),knowledge:persistence,native:true,contextKey:context,trace:recorder,agentObserve:call=>recorder.call(call.id,call.name),agentObserveResult:result=>recorder.result(result.name,result.actionName&&result.status==="ok"?"proposed":result.status,result.errorCode),...(resumeCursor?{resumeCursor}:{})},emit,controller.signal));
    }catch{emit({type:"sentence",text:copy.unavailable,kind:"fact",sources:[]});}
    finally{
@@ -114,7 +120,7 @@ export async function POST(request:Request):Promise<Response>{
     const reference=conversationState.read(actor,input.conversationId,effectivePatientId,input.appContext.page,Date.now(),context);
     const persistedReference=reference?referenceForPersistence(reference):undefined;
     const persistenceStartedAt=Date.now();
-    const saved=await persistence.rpc("complete_jarvis_turn",{p_conversation_id:input.conversationId,p_client_turn_id:input.clientTurnId,p_chemin:"patient",p_contenu:answer,p_statut:done.status==="completed"?"complet":"interrompu",p_outil:JSON.stringify({version:4,trace,events:persistedEvents,task,...(persistedReference?{reference:persistedReference}:{}),continuation:nextContinuation})}).catch(()=>({error:true,data:false}));
+    const saved=await persistence.rpc("complete_jarvis_turn",{p_conversation_id:input.conversationId,p_client_turn_id:input.clientTurnId,p_chemin:"patient",p_contenu:answer,p_statut:done.status==="completed"?"complet":"interrompu",p_outil:JSON.stringify({version:4,trace,events:persistedEvents,task,...(persistedReference?{reference:persistedReference}:{}),...(memoryV2?{memoryV2}:{}),continuation:nextContinuation})}).catch(()=>({error:true,data:false}));
     const persisted=!saved.error&&saved.data===true;
     if(!persisted)console.error("[alexa-turn] persistence outcome",JSON.stringify({operation:"complete_jarvis_turn",outcome:saved.error?"rpc_error":saved.data===false?"gate_rejected":"invalid_response",elapsedMs:Date.now()-persistenceStartedAt}));
     send({...done,persiste:persisted});
