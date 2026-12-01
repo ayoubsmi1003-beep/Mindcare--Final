@@ -8,4 +8,6 @@ export const alexaV2Copy = {
   noSuchRank: (size: number) => `La liste ne compte que ${size} patient${size > 1 ? "s" : ""}.`,
   whichPeriod: "Pour quelle période ?",
   unavailable: "Je ne peux pas lire cela pour le moment.",
+  noMatch: "Aucun patient ne correspond.",
+  emptyRecord: "Rien n’est encore enregistré dans ce dossier.",
 } as const;

@@ -1,0 +1,253 @@
+import { agentCopy, patientListPageParagraph } from "@/i18n/alexa-agent";
+import { alexaActions } from "@/i18n/alexa-actions";
+import { alexaRecordCopy } from "@/i18n/alexa-records";
+import { alexaV2Copy as copy } from "@/i18n/alexa-v2";
+import type { Plan } from "@/shared/alexa/v2/plan";
+import type { AlexaNavigation, AlexaProposal, AlexaSource, TurnInput } from "@/shared/alexa/turn";
+import type { DbPort, RpcArgs } from "@/services/db/port";
+import { ajouterJours, aujourdHuiCabinet } from "@/services/finance-calendrier";
+import type { ClientSql } from "@/server/jarvis/client-sql";
+import { prepareActionProposal } from "../action-proposal";
+import { readApplication, readFinanceView } from "../application-reads";
+import { buildCaseSynthesis } from "../case-synthesis";
+import { buildClinicalContext } from "../clinical-context";
+import { readKnowledge } from "../knowledge-adapter";
+import { synthesizeKnowledge } from "../knowledge-synthesis";
+import { localResponse } from "../local-response";
+import { canAnswerGeneralAlexa, inferNativeGeneralAlexa } from "../model-gateway";
+import { isPatientSafetySection, PATIENT_SAFETY_GATES, patientSafetyRead } from "../patient-safety-reads";
+import { aftercareRadarRead, caseSummaryStatusRead, medicationTimelineRead, medicationWorkloadRead, statisticsComparisonRead, statisticsRead } from "../practice-reads";
+import { patientProfileSchema, profileAnswer } from "../profile-answer";
+import { gateReader, patientResult, recordResult } from "../readers/gates";
+import { assertScope } from "./grounding-v2";
+import type { Period } from "./period";
+import type { Resolution } from "./resolve";
+
+/** What a turn found. Every value in `lines` and `lead` comes from a gate result. */
+export interface Execution {
+  readonly status: "completed" | "needs_input" | "failed";
+  /** Short answer first. */
+  readonly lead: string;
+  /** Details, one per line, said only if asked or when short. */
+  readonly lines: readonly string[];
+  readonly kind: "fact" | "inference" | "knowledge";
+  readonly sources: readonly AlexaSource[];
+  readonly empty?: boolean;
+  readonly patientId?: string;
+  readonly listIds?: readonly string[];
+  readonly bookTopic?: string;
+  readonly proposal?: AlexaProposal;
+  readonly navigation?: AlexaNavigation;
+}
+export interface ExecuteContext {
+  readonly db: Pick<DbPort, "rpc">;
+  readonly knowledge: ClientSql;
+  readonly input: TurnInput;
+  readonly resolved: Extract<Resolution, { ok: true }>;
+  readonly lastPlan: Plan | null;
+  readonly asOf: string;
+  readonly signal: AbortSignal;
+}
+
+const say = (lead: string, extra: Partial<Execution> = {}): Execution => ({ status: "completed", lead, lines: [], kind: "fact", sources: [], ...extra });
+const ask = (lead: string): Execution => say(lead, { status: "needs_input" });
+const cannot = (lead: string = copy.unavailable): Execution => say(lead, { status: "failed" });
+const labels: Readonly<Record<string, string>> = alexaRecordCopy.fr.labels;
+const when = (at: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Algiers", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(at));
+const civilDay = (iso: string) => aujourdHuiCabinet(new Date(iso));
+const lastDay = (period: Period) => civilDay(new Date(Date.parse(period.to) - 1).toISOString());
+const patientSource = (id: string): AlexaSource => ({ id, type: "patient", label: "Dossier patient" });
+const querySource = (gate: string): AlexaSource => ({ id: gate, type: "query", label: gate, provenance: { gate } });
+
+async function patients(plan: Plan, c: ExecuteContext): Promise<Execution> {
+  const { rpc } = gateReader(c.db);
+  // « Parmi eux » after a patient search narrows the same conditions: the memory only holds the page that was listed.
+  const previous = plan.subject.ref === "list" && c.lastPlan?.intent === "patients" ? c.lastPlan : null;
+  const filters = [...(previous?.filters ?? []), ...(plan.filters ?? [])];
+  const patientIds = previous ? undefined : c.resolved.patientIds ?? (c.resolved.patientId ? [c.resolved.patientId] : undefined);
+  if (patientIds && patientIds.length > 100) return ask(copy.noList);
+  const metrics = plan.output === "metrics" || !!plan.metrics?.length && !filters.length;
+  const period = c.resolved.period;
+  const spec: Record<string, unknown> = {
+    mode: metrics ? "metrics" : "list",
+    population: plan.population ?? previous?.population ?? "active",
+    ...(plan.query ? { query: plan.query } : {}),
+    ...(patientIds ? { patientIds } : {}),
+    ...(metrics ? { metrics: plan.metrics?.length ? plan.metrics : ["active"] } : {
+      ...(plan.anyOf ? { filterGroups: plan.anyOf.map((group) => [...group, ...filters]) } : filters.length ? { filters } : {}),
+      sort: plan.sort ?? "name", limit: plan.limit ?? 20, offset: 0,
+    }),
+  };
+  if (period && !metrics) {
+    if (plan.periodAxis === "created") spec.createdPeriod = period;
+    else {
+      spec.consultationPeriod = { ...period, axis: "started_at" };
+      if (!filters.some((f) => f.field === "completed_consultations") && !plan.anyOf) spec.filters = [...filters, { field: "completed_consultations", op: "gte", value: 1 }];
+    }
+  }
+  const value = patientResult.parse(await rpc("search_patients", { p_spec: JSON.stringify(spec), p_as_of: c.asOf }, c.signal));
+  if (patientIds) assertScope(value.rows.map((r) => ({ patientId: r.id })), patientIds);
+  const sources = [querySource("search_patients"), ...value.rows.map((r) => ({ id: r.id, type: "patient" as const, label: `${r.first_name} ${r.last_name}` }))];
+  if (metrics) {
+    const names = agentCopy.fr.metrics as Readonly<Record<string, string>>;
+    return say((plan.metrics ?? ["active"]).map((m) => `${names[m] ?? m} : ${value.metrics[m] ?? 0}`).join(". ") + ".", { sources });
+  }
+  const noun = `${value.total} patient${value.total > 1 ? "s" : ""}`;
+  const lines = value.rows.map((r) => `${r.first_name} ${r.last_name}${r.outstanding_balance ? ` — ${r.outstanding_balance} DZD` : ""}`);
+  if (value.rows.length && value.total > value.rows.length) lines.push(patientListPageParagraph(1, value.rows.length, value.total, true));
+  return say(value.total ? `${noun}.` : copy.noMatch, { lines, sources, empty: !value.total, listIds: value.rows.map((r) => r.id) });
+}
+
+async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
+  const domain = plan.intent as "agenda" | "consultations" | "documents" | "finance";
+  const patientId = c.resolved.patientId;
+  let period = c.resolved.period;
+  const status = plan.status?.filter((s) => s !== "all");
+  const spec: Record<string, unknown> = { ...(patientId ? { patientId } : {}), offset: 0 };
+  if (domain === "agenda") {
+    // The gate needs a window: today for the practice, the year ahead for one patient's next appointment.
+    if (!period) {
+      const today = aujourdHuiCabinet(new Date(c.asOf));
+      period = patientId ? { from: c.asOf, to: new Date(Date.parse(c.asOf) + 364 * 86400000).toISOString() } : { from: `${today}T00:00:00+01:00`, to: `${ajouterJours(today, 1)}T00:00:00+01:00` };
+    }
+    if (status?.length) spec.statuses = status;
+  } else if (status?.length) {
+    spec[domain === "finance" ? "state" : "status"] = status[0];
+  }
+  if (period) { spec.from = period.from; spec.to = period.to; }
+  if (domain === "consultations") { spec.mode = plan.output === "count" ? "count" : "list"; if (plan.dateAxis) spec.dateAxis = plan.dateAxis; }
+  if (domain === "finance") {
+    spec.mode = plan.output === "totals" || plan.unpriced ? "totals" : "list";
+    if (plan.unpriced) { spec.consultationStatus = "closed"; spec.state = "all"; }
+  }
+  if (domain === "documents" && plan.kind) spec.kind = plan.kind;
+  const { rpc } = gateReader(c.db);
+  const value = recordResult.parse(await rpc("query_alexa_records", { p_domain: domain, p_spec: JSON.stringify(spec), p_as_of: c.asOf }, c.signal));
+  assertScope(value.rows, patientId ? [patientId] : undefined);
+  const noun = { agenda: "rendez-vous", consultations: "consultation", documents: "document", finance: "paiement" }[domain];
+  const plural = value.total > 1 && domain !== "agenda" ? "s" : "";
+  const lines = value.rows.map((r) => [r.label.trim(), r.at ? when(r.at) : null, labels[r.status] ?? null, r.amount !== null ? `${r.amount} DZD` : null].filter(Boolean).join(", "));
+  const totals = domain === "finance" ? Object.entries(value.totals).map(([key, amount]) => `${labels[key] ?? key} : ${amount} DZD`).join(". ") : "";
+  return say(value.total ? `${value.total} ${noun}${plural}.${totals ? ` ${totals}.` : ""}` : `Aucun ${noun} sur cette recherche.`, {
+    lines: plan.output === "count" ? [] : lines, empty: !value.total,
+    sources: [querySource("query_alexa_records"), ...(patientId ? [patientSource(patientId)] : [])],
+    ...(patientId ? { patientId } : { listIds: [...new Set(value.rows.flatMap((r) => (r.patientId ? [r.patientId] : [])))] }),
+  });
+}
+
+async function patientRecord(plan: Plan, c: ExecuteContext): Promise<Execution> {
+  const patientId = c.resolved.patientId;
+  if (!patientId) return ask(copy.whichPatient);
+  const { rpc } = gateReader(c.db), section = plan.section ?? "summary";
+  const read = (text: string, gate: string, empty = false) => say(text, { patientId, empty, sources: [patientSource(patientId), querySource(gate)] });
+  if (section === "profile") return read(profileAnswer(patientProfileSchema.parse(await rpc("get_patient", { p_id: patientId }, c.signal)), c.input.text, c.asOf), "get_patient");
+  if (section === "medication_timeline") {
+    const found = medicationTimelineRead(await rpc("list_patient_medication_timeline", { p_id: patientId, p_limit: 21 }, c.signal, true, true));
+    return read(found.text, "list_patient_medication_timeline", found.empty);
+  }
+  if (section === "case_summary_status") {
+    const found = caseSummaryStatusRead(await rpc("get_alexa_case_summary", { p_patient_id: patientId }, c.signal, true));
+    return read(found.text, "get_alexa_case_summary", found.empty);
+  }
+  if (isPatientSafetySection(section)) {
+    const args: Record<string, RpcArgs> = {
+      allergies: { p_id: patientId }, adverse_events: { p_id: patientId, p_limit: 100 },
+      adherence: { p_id: patientId }, measurements: { p_id: patientId, p_kind: null, p_limit: 200 },
+    };
+    const gate = PATIENT_SAFETY_GATES[section];
+    const found = patientSafetyRead(section, (await rpc(gate, args[section]!, c.signal, true, true)) ?? []);
+    return read(found.text, gate, found.empty);
+  }
+  const context = await buildClinicalContext(c.db, { patientId }, { count: plan.limit ?? 100, all: section === "summary" && !plan.limit, ...(c.resolved.period ?? {}) }, c.signal);
+  if (section === "summary") {
+    const items = buildCaseSynthesis({ context, histories: [], definitions: [] }).paragraphes;
+    if (!items.length) return read(copy.emptyRecord, "get_alexa_clinical_context", true);
+    return say(items[0]!.texte, { patientId, lines: items.slice(1).map((i) => i.texte), sources: [patientSource(patientId), querySource("get_alexa_clinical_context")] });
+  }
+  const intent = section === "treatments" ? "treatments" : section === "diagnoses" ? "diagnoses" : section === "scales" ? "scales" : section === "current" ? "current_consultation" : "history";
+  const sentences = localResponse(context, { intent, count: context.consultations.length || 1, language: "fr" }, []);
+  return say(sentences[0]?.text ?? copy.unavailable, { patientId, lines: sentences.slice(1).map((s) => s.text), sources: [patientSource(patientId), ...sentences.flatMap((s) => s.sources)] });
+}
+
+async function application(plan: Plan, c: ExecuteContext): Promise<Execution> {
+  const view = plan.view ?? "system", { rpc } = gateReader(c.db), today = aujourdHuiCabinet(new Date(c.asOf));
+  const done = (text: string, gate: string, empty = false) => say(text, { empty, sources: [querySource(gate)] });
+  if (view === "statistics") {
+    const range = (period: Period | undefined) => {
+      const from = period ? civilDay(period.from) : `${today.slice(0, 7)}-01`, end = period ? lastDay(period) : today;
+      return { p_from: from, p_to: end > today ? today : end };
+    };
+    const raw = await rpc("get_analysis_overview", range(c.resolved.period), c.signal, true);
+    const previous = c.resolved.compare ? await rpc("get_analysis_overview", range(c.resolved.compare), c.signal, true) : null;
+    return done((previous ? statisticsComparisonRead(raw, previous) : statisticsRead(raw)).text, "get_analysis_overview");
+  }
+  if (view === "medication_workload") {
+    const found = medicationWorkloadRead(await rpc("list_medication_workload", { p_query: "", p_limit: 100, p_offset: 0 }, c.signal, true), { attention: null, today });
+    return done(found.text, "list_medication_workload", found.empty);
+  }
+  if (view.startsWith("aftercare")) {
+    const found = aftercareRadarRead(await rpc("list_aftercare_radar", { p_days: 14 }, c.signal, false, true), { days: 14 });
+    return done(found.text, "list_aftercare_radar", found.empty);
+  }
+  if (view === "message_draft") return ask(copy.unavailable);
+  const result = await readApplication("v2", view, (name, args, signal) => rpc(name, args, signal, name === "list_internal_messages", name === "search_medications" || name === "list_internal_messages"), c.signal, {
+    asOf: c.asOf,
+    ...(view === "medication_catalog" && plan.query ? { query: plan.query } : {}),
+    ...(view === "reception" ? { day: c.resolved.period ? civilDay(c.resolved.period.from) : today, queue: "all" } : {}),
+  });
+  return say(result.text, { empty: result.status === "empty", sources: result.evidence });
+}
+
+async function finance(plan: Plan, c: ExecuteContext): Promise<Execution> {
+  const { rpc } = gateReader(c.db), today = aujourdHuiCabinet(new Date(c.asOf));
+  const read = (period: Period | undefined) => readFinanceView("v2", plan.finance ?? "overview",
+    period ? civilDay(period.from) : `${today.slice(0, 7)}-01`, period ? lastDay(period) : today, 0, (name, args, signal) => rpc(name, args, signal), c.signal);
+  const main = await read(c.resolved.period), other = c.resolved.compare ? await read(c.resolved.compare) : null;
+  return say(main.text, { lines: other ? [other.text] : [], sources: [...main.evidence, ...(other?.evidence ?? [])] });
+}
+
+async function book(plan: Plan, c: ExecuteContext): Promise<Execution> {
+  const question = plan.book?.question_fr || c.input.text;
+  const found = await readKnowledge(c.knowledge, question, c.signal, undefined, { traceOrigin: "agent_tool" });
+  const events = await synthesizeKnowledge(found, question, "fr", c.signal, { compact: true });
+  const sentences = events.flatMap((e) => (e.type === "sentence" ? [e] : []));
+  if (!sentences.length) return cannot();
+  return say(sentences[0]!.text, { kind: "knowledge", lines: sentences.slice(1).map((s) => s.text), bookTopic: question, empty: found.etat === "sans-preuve", sources: sentences.flatMap((s) => s.sources) });
+}
+
+async function action(c: ExecuteContext): Promise<Execution> {
+  // The sentence itself is read by the unchanged v1 admission and proposal code; nothing runs without confirmation.
+  const prepared = await prepareActionProposal(c.input, c.db, c.knowledge, c.signal);
+  if (prepared.state === "ready") {
+    return say("", { proposal: { ...prepared.proposal, actionId: c.input.clientTurnId }, ...(prepared.patientId ? { patientId: prepared.patientId } : {}) });
+  }
+  if (prepared.state === "print") {
+    return say(alexaActions.printOpening(prepared.label), { patientId: prepared.patientId, navigation: { target: "document", patientId: prepared.patientId, documentId: prepared.documentId, print: true } });
+  }
+  if (prepared.state === "unavailable") return cannot();
+  return ask(prepared.message ?? agentCopy.fr.missing);
+}
+
+export async function executePlan(plan: Plan, c: ExecuteContext): Promise<Execution> {
+  c.signal.throwIfAborted();
+  switch (plan.intent) {
+    case "patients": return patients(plan, c);
+    case "patient": return patientRecord(plan, c);
+    case "agenda": case "consultations": case "documents": return records(plan, c);
+    case "finance": return plan.output === "list" || plan.status?.length || plan.unpriced || c.resolved.patientId ? records(plan, c) : finance(plan, c);
+    case "app": return application(plan, c);
+    case "book": return book(plan, c);
+    case "action": return action(c);
+    case "navigate": {
+      const target = plan.target ?? "dashboard", patientId = c.resolved.patientId;
+      if (target === "patient") return patientId ? say(agentCopy.fr.navigationReady, { patientId, navigation: { target, patientId } }) : ask(copy.whichPatient);
+      return say(agentCopy.fr.navigationReady, { navigation: { target } });
+    }
+    case "general": {
+      if (!canAnswerGeneralAlexa(c.input.text)) return cannot(agentCopy.fr.generalRestricted);
+      const answer = await inferNativeGeneralAlexa(c.input.text, c.signal);
+      return answer.ok ? say(answer.text, { kind: "inference" }) : cannot(agentCopy.fr.modelUnavailable);
+    }
+    case "clarify": return ask(plan.clarify || agentCopy.fr.missing);
+  }
+}
