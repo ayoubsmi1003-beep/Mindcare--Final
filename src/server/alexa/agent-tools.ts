@@ -65,74 +65,8 @@ import { resolveAgentPeriod,explicitAgentPeriod,explicitAgendaClockWindow } from
 import {parsePatientMention} from "./patient-mention";
 import {resolveListedReference} from "./conversation-state";
 import {nativeAgendaStatusContract,agendaIdentityText} from '@/shared/alexa/agenda-plan';
-
-const count = z.number().int().nonnegative().safe();
-const patientRow = z.object({id:z.uuid(),first_name:z.string().max(200),last_name:z.string().max(200),missing:z.array(z.enum(["phone","identity_card","birth_date","sex"])),completed_consultations:count.nullable(),outstanding_balance:count.nullable()}).strict();
-const patientResult = z.object({total:count,rows:z.array(patientRow).max(20),metrics:z.record(z.string(),count),unknownAge:count,revision:z.string().regex(/^[a-f0-9]{32}$/),asOf:z.string(),conditions:z.array(agentSchemas.declare_request.shape.parts.element.shape.conditions.element),complete:z.literal(true),offset:count,appliedSpec:z.record(z.string(),z.unknown()).optional()}).strict();
-const recordRow = z.object({id:z.uuid(),patientId:z.uuid().nullable(),label:z.string().max(500),at:z.string().nullable(),status:z.string().max(50),amount:count.nullable()}).strict();
-const recordResult = z.object({total:count,rows:z.array(recordRow).max(20),totals:z.record(z.string(),count),complete:z.literal(true),offset:count}).strict();
-const actionChargeRow=z.object({id:z.uuid(),intitule:z.string().trim().min(2).max(160),categorie:z.enum(["local","personnel","outils","assurance","autre"]),montant:z.number().int().positive(),type:z.enum(["recurrente","ponctuelle"]),frequence:z.enum(["mensuelle","trimestrielle","annuelle"]).nullable(),date_charge:z.iso.date(),date_prochaine_echeance:z.iso.date().nullable(),updated_at:z.iso.datetime({offset:true})}).strict();
-const actionCharges=z.object({lignes:z.array(actionChargeRow),total_recurrent_mensuel:count,total_ponctuel_periode:count}).passthrough();
-function foldActionText(value:string):string{return value.normalize("NFKD").replace(/\p{M}/gu,"").toLocaleLowerCase("fr").replace(/\s+/gu," ").trim();}
-function exactNamedPatientSearch(requestText:string,spec:{mode:string;query?:string|undefined;population?:string|undefined}):boolean {
- const mention=parsePatientMention(requestText);
- if(spec.mode!=='list'||spec.population!=='all'||mention.status!=='named'||!spec.query)return false;
- const direct=/^\s*(?:alexa[, :]+)?(?:cherche|recherche|trouve|retrouve)\s+(?:plut[oô]t\s+)?(?:(?:le|la)\s+)?(?:(?:patient|patiente)\s+)?[\p{L}][\p{L}\p{M}'’-]*(?:\s+[\p{L}][\p{L}\p{M}'’-]*){1,2}(?:\s+par\s+son\s+nom\s+complet)?\s*[.!?]*\s*$/iu.test(requestText);
- return direct&&foldActionText(spec.query)===foldActionText(mention.name);
-}
-function requestedChargeAmount(text:string):number|undefined{
- const match=/\b(\d[\d \u00a0\u202f.,]*\d|\d+)\s*(?:dzd|dinars?|da)\b/u.exec(foldActionText(text));
- if(!match)return undefined;
- const token=match[1]!.replace(/[ \u00a0\u202f]/gu,"");
- if(/[.,]/u.test(token)&&! /^\d{1,3}(?:[.,]\d{3})+$/u.test(token))return undefined;
- const amount=Number(token.replace(/[.,]/gu,""));
- return Number.isSafeInteger(amount)&&amount>0?amount:undefined;
-}
-function requestedChargeDate(text:string):string|undefined{
- const match=/\b(\d{4}-\d{2}-\d{2}|\d{1,2}[/.]\d{1,2}[/.]\d{4})\b/u.exec(foldActionText(text));
- if(!match)return undefined;
- const raw=match[1]!;
- const iso=/^\d{4}-/u.test(raw)?raw:(()=>{const [day,month,year]=raw.split(/[/.]/u);return String(year)+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0");})();
- return z.iso.date().safeParse(iso).success?iso:undefined;
-}
-function requestedChargeCategory(text:string):"local"|"personnel"|"outils"|"assurance"|"autre"|undefined{
- const match=/\bcategorie\s+(?:est\s+)?(local|locaux|personnel|outils|materiel|equipement|assurance|autre)\b/u.exec(foldActionText(text));
- if(!match)return undefined;
- return match[1]==="locaux"?"local":match[1]==="materiel"||match[1]==="equipement"?"outils":match[1] as "local"|"personnel"|"outils"|"assurance"|"autre";
-}
-function requestedChargeType(text:string):"recurrente"|"ponctuelle"|undefined{
- const plain=foldActionText(text);
- if(/\bponctuell\w*\b/u.test(plain))return "ponctuelle";
- if(/\brecurrent\w*\b/u.test(plain))return "recurrente";
- return undefined;
-}
-function requestedChargeFrequency(text:string):"mensuelle"|"trimestrielle"|"annuelle"|undefined{
- const plain=foldActionText(text);
- if(/\bmensuell\w*\b|\bchaque mois\b/u.test(plain))return "mensuelle";
- if(/\btrimestriell\w*\b|\bchaque trimestre\b/u.test(plain))return "trimestrielle";
- if(/\bannuell\w*\b|\bchaque annee\b/u.test(plain))return "annuelle";
- return undefined;
-}
-function containsLiteralActionValue(text:string,value:string):boolean{return foldActionText(text).includes(foldActionText(value));}
-function requestedAgendaPageSize(text:string):number|undefined {
- const plain=text.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase(),match=/\b(?:les?\s+)?(\d{1,2}|un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix)\s+premier(?:s|es)?\b/u.exec(plain);
- if(!match)return;
- const word=match[1]!,limit=/^\d+$/u.test(word)?Number(word):({un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10} as const)[word as 'un'|'une'|'deux'|'trois'|'quatre'|'cinq'|'six'|'sept'|'huit'|'neuf'|'dix'];
- return typeof limit==='number'&&limit>=1&&limit<=20?limit:undefined;
-}
-function requestsDocumentOpen(text:string):boolean {
- const plain=text.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase();
- const document=/\b(?:documents?|ordonn?ances?|certificats?|justifications?|justificatifs?|suivi medical)\b/u.test(plain);
- if(!document)return false;
- const directOpen=/\b(?:ouvre|ouvrir|affiche|afficher|montre|montrer|consulte|consulter|visualise|visualiser|creer|cree|redige|rediger)\b/u.test(plain);
- const patientLinked=parsePatientMention(text).status==='named'||/\b(?:pour|de|du|concernant)\s+[\p{L}]/u.test(plain);
- const namedWorkspace=patientLinked&&!/\b(?:liste|cherche|recherche|trouve|combien|nombre|quel(?:le)?s?|est-ce|y a-t-il)\b/u.test(plain);
- return directOpen||namedWorkspace;
-}
-function requestsCurrentDocument(text:string):boolean {
- const plain=text.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase();
- return /\b(?:document|ordonnance|certificat|justificatif)\b/u.test(plain)&&/\b(?:actuellement|en ce moment|ouvert)\b/u.test(plain);
-}
+import {gateReader,count,patientResult,recordResult,actionCharges} from "./readers/gates";
+import {foldActionText,exactNamedPatientSearch,requestedChargeAmount,requestedChargeDate,requestedChargeCategory,requestedChargeType,requestedChargeFrequency,containsLiteralActionValue,requestedAgendaPageSize,requestsDocumentOpen,requestsCurrentDocument} from "./grounding-v1";
 
 /** Only this closed catalogue reaches server-side, actor-bound SQL doors. No browser service imports. */
 export function agentExecutor(input:TurnInput, db:Pick<DbPort,"rpc">, knowledge:ClientSql) {
@@ -145,23 +79,7 @@ export function agentExecutor(input:TurnInput, db:Pick<DbPort,"rpc">, knowledge:
  const label=(value:string)=>labels[value]??value;
  const patientSource=(patientId:string):AlexaSource=>({id:patientId,type:"patient",label:"Dossier patient"});
  const failure=(call:AgentCall,status:AgentResult["status"],text:string,code:string):AgentResult=>({callId:call.id,status,complete:false,text,evidence:[],conditionKeys:[],error:{code,retryable:false}});
- async function rpc(name:string,args:RpcArgs,signal:AbortSignal,allowEmpty=false,rows=false):Promise<unknown>{
-  signal.throwIfAborted(); let result=await db.rpc<unknown>(name,args); signal.throwIfAborted();
-  if(!result.ok&&["40001","40P01","08006","08003"].includes(result.error.technical??"")&&!signal.aborted){result=await db.rpc<unknown>(name,args);signal.throwIfAborted();}
-  if(!result.ok)throw new AgentReadError(result.error.technical==="42501"?"permission":result.error.technical==="57014"?"timeout":result.error.technical==="40001"?"changed":"database");
-  if(rows)return result.data;
-  if(allowEmpty&&result.data.length===0)return null;
-  if(result.data.length!==1)throw new AgentReadError("malformed");
-  return result.data[0];
- }
- async function readPatientNames(patientIds:readonly string[],asOf:string,signal:AbortSignal):Promise<{names:Map<string,string>;complete:boolean}>{
-  const ids=[...new Set(patientIds)];if(!ids.length)return {names:new Map(),complete:true};
-  const spec={mode:'list',population:'all',patientIds:ids,sort:'name',limit:ids.length,offset:0};
-  const value=patientResult.parse(await rpc('search_patients',{p_spec:JSON.stringify(spec),p_as_of:asOf},signal));
-  if(value.rows.some(row=>!ids.includes(row.id))||new Set(value.rows.map(row=>row.id)).size!==value.rows.length)throw new AgentReadError('malformed');
-  const names=new Map(value.rows.flatMap(row=>row.first_name.trim()&&row.last_name.trim()?[[row.id,`${row.first_name.trim()} ${row.last_name.trim()}`] as const]:[]));
-  return {names,complete:value.total===ids.length&&value.rows.length===ids.length&&names.size===ids.length};
- }
+ const {rpc,readPatientNames}=gateReader(db);
  const execute=async function execute(call:AgentCall,asOf:string,prior:readonly AgentResult[],signal:AbortSignal,original?:string,requestedGoal?:string):Promise<AgentResult>{
   const schema=agentSchemas[call.name as keyof typeof agentSchemas];
   if(!schema||!schema.safeParse(call.args).success)return failure(call,"error",copy.unavailable,"invalid");

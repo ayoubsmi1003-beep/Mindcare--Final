@@ -6,7 +6,7 @@ Owner 2026-12-01 (credits are limited): finish fast, spend few tokens. Do not re
 Decided: skip T2.12 (measurement only) and T3.x (update path: the doctor installs fresh); go from T2.11 to T4. T4.1 is checked by unit tests (no per-turn v1 comparison).
 
 ## Next
-T4.0: ADR-045 (Alexa v2 architecture), then T4.2 onwards (T4.1 first).
+T4.2. Owner 2026-12-01: run the whole plan in a loop without asking; irreversible steps stay undone and are listed.
 
 Handoff: packaged test copy is `.eval-out/dist-t23` (after `pnpm build:desktop`, copy `dist/win-unpacked/resources/{serveur,voix}` over it). `.eval-out/dist-v1` and the v1 per-turn results are deleted. Never push or merge, never write to the `mindcare` database, never put campaign sentences in code, tests or prompts.
 
@@ -134,8 +134,10 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
 - [ ] T3.3 Previous version and rollback
 - [ ] T3.4 Replay an upgrade
 - [ ] T3.5 Security review
-- [ ] T4.0 ADR-045: Alexa v2 architecture, profiles, switch.
-- [ ] T4.1 Split `agent-tools.ts` into readers and grounding (v1 unchanged)
+- [x] T4.0 ADR-045: Alexa v2 architecture, profiles, switch. Commit 3bf98238.
+- [x] T4.1 Split `agent-tools.ts` into readers and grounding (v1 unchanged)
+  - `readers/gates.ts` (gate rpc, row schemas, names) and `grounding-v1.ts` (sentence helpers); typecheck, build, 5911 tests, 1 known failure.
+  - deviation: checks inlined in the executor stay in `agent-tools.ts` (v1 only, deleted at T10.1); v2 imports `readers/`, never `agent-tools`.
 - [ ] T4.2 Plan schema and catalogue
 - [ ] T4.3 Choose the planner model (decision rule)
 - [ ] T4.4 Planner
