@@ -2,6 +2,9 @@
 
 The loop reads PLAN.md §0 and this file first. Take only the first unchecked task.
 
+Owner 2026-12-01 (credits are limited): finish fast, spend few tokens. Do not redo the lost v1 per-turn results. No review agents except for a database migration or auth change; short updates; no idle wakeups.
+Decided: skip T2.12 (measurement only) and T3.x (update path: the doctor installs fresh); go from T2.11 to T4. T4.1 is checked by unit tests (no per-turn v1 comparison).
+
 ## Next
 T2.11: Soak test.
 
