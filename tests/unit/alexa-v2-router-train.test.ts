@@ -4,6 +4,7 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { routeExamples, type RouteLabel } from "@/i18n/alexa-routes";
+import { INTENT_CATALOGUE } from "@/shared/alexa/intent-catalogue";
 import { features, LABELS, probabilities, routeText, SIZE } from "@/server/alexa/v2/router";
 import { vecteurRequeteSecondaireProduction } from "@/server/knowledge/vecteur-secondaire-production";
 
@@ -30,10 +31,35 @@ const HELD: readonly (readonly [RouteLabel, string])[] = [
   ["general", "coucou, ça va"], ["general", "merci pour ton aide"], ["unclear", "le machin de tout à l'heure"],
 ];
 
+// The project's own paraphrase catalogue (written by other authors, so a different voice) joins the training.
+const CATALOGUE_ROUTE: Record<string, RouteLabel> = {
+  "patient.summary": "patient_summary", "patient.history": "patient_history", "patient.count": "patient_history", "patient.lastdate": "patient_history",
+  "patient.firstdate": "patient_history", "patient.lastnote": "patient_history", "patient.prev": "patient_history", "patient.treatments": "patient_treatments",
+  "patient.treatchanges": "patient_medtimeline", "patient.nextappt": "appointments", "patient.documents": "documents", "patient.scales": "patient_scales",
+  "patient.diagnoses": "patient_diagnoses", "patient.identity": "patient_profile", "agenda.count": "appointments", "agenda.list": "appointments",
+  "agenda.cancelled": "appointments", "agenda.next": "appointments", "agenda.first": "appointments", "agenda.last": "appointments", "agenda.free": "appointments",
+  "agenda.pastcount": "consultations", "finance.revenue": "finance", "finance.expenses": "finance", "finance.net": "finance", "finance.outstanding": "finance",
+  activity: "app_statistics",
+};
 const NAMES = ["Karim Benali", "Sara Mebarki", "Yacine Cherif", "Mme Haddad", "benkhaled"];
 const OPEN = ["", "", "", "dis-moi ", "peux-tu me dire ", "je voudrais ", "j'aimerais savoir ", "donne-moi ", "alors ", "est-ce que tu peux me sortir "];
 let seed = 7;
 const pick = <T,>(list: readonly T[]): T => list[(seed = (seed * 48271) % 2147483647) % list.length]!;
+
+// Spoken and typed styles the doctor really uses: slips, bare keywords, a reordered sentence, dictation noise.
+const typo = (text: string) => text.split(" ").map((w) => {
+  if (w.length < 5 || pick([0, 1, 2]) !== 0) return w;
+  const i = 1 + (pick([1, 2, 3, 4, 5, 6]) % (w.length - 2));
+  return pick(["swap", "drop", "double", "plain"]) === "swap" ? w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2)
+    : pick(["a", "b"]) === "a" ? w.slice(0, i) + w.slice(i + 1) : w.slice(0, i) + w[i] + w.slice(i);
+}).join(" ");
+const FILLER = /\b(?:est-ce que|qu'est-ce que|peux-tu me|pouvez-vous me|je voudrais savoir|j'aimerais savoir|dis-moi|donne-moi|s'il te plaît|alors|maintenant|toi|me|moi)\b/gu;
+const abrupt = (text: string) => text.replace(FILLER, " ").replace(/\b(?:le|la|les|l'|un|une|des|du|de la|d')\s?/gu, " ").replace(/\s+/gu, " ").trim();
+const reorder = (text: string) => {
+  const cut = /^(.{8,}?)\s+(pour|de|du|des|à|au|en|sur|cette|ce|demain|aujourd'hui|hier)\s+(.+)$/u.exec(text);
+  return cut ? `${cut[2]} ${cut[3]}, ${cut[1]}` : text;
+};
+const dictated = (text: string) => `${pick(["euh", "alors", "bon", "voilà", "dis"])} ${text.replace(/[?,.]/gu, "")}`;
 
 /** Each example said with a name, a pronoun or nothing, with and without an opening. */
 function expand(example: string): string[] {
@@ -41,7 +67,8 @@ function expand(example: string): string[] {
     .replace("{de}", pick([`de ${name}`, "de ce patient", "de la patiente", ""]))
     .replace("{p}", pick([name, "ce patient", "cette dame", "il"]))
     .replace("{lui}", pick(["il", "elle"]));
-  const variants = [fill(pick(NAMES)), fill(pick(NAMES)), `${pick(OPEN)}${fill(pick(NAMES))}`, `${pick(OPEN)}${fill(pick(NAMES))}${pick(["", " s'il te plaît", " ?", " maintenant"])}`];
+  const whole = fill(pick(NAMES));
+  const variants = [whole, typo(whole), abrupt(whole), reorder(whole), dictated(whole), fill(pick(NAMES)), `${pick(OPEN)}${fill(pick(NAMES))}`, `${pick(OPEN)}${fill(pick(NAMES))}${pick(["", " s'il te plaît", " ?", " maintenant"])}`];
   return [...new Set(variants.map(routeText).filter(Boolean))];
 }
 
@@ -55,6 +82,14 @@ describe.runIf(process.env["MINDCARE_TRAIN_ROUTER"] === "1")("alexa v2 router tr
       return v;
     };
     const rows: { x: Float32Array; y: number }[] = [];
+    for (const intent of INTENT_CATALOGUE) {
+      const label = CATALOGUE_ROUTE[intent.id];
+      if (!label) continue;
+      for (const example of intent.examples) {
+        const text = routeText(example.replace("[X]", pick(NAMES)));
+        if (text) rows.push({ x: features(text, await embed(text)), y: LABELS.indexOf(label) });
+      }
+    }
     for (const [label, examples] of Object.entries(routeExamples)) {
       for (const text of examples.flatMap(expand)) rows.push({ x: features(text, await embed(text)), y: LABELS.indexOf(label as RouteLabel) });
       process.stdout.write(`${label} ${rows.length}\n`);

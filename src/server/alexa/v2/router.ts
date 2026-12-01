@@ -1,6 +1,8 @@
 import { routeExamples, type RouteLabel } from "@/i18n/alexa-routes";
 import type { Plan } from "@/shared/alexa/v2/plan";
 import { vecteurRequeteSecondaireProduction } from "@/server/knowledge/vecteur-secondaire-production";
+import { readFamily } from "@/shared/alexa/patient-question";
+import { asksForAChange, isClinicalKnowledgeQuestion } from "@/shared/alexa/request-contract";
 import { fold, nameIn, planFor, type SlotState } from "./slots";
 import weights from "./router-weights.json";
 
@@ -66,15 +68,25 @@ function trained(): Float32Array | null {
   return loaded;
 }
 
-export interface Route { readonly label: RouteLabel; readonly p: number }
+export interface Route { readonly label: RouteLabel; readonly p: number; readonly alt: RouteLabel }
 export async function classify(question: string, embed: Embed = vecteurRequeteSecondaireProduction): Promise<Route | null> {
   const w = trained(), text = routeText(question);
   if (!w || !text) return null;
   const dense = await embed(text);
   if (!dense) return null;
-  const p = probabilities(features(text, dense), w, LABELS.length);
+  let p = probabilities(features(text, dense), w, LABELS.length);
+  // Word lists of v1 that read the family of a question (one person or the practice), a book question and a change.
+  // They narrow the classifier; they never choose a route alone.
+  const family = readFamily(question);
+  p = p.map((v, i) => (family === "practice" && LABELS[i]!.startsWith("patient_") ? 0 : v));
+  const sum = p.reduce((a, b) => a + b, 0) || 1;
+  p = p.map((v) => v / sum);
+  const lift = (label: RouteLabel, floor: number) => { const i = LABELS.indexOf(label); p = p.map((v, k) => (k === i ? Math.max(v, floor) : v * (1 - floor))); };
+  if (isClinicalKnowledgeQuestion(question)) lift("book", 0.85);
+  else if (asksForAChange(question)) lift("action", 0.85);
   const best = p.indexOf(Math.max(...p));
-  return { label: LABELS[best]!, p: p[best]! };
+  const second = p.map((v, i) => [v, i] as const).filter(([, i]) => i !== best && LABELS[i] !== "unclear" && LABELS[i] !== "general").sort((a, b) => b[0] - a[0])[0]![1];
+  return { label: LABELS[best]!, p: p[best]!, alt: LABELS[second]! };
 }
 
 /** Above this the classifier is trusted; below it the local model is asked (owner, 2026-12-01). */
@@ -99,7 +111,7 @@ function followUp(question: string, state: SlotState, last: Plan, asOf: string):
   };
 }
 
-export interface Routed { readonly plan: Plan; readonly sure: boolean }
+export interface Routed { readonly plan: Plan; readonly sure: boolean; readonly label?: RouteLabel; readonly alt?: RouteLabel }
 /** The plan for a question, or null when the classifier cannot run (no e5 model): the caller keeps the local model. */
 export async function routePlan(question: string, state: SlotState & { readonly lastPlan: Plan | null }, asOf: string, embed?: Embed): Promise<Routed | null> {
   const again = state.lastPlan ? followUp(question, state, state.lastPlan, asOf) : null;
@@ -107,5 +119,5 @@ export async function routePlan(question: string, state: SlotState & { readonly 
   const route = await classify(question, embed);
   if (!route) return null;
   const { plan, unread } = planFor(route.label, question, state, asOf);
-  return { plan, sure: route.p >= CONFIDENT && !unread.length && route.label !== "unclear" };
+  return { plan, sure: route.p >= CONFIDENT && !unread.length && route.label !== "unclear", label: route.label, alt: route.alt };
 }

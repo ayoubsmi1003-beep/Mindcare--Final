@@ -60,7 +60,17 @@ export async function runAlexaV2(rawInput: TurnInput, deps: V2Dependencies, emit
     };
     // The classifier reads the question in a fraction of a second; the local model is asked only when it is unsure.
     const routed = await routePlan(input.text, state, asOf, deps.embed).catch(() => null);
-    const plan = routed?.sure ? routed.plan : await planQuestion(input.text, state, signal, deps.infer);
+    let plan = routed?.sure ? routed.plan : null;
+    if (!plan) {
+      // The local model is only a second opinion; without it, or when it does not know, the two closest readings are offered.
+      plan = await planQuestion(input.text, state, signal, deps.infer).catch((error: unknown) => { if (signal.aborted) throw error; return null; });
+      if ((!plan || plan.intent === "clarify") && routed?.label && routed.alt && routed.label !== "unclear") {
+        say(copy.chooseOne(copy.routeName[routed.label] ?? "", copy.routeName[routed.alt] ?? ""));
+        done("needs_input");
+        return memory;
+      }
+      plan ??= { intent: "clarify", subject: { ref: "none" } };
+    }
     const resolved = await resolvePlan(deps.db, plan, { question: input.text, pagePatientId, memory, asOf, signal });
     if (!resolved.ok) {
       say(resolved.ask);
