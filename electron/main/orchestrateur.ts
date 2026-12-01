@@ -560,6 +560,8 @@ function spawnBackend(serveurDir: string, fichierEnv: string, journalDir: string
   (env as Record<string, string>)["NODE_ENV"] = "production";
   (env as Record<string, string>)["MINDCARE_ENV_FILE"] = fichierEnv;
   (env as Record<string, string>)["MINDCARE_LOG_DIR"] = journalDir; // serveur-perf.jsonl et voix.log
+  // Dossier privé du cabinet (système et administrateurs seuls) : reçus d'empreinte des modèles.
+  (env as Record<string, string>)["MINDCARE_PRIVATE_DIR"] = path.join(path.dirname(journalDir), "private");
   const voixDir = isStandalone ? path.join(serveurDir, "..", "voix") : path.join(serveurDir, "resources", "voix");
   // Packaged: absolute resources outside app.asar. The worker lives next to
   // its assets and helper scripts, not in the server's copied scripts folder.

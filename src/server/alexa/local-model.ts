@@ -12,6 +12,7 @@ import { semanticRequestSchema } from "@/shared/alexa/semantic-request";
 import { LOCAL_SEMANTIC_PROMPT } from "@/i18n/alexa-semantic";
 import { ALEXA_CONVERSATION_MODEL } from "./model-policy";
 import { localAssetLayout, verifyLocalAssetAccess } from "./local-model-assets";
+import { profilModele } from "./profils";
 import { LocalModelSlot } from "./local-model-slot";
 import {measureLocalModelPhase} from './local-model-timing';
 import { fitLocalOutputTokens, buildLocalRequest, localModelTimeoutMs, parseLocalAnswer, parseLocalCompletion, type LocalCompletion, type LocalMessage, type LocalTextOptions } from "./local-model-protocol";
@@ -42,13 +43,17 @@ interface LocalRuntimeState {
   port: number | null;
   identity: string;
   exitHookSet: boolean;
+  /** Le chargement en cours ou terminé, partagé : l'abandon d'un appelant ne l'interrompt pas. */
+  pret: Promise<void> | null;
 }
 // Next routes and hot reloads must share the authenticated process and its one inference slot.
 const runtimeHost = globalThis as typeof globalThis & { mindcareAlexaLocalRuntime?: LocalRuntimeState };
 const runtimeIdentity = [LOCAL_MODEL_PIN.sha256, LOCAL_MODEL_PIN.runtimeManifestSha256, process.cwd()].join(":");
 const runtimeState = runtimeHost.mindcareAlexaLocalRuntime ??= {
-  child: null, slot: new LocalModelSlot(), idle: undefined, token: randomBytes(32).toString("hex"), port: null, identity: runtimeIdentity, exitHookSet: false,
+  child: null, slot: new LocalModelSlot(), idle: undefined, token: randomBytes(32).toString("hex"), port: null, identity: runtimeIdentity, exitHookSet: false, pret: null,
 };
+/** Le chargement complet (vérification, lancement) a sa propre limite, indépendante de la question qui l'a lancé. */
+const DELAI_CHARGEMENT_MS = 600_000;
 /** Qualification is operational evidence, never a privacy or SQL authorization. */
 export async function localSemanticQualified(): Promise<boolean> {
   try {
@@ -99,7 +104,7 @@ function hash(path: string, signal: AbortSignal) {
 }
 export async function releaseLocalModel(): Promise<void> {
   clearTimeout(runtimeState.idle); runtimeState.idle = undefined;
-  const handle = runtimeState.child; runtimeState.child = null;
+  const handle = runtimeState.child; runtimeState.child = null; runtimeState.pret = null;
   if (handle && handle.exitCode === null && handle.signalCode === null) {
     const stopped = new Promise<void>(resolve => handle.once("exit", () => resolve()));
     handle.kill();
@@ -108,8 +113,29 @@ export async function releaseLocalModel(): Promise<void> {
   runtimeState.port = null;
 }
 if (!runtimeState.exitHookSet) { runtimeState.exitHookSet = true; process.once("exit", () => { runtimeState.child?.kill(); }); }
+const enVie = () => !!runtimeState.child && runtimeState.child.exitCode === null && runtimeState.child.signalCode === null;
+
+/** Attend le chargement partagé ; l'abandon libère l'appelant sans tuer le modèle qui se charge. */
 async function prepare(signal: AbortSignal): Promise<void> {
-  if (runtimeState.child && runtimeState.child.exitCode === null && runtimeState.child.signalCode === null) return;
+  signal.throwIfAborted();
+  if (!runtimeState.pret || (runtimeState.child && !enVie())) {
+    const charge: Promise<void> = demarrer(AbortSignal.timeout(DELAI_CHARGEMENT_MS), () => runtimeState.pret === charge).catch(async (erreur: unknown) => {
+      // Un chargement remplacé ne relâche pas celui qui lui a succédé.
+      if (runtimeState.pret === charge) await releaseLocalModel();
+      throw erreur;
+    });
+    charge.catch(() => { /* chaque appelant reçoit l'erreur par son attente */ });
+    runtimeState.pret = charge;
+  }
+  const attente = runtimeState.pret;
+  await new Promise<void>((resoudre, rejeter) => {
+    const abandon = () => rejeter(signal.reason);
+    signal.addEventListener("abort", abandon, { once: true });
+    attente.then(() => resoudre(), rejeter).finally(() => signal.removeEventListener("abort", abandon));
+  });
+}
+
+async function demarrer(signal: AbortSignal, courant: () => boolean): Promise<void> {
   const layout = localAssetLayout(), model = join(layout.root, LOCAL_MODEL_PIN.model);
   const directory = join(layout.root, "runtime-" + LOCAL_MODEL_PIN.runtime), runtime = join(directory, "llama-server.exe");
   await measureLocalModelPhase('integrity',async()=>{
@@ -125,8 +151,9 @@ async function prepare(signal: AbortSignal): Promise<void> {
   });
   signal.throwIfAborted();
   const port = await allocateLoopbackPort();
+  if (!courant()) throw new Error("LocalModelUnavailable");
   runtimeState.port = port;
-  const handle = spawn(runtime, ["-m", model, "--host", "127.0.0.1", "--port", String(port), "-c", "4096", "-t", String(filsModele()), "--gpu-layers", "0", "--batch-size", "128", "--ubatch-size", "128", "--load-mode", "none", "--parallel", "1",
+  const handle = spawn(runtime, ["-m", model, "--host", "127.0.0.1", "--port", String(port), "-c", String(profilModele().contexte), "-t", String(filsModele()), "--gpu-layers", String(profilModele().couchesGpu), "--batch-size", "128", "--ubatch-size", "128", "--load-mode", "none", "--parallel", "1",
     "--jinja", "--reasoning", "off", "--no-context-shift", "--no-warmup", "--api-key", runtimeState.token, "--no-webui", "--log-disable"],
   { cwd: directory, windowsHide: true, stdio: "ignore",
     env: { NODE_ENV: "production", SystemRoot: process.env["SystemRoot"] ?? "C:\\Windows", WINDIR: process.env["WINDIR"] ?? "C:\\Windows", OMP_NUM_THREADS: String(filsModele()) } });
@@ -147,6 +174,7 @@ async function prepare(signal: AbortSignal): Promise<void> {
     await new Promise(resolve => setTimeout(resolve, 100));
   }});
 }
+let delaisConsecutifs = 0;
 /** Local inference only. Callers retain their privacy admission and response validators. */
 async function inferLocalRaw(messages: readonly LocalMessage[], options: LocalTextOptions = {}): Promise<string> {
   if (runtimeState.identity !== runtimeIdentity) throw new Error("LocalModelIntegrity");
@@ -156,8 +184,10 @@ async function inferLocalRaw(messages: readonly LocalMessage[], options: LocalTe
   const signal = AbortSignal.any([...(options.signal ? [options.signal] : []), AbortSignal.timeout(Math.ceil(timeout))]);
   const releaseSlot = await measureLocalModelPhase('slot',()=>runtimeState.slot.acquire(signal));
   clearTimeout(runtimeState.idle);
+  let charge = false;
   try {
     await prepare(signal);
+    charge = true;
     await measureLocalModelPhase('context',async()=>{
     const template = await loopback("/apply-template", signal, body);
     if (template.status !== 200) throw new Error("LocalModelInput");
@@ -169,23 +199,42 @@ async function inferLocalRaw(messages: readonly LocalMessage[], options: LocalTe
     const response = await measureLocalModelPhase('generation',()=>loopback("/v1/chat/completions", signal, body));
     signal.throwIfAborted();
     if (response.status !== 200) throw new Error("LocalModelUnavailable");
+    delaisConsecutifs = 0;
     return response.body;
   } catch(error) {
-    // A preflight overflow does not damage the authenticated runtime; the caller can fit its sources.
-    if (!(error instanceof Error && error.message === "LocalModelContext")) await releaseLocalModel();
+    // Un abandon, une limite ou un dépassement ne touchent pas le modèle : il n'est relâché que s'il est tombé ou
+    // ne répond plus (le recharger coûte des dizaines de secondes à la question suivante).
+    // Pendant le chargement, rien à faire : il continue pour les suivants, et ses échecs le relâchent eux-mêmes.
+    if (charge && !(error instanceof Error && error.message === "LocalModelContext") && runtimeState.child) {
+      // Notre propre limite dépassée (pas l'abandon de l'appelant) : trois de suite = modèle bloqué.
+      if (signal.aborted && !options.signal?.aborted) delaisConsecutifs += 1;
+      if (delaisConsecutifs >= 3 || !(await repond())) { delaisConsecutifs = 0; await releaseLocalModel(); }
+    }
     if(signal.aborted)throw signal.reason;
     if(error instanceof Error&&/^LocalModel(?:Input|Context|Integrity|AssetAccess|Timeout|Unavailable)$/.test(error.message))throw error;
     throw new Error("LocalModelUnavailable");
   }
   finally {
-    if (runtimeState.child) { runtimeState.idle = setTimeout(() => { void releaseLocalModel(); }, localModelIdleMs(process.env["ALEXA_LOCAL_MODEL_IDLE_MS"])); runtimeState.idle.unref(); }
+    const inactivite = localModelIdleMs(process.env["ALEXA_LOCAL_MODEL_IDLE_MS"]);
+    if (charge && runtimeState.child && inactivite !== null) { runtimeState.idle = setTimeout(() => { void releaseLocalModel(); }, inactivite); runtimeState.idle.unref(); }
     releaseSlot();
   }
 }
-/** A reload re-hashes every artifact, so a follow-up shouldn't pay for it. Bounded: this model holds about 1.5 GB. */
-export function localModelIdleMs(configured: string | undefined): number {
+/** Déchargement pour inactivité : celui du profil, sauf valeur explicite (1 à 30 min). null = le modèle reste. */
+export function localModelIdleMs(configured: string | undefined, profil = profilModele()): number | null {
   const value = Number(configured);
-  return configured && Number.isInteger(value) && value >= 60_000 && value <= 1_800_000 ? value : 300_000;
+  return configured && Number.isInteger(value) && value >= 60_000 && value <= 1_800_000 ? value : profil.dechargementInactiviteMs;
+}
+
+async function repond(): Promise<boolean> {
+  if (!enVie()) return false;
+  try { return (await loopback("/health", AbortSignal.timeout(5_000))).status === 200; } catch { return false; }
+}
+
+/** Au démarrage du serveur : vérifie et charge le modèle, pour que la première question ne l'attende pas. */
+export async function prechaufferModele(): Promise<void> {
+  if (runtimeState.identity !== runtimeIdentity) return;
+  await prepare(AbortSignal.timeout(DELAI_CHARGEMENT_MS));
 }
 export async function inferLocalText(messages: readonly LocalMessage[], options: LocalTextOptions = {}): Promise<string> {
   return parseLocalAnswer(await suivre("modele", () => inferLocalRaw(messages, options)));

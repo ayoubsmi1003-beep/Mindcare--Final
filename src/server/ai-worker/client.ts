@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 
 import { demander } from "./processus";
+import { avecRecu } from "./recus";
 
 // Premier chargement : vérification et ouverture d'un modèle d'environ 1 Go. Ensuite, une question.
 const DELAI_CHARGEMENT_MS = 600_000;
@@ -22,6 +23,11 @@ async function empreinteLocale(chemin: string, signal?: AbortSignal): Promise<st
  * modèles n'est jamais sautée, elle est seulement plus coûteuse pour le serveur.
  */
 export async function empreinteFichier(chemin: string, signal?: AbortSignal): Promise<string> {
+  signal?.throwIfAborted();
+  return await avecRecu(chemin, () => calculer(chemin, signal));
+}
+
+async function calculer(chemin: string, signal?: AbortSignal): Promise<string> {
   try {
     const valeur = await demander({ type: "empreinte", chemin }, signal);
     if (typeof valeur === "string" && /^[0-9a-f]{64}$/u.test(valeur)) return valeur;

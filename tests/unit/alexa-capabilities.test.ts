@@ -55,7 +55,8 @@ describe("inference registry", () => {
 });
 
 describe("model idle window", () => {
-  it("defaults to five minutes so follow-ups avoid a cold reload", () => expect(localModelIdleMs(undefined)).toBe(300_000));
+  // Règle changée par le plan Alexa v2 (T2.3) : au cabinet le modèle reste chargé (avant : déchargé à 5 min).
+  it("keeps the model loaded on the cabinet profiles, so follow-ups never pay a reload", () => expect(localModelIdleMs(undefined)).toBeNull());
   it("accepts a bounded value", () => expect(localModelIdleMs("60000")).toBe(60_000));
-  it.each(["10", "99999999", "abc", ""])("ignores %s", value => expect(localModelIdleMs(value)).toBe(300_000));
+  it.each(["10", "99999999", "abc", ""])("ignores %s", value => expect(localModelIdleMs(value)).toBeNull());
 });
