@@ -49,6 +49,7 @@ import { alexaGoalCopy, alexaIdentityCopy, practiceReadCopy } from "@/i18n/alexa
 import { understandTurn, understandingCodes } from "@/shared/alexa/turn-understanding";
 import { explicitFrenchCurrentMonthRange, frenchRequestAdmission, isClinicalKnowledgeQuestion, isPracticeManagementQuestion, questionConcernsAPerson } from "@/shared/alexa/request-contract";
 import { chooseWithLocalModel, intentByMeaning, SEMANTIC_RECIPE, type Choose, type Embed } from "./semantic-intent";
+import { intentByClassifier } from "./catalogue-classifier";
 import { renderIntent } from "@/shared/alexa/intent-render";
 import { vecteurRequeteSecondaireProduction } from "@/server/knowledge/vecteur-secondaire-production";
 import type { TurnTraceRecorder } from "./turn-trace";
@@ -336,7 +337,7 @@ async function runSequencedGoals(input:TurnInput,sequence:{goals:string[];droppe
 
 /** The local meaning step: only with the vector space it was calibrated for, and only when switched on (ALEXA_MEANING=1) until the C270 campaign has measured it (docs/alexa/20). Off, every turn keeps its previous route. */
 function defaultSemantic():{embed:Embed;choose:Choose}|null{
-  return process.env['ALEXA_MEANING']==='1'&&process.env['KNOWLEDGE_VECTOR_RECETTE']?.trim()===SEMANTIC_RECIPE?{embed:vecteurRequeteSecondaireProduction,choose:chooseWithLocalModel}:null;
+  return (process.env['ALEXA_MEANING']==='1'||process.env['ALEXA_MEANING']==='2')&&process.env['KNOWLEDGE_VECTOR_RECETTE']?.trim()===SEMANTIC_RECIPE?{embed:vecteurRequeteSecondaireProduction,choose:chooseWithLocalModel}:null;
 }
 
 /** Native tool selection remains subject to server validation, identity and scope gates. */
@@ -441,7 +442,7 @@ export async function runAlexa(rawInput: TurnInput, dependencies: OrchestratorDe
     // change, never a book question, never what the closed admission already understood. The read itself stays on its gate.
     const semantic=dependencies.semantic===null?null:dependencies.semantic??defaultSemantic();
     const meaning=!wordFrameText&&semantic&&!dependencies.resumeCursor&&!inheritedText&&!knowledgeFollowup&&!selectedListedPatient&&!admittedTools?.length&&!understanding.wantsChange&&!isClinicalKnowledgeQuestion(agentInput.text)
-      ?await (async()=>{const intent=await intentByMeaning(agentInput.text,semantic.embed,semantic.choose,signal);let rendered=intent?renderIntent(intent,agentInput.text,frameOptions,asOf):null;
+      ?await (async()=>{const intent=process.env['ALEXA_MEANING']==='2'?await intentByClassifier(agentInput.text,semantic.embed):await intentByMeaning(agentInput.text,semantic.embed,semantic.choose,signal);let rendered=intent?renderIntent(intent,agentInput.text,frameOptions,asOf):null;
         // As for the word frames: unknown words are a name only when the patient search agrees ("j'avais mis", "le fasse entrer").
         if(intent&&rendered?.name&&(await resolvePatient(dependencies.db,{name:rendered.name},signal,asOf)).status==='absent')rendered=renderIntent(intent,agentInput.text,{...frameOptions,ignoreUnknownWords:true},asOf);if(intent)dependencies.trace?.code('meaning',`${intent.id}${rendered?'':':no-subject-or-period'}`);return rendered;})()
       :null;
