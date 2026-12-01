@@ -547,14 +547,9 @@ async function demarrerPgCtlDirect(bin: BinairesPg, dataDir: string, journalDir:
 
 // ── Backend ─────────────────────────────────────────────────────────────────
 
-function spawnBackend(serveurDir: string, fichierEnv: string, journalDir: string): ChildProcess {
-  const serverJs = path.join(serveurDir, "server.js");
-  // En dev, serveurDir peut être la racine dépôt sans server.js — on lance next start
-  const isStandalone = existsSync(serverJs);
-  const cmd = process.execPath;
-  const args = isStandalone ? [serverJs] : [path.join(serveurDir, "node_modules", "next", "dist", "bin", "next"), "start"];
+export function environnementBackend(base: NodeJS.ProcessEnv, serveurDir: string, fichierEnv: string, journalDir: string, isStandalone: boolean): NodeJS.ProcessEnv {
   // Le fils doit tourner en mode Node pur (pas en mode Electron) pour exécuter le serveur Next
-  const env: NodeJS.ProcessEnv = { ...process.env, ELECTRON_RUN_AS_NODE: "1" };
+  const env: NodeJS.ProcessEnv = { ...base, ELECTRON_RUN_AS_NODE: "1" };
   (env as Record<string, string>)["PORT"] = String(PORT_BACKEND);
   (env as Record<string, string>)["HOSTNAME"] = "127.0.0.1";
   (env as Record<string, string>)["NODE_ENV"] = "production";
@@ -572,6 +567,16 @@ function spawnBackend(serveurDir: string, fichierEnv: string, journalDir: string
   env["ALEXA_VOICE_PACKAGES"] ??= path.join(voixDir, "packages");
   env["ALEXA_VOICE_WORKER_DIR"] ??= voixDir;
   env["ALEXA_WAKE_WORKER_DIR"] ??= voixDir;
+  return env;
+}
+
+function spawnBackend(serveurDir: string, fichierEnv: string, journalDir: string): ChildProcess {
+  const serverJs = path.join(serveurDir, "server.js");
+  // En dev, serveurDir peut être la racine dépôt sans server.js — on lance next start
+  const isStandalone = existsSync(serverJs);
+  const cmd = process.execPath;
+  const args = isStandalone ? [serverJs] : [path.join(serveurDir, "node_modules", "next", "dist", "bin", "next"), "start"];
+  const env = environnementBackend(process.env, serveurDir, fichierEnv, journalDir, isStandalone);
   // Propager MINDCARE_DATABASE_URL si MINDCARE_ENV_FILE contient déjà la variable
   // (le serveur Next ne lit pas MINDCARE_ENV_FILE lui-même — voir src/server/db/pool.ts)
   const urlFichier = lireUrlDepuisFichier(fichierEnv);

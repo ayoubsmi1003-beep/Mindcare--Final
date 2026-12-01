@@ -18,22 +18,35 @@ import type { Socket } from "node:dgram";
 import { X509Certificate } from "node:crypto";
 
 const VARIABLES_SERVEUR = new Set([
+  "ALEXA_ENGINE", "ALEXA_PROFILE", "ALEXA_STT_THREADS", "ALEXA_TTS_THREADS",
   "ALEXA_HMAC_KEY", "ALEXA_LOCAL_MODEL_IDLE_MS", "ALEXA_NATIVE_AGENT_ENABLED", "ALEXA_LIVE_DEBUG", "ALEXA_LOCAL_VOICE",
   "ALEXA_VOICE_ROOT", "ALEXA_VOICE_ASSETS", "ALEXA_VOICE_PACKAGES", "ALEXA_VOICE_PYTHON",
   "ALEXA_VOICE_WORKER", "ALEXA_VOICE_WORKER_DIR", "ALEXA_WAKE_WORKER", "ALEXA_WAKE_WORKER_DIR",
   "MINDCARE_PACKAGED",
   "COMM_WEBHOOK_SECRET", "COMPOSIO_API_KEY", "COMPOSIO_BASE_URL", "COMPOSIO_ENTITY_ID", "COMPOSIO_LIST_PATH",
   "ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID", "GEMINI_API_KEY", "GEMINI_FREE_QUALIFICATION_FILE", "GOOGLE_API_KEY", "GROQ_API_KEY", "GROQ_FREE_QUALIFICATION_FILE",
-  "INTENT_CLASSIFIER_ENABLED", "JARVIS_CHAT_MODEL", "JARVIS_ENABLED", "JARVIS_JEV_ENABLED", "JARVIS_RESOLUTION_ENABLED", "JARVIS_RESUME_MODEL", "JARVIS_STREAMING", "JARVIS_VOICE_ENABLED", "JEV_MODEL", "LLM_MODEL",
+  "INTENT_CLASSIFIER_ENABLED", "JARVIS_CHAT_MODEL", "JARVIS_ENABLED", "JARVIS_RESOLUTION_ENABLED", "JARVIS_RESUME_MODEL", "JARVIS_STREAMING", "JARVIS_VOICE_ENABLED", "LLM_MODEL",
   "KNOWLEDGE_VECTOR", "KNOWLEDGE_VECTOR_RECETTE", "KNOWLEDGE_RERANK",
   "OPENROUTER_API_KEY", "OPENROUTER_MODEL", "OPENROUTER_MODEL_TIMEOUT_MS", "OPENROUTER_QUALIFICATION_FILE", "STT_MODEL", "TTS_MODEL", "VOICE_PROVIDER",
 ]);
 
 // Retained in older installations but unused by this version of the server.
 const VARIABLES_ANCIEN_RELAIS = new Set([
+  // Relais de modèle en ligne abandonné : Alexa reste 100 % locale.
+  "JARVIS_JEV_ENABLED", "JEV_MODEL",
   "MINDCARE_BOOKING_ENABLED", "MINDCARE_BOOKING_EDGE_ORIGIN",
   "MINDCARE_BOOKING_BRIDGE_SECRET", "MINDCARE_BOOKING_IDLE_POLL_MS",
 ]);
+
+// Une valeur mal écrite arrêterait un moteur au milieu d'une consultation : refusée au démarrage.
+const FILS = /^(?:[1-9]|1[0-6])$/u;
+const VALEURS_ADMISES: Record<string, RegExp> = {
+  KNOWLEDGE_RERANK: /^mmarco$/u,
+  ALEXA_ENGINE: /^v[12]$/u,
+  ALEXA_PROFILE: /^cabinet-(?:cpu|gpu)$/u,
+  ALEXA_STT_THREADS: FILS,
+  ALEXA_TTS_THREADS: FILS,
+};
 
 /** Fichier optionnel serveur uniquement; pas de variables de processus ou de base. */
 export function lireVariablesServeur(texte: string, options: { paquet?: boolean } = {}): Record<string, string> {
@@ -47,7 +60,7 @@ export function lireVariablesServeur(texte: string, options: { paquet?: boolean 
     if (egal < 1 || !VARIABLES_SERVEUR.has(nom) || vues.has(nom)) throw new Error("CONFIGURATION_CABINET: variable serveur inconnue ou dupliquée dans private/runtime.env.");
     let valeur = ligne.slice(egal + 1).trim();
     if ((valeur.startsWith('"') && valeur.endsWith('"')) || (valeur.startsWith("'") && valeur.endsWith("'"))) valeur = valeur.slice(1, -1);
-    if (nom === "KNOWLEDGE_RERANK" && valeur !== "mmarco") throw new Error("CONFIGURATION_CABINET: valeur de reranker non prise en charge.");
+    if (VALEURS_ADMISES[nom] && !VALEURS_ADMISES[nom].test(valeur)) throw new Error(`CONFIGURATION_CABINET: valeur non prise en charge pour ${nom}.`);
     variables[nom] = valeur;
     vues.add(nom);
   }

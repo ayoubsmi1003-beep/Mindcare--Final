@@ -59,7 +59,7 @@ export function urlClone(db) {
   return url.href;
 }
 
-function environnement(resources, db, port) {
+export function environnement(resources, db, port) {
   const voix = path.join(resources, "voix");
   const env = Object.fromEntries(SYSTEME.filter((nom) => process.env[nom] !== undefined).map((nom) => [nom, process.env[nom]]));
   return {
