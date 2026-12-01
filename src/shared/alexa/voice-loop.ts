@@ -24,6 +24,10 @@ export interface PortsVoixLocale {
   noticePartielle?: () => string;
   /** Affiché, et dit une fois, quand l'énoncé ne donne aucun texte : jamais de silence sans explication. */
   noticeIncompris?: () => string;
+  /** Dite quand la praticienne clôt la conversation (« merci », « au revoir ») ; la boucle repasse alors en veille. */
+  noticeAuRevoir?: () => string;
+  /** Une consultation est ouverte : chaque demande exige « Alexa », la conversation ne reste jamais ouverte. */
+  consultation?: () => boolean;
   /** Said instead of an answer that may not be read aloud, so a partial or failed turn is never silent. */
   speechWithheldNotice?: (utterance: string) => string;
   /** Streaming recognizer for the live transcript. `reset` opens a new utterance. Display only: Whisper writes the final text. */
@@ -38,8 +42,19 @@ export interface PortsVoixLocale {
   trace?: (marque: MarqueVoix) => void;
 }
 
-/** After an answer, an open conversation waits this long for a follow-up before returning to wake-word standby. */
-export const CONVERSATION_SILENCE_MS = 20_000;
+/** An open conversation, however it was opened, waits this long for her next words before returning to standby. */
+export const CONVERSATION_SILENCE_MS = 30_000;
+
+const plier = (texte: string): string => texte.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[’]/gu, "'")
+  .replace(/[^a-z']+/gu, " ").trim();
+/** L'énoncé ENTIER est une clôture : « merci » suivi d'une demande n'en est pas une. */
+export function estAuRevoir(texte: string): boolean {
+  return /^(?:(?:alexa|ok|okay|d'accord|parfait|tres bien|super|c'est bon) )*(?:merci(?: beaucoup| bien| infiniment| a toi| a vous)?|au revoir|a plus tard|bonne journee)(?: (?:alexa|merci|au revoir|beaucoup|bonne journee))*$/u.test(plier(texte));
+}
+/** « Non, je voulais dire … » : elle reprend des mots qu'Alexa vient de dire, ce n'est pas son écho. */
+export function estCorrection(texte: string): boolean {
+  return /^(?:alexa )?(?:non )?(?:non )?(?:je voulais dire|je veux dire|je disais|j'ai dit)\b/u.test(plier(texte)) || /^(?:alexa )?non (?:pas|plutot)\b/u.test(plier(texte));
+}
 
 /**
  * Self-echo guard: a "question" that mostly repeats what Alexa just said is her
@@ -109,10 +124,14 @@ export function creerBoucleVoixLocale(ports: PortsVoixLocale) {
     arreter(); ports.phase("erreur", kind);
   };
   const alive = (epoch: number, c: AbortController) => active && generation === epoch && control === c && !c.signal.aborted;
-  // Opened by the wake word: a conversation that ends by itself after a quiet
-  // follow-up window. Opened by a click: the existing 15-minute bound.
+  // Opened by the wake word: the cached acknowledgement answers first.
   let conversation = false;
-  const touch = () => { clearTimeout(idle); idle = setTimeout(arreter, conversation ? CONVERSATION_SILENCE_MS : 15 * 60_000); };
+  const touch = () => { clearTimeout(idle); idle = setTimeout(arreter, CONVERSATION_SILENCE_MS); };
+  // Après un énoncé traité : on réécoute, sauf pendant une consultation où ses paroles au patient ne doivent pas partir.
+  const reprendre = () => {
+    if (ports.consultation?.()) { arreter(); return; }
+    touch(); ports.trace?.("ecouteReprise"); ports.phase("ecoute");
+  };
   // Barge-in gating: while Alexa's audio plays, the microphone also hears it.
   // `echo` follows the loudest residual heard so far; only speech well above it interrupts.
   let playing = false, playingMs = 0, echo = 0, spokenText = "", spokenAt = 0;
@@ -156,11 +175,20 @@ export function creerBoucleVoixLocale(ports: PortsVoixLocale) {
           catch { /* l'annonce n'a pas pu être dite : le texte reste affiché, l'écoute continue */ }
           if (!alive(epoch, c)) return;
         }
-        touch(); return;
+        if (ports.consultation?.()) arreter(); else touch();
+        return;
       }
       incomprisDit = false;
       // Alexa's own words came back through the microphone: drop them, keep listening.
-      if (spokenText && Date.now() - spokenAt < 5_000 && ressembleEcho(texte, spokenText)) { touch(); ports.phase("ecoute"); return; }
+      if (spokenText && Date.now() - spokenAt < 5_000 && !estCorrection(texte) && ressembleEcho(texte, spokenText)) { touch(); ports.phase("ecoute"); return; }
+      if (ports.noticeAuRevoir && estAuRevoir(texte)) {
+        const notice = ports.noticeAuRevoir();
+        ports.tour({ id: typeof transcribed === "string" ? crypto.randomUUID() : transcribed.utteranceId, texte, reponse: notice, porteIdentite: false });
+        try { await say(notice, (p) => ports.lire(notice, c.signal, p), epoch, c); }
+        catch { /* la clôture reste affichée */ }
+        if (alive(epoch, c)) arreter();
+        return;
+      }
       ports.phase("traitement");
       const id = typeof transcribed==="string"?crypto.randomUUID():transcribed.utteranceId; pendingTurn = { id, texte }; ports.tour({ id, texte }); stage = "turn";
       let audioError = false, speechLimited = false, spoken = false, queue = Promise.resolve();
@@ -212,7 +240,7 @@ export function creerBoucleVoixLocale(ports: PortsVoixLocale) {
       }
       if (alive(epoch, c)) {
         if (audioError) fail("tts");
-        else { if (result.navigation) ports.navigate?.(result.navigation); if (alive(epoch, c)) { touch(); ports.trace?.("ecouteReprise"); ports.phase("ecoute"); } }
+        else { if (result.navigation) ports.navigate?.(result.navigation); if (alive(epoch, c)) reprendre(); }
       }
     } catch { if (alive(epoch, c)) fail(stage); }
     finally {

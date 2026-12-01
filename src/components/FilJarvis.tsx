@@ -21,7 +21,7 @@ import { agentCopy } from "@/i18n/alexa-agent";
 import { alexa } from "@/i18n/alexa";
 import { fr } from "@/i18n/fr";
 import Link from "next/link";
-import { marquerTourLu, type EtatConversationPublique } from "@/services/conversation";
+import { envoyer, marquerTourLu, type EtatConversationPublique } from "@/services/conversation";
 import {
   definirPreferenceLectureAuto,
   definirVolumeVoix,
@@ -91,6 +91,8 @@ export function FilJarvis({
   }, [etat.tours, etat.etat]);
 
   const [volume, setVolume] = useState<VolumeVoix>(() => lireVolumeVoix());
+  // Une demande (souvent dictée) que la praticienne corrige avant de la renvoyer.
+  const [edition, setEdition] = useState<{ readonly id: string; readonly texte: string } | null>(null);
 
   const basculerLectureAuto = useCallback(() => {
     arreterLecture();
@@ -219,8 +221,55 @@ export function FilJarvis({
 
       {etat.tours.map((tour) => {
         if (tour.role === "humain") {
+          const occupe = etat.etat === "envoi" || etat.etat === "flux";
+          if (edition?.id === tour.id) {
+            return (
+              <form
+                key={tour.id}
+                className="flex flex-col items-end gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const texte = edition.texte.trim();
+                  if (!texte || occupe) return;
+                  setEdition(null);
+                  arreterLecture();
+                  void envoyer(texte);
+                }}
+              >
+                <textarea
+                  autoFocus
+                  rows={2}
+                  aria-label={alexa.modifierDemande}
+                  value={edition.texte}
+                  onChange={(e) => setEdition({ id: tour.id, texte: e.target.value })}
+                  onKeyDown={(e) => { if (e.key === "Escape") setEdition(null); }}
+                  className="w-full rounded-lg border border-rule bg-card px-3 py-2 font-ui text-body text-ink-900"
+                  style={{ maxWidth: compact ? "var(--bulle-humain-max)" : "42rem" }}
+                />
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => setEdition(null)} className="min-h-target cursor-pointer rounded-full border-0 bg-transparent px-3 font-ui text-label text-ink-500 hover:bg-sunken">
+                    {alexa.annulerModification}
+                  </button>
+                  <button type="submit" disabled={occupe || !edition.texte.trim()} className="min-h-target cursor-pointer rounded-full border-0 bg-action-600 px-4 font-ui text-label text-paper disabled:cursor-default disabled:opacity-50">
+                    {alexa.renvoyer}
+                  </button>
+                </div>
+              </form>
+            );
+          }
           return (
-            <div key={tour.id} className="flex justify-end">
+            <div key={tour.id} className="flex items-end justify-end gap-1">
+              {!occupe && tour.texte.trim() !== "" && (
+                <button
+                  type="button"
+                  onClick={() => setEdition({ id: tour.id, texte: tour.texte })}
+                  aria-label={alexa.modifierDemande}
+                  title={alexa.modifierDemande}
+                  className="inline-flex min-h-target shrink-0 cursor-pointer items-center rounded-full border-0 bg-transparent px-2 font-ui text-label text-ink-500 hover:bg-sunken hover:text-ink-900"
+                >
+                  {alexa.modifier}
+                </button>
+              )}
               <p
                 className="m-0 whitespace-pre-wrap rounded-lg rounded-br-sm bg-action-600 px-4 py-3 font-ui text-body text-paper shadow-lift1"
                 style={{ maxWidth: compact ? "var(--bulle-humain-max)" : "42rem" }}

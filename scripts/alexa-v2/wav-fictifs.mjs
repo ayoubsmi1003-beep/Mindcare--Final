@@ -33,12 +33,12 @@ for niveau in [int(x) for x in sys.argv[5:]]:
     print(f"niveau {niveau} dBFS : crete {20 * np.log10(np.max(np.abs(signal))):.1f} dBFS, parole {len(signal) / 48000:.1f} s")
 `;
 
-export function genererWav(resources = path.join(RACINE, ".eval-out", "dist-obs2", "resources"), phrase = PHRASE) {
+export function genererWav(resources = path.join(RACINE, ".eval-out", "dist-obs2", "resources"), phrase = PHRASE, sortie = dossierWav) {
   const voix = path.join(resources, "voix");
   if (!existsSync(path.join(voix, "python", "python.exe"))) throw new Error(`pas de voix empaquetée dans ${voix}`);
-  mkdirSync(dossierWav, { recursive: true });
+  mkdirSync(sortie, { recursive: true });
   return execFileSync(path.join(voix, "python", "python.exe"), ["-I", "-B", "-X", "utf8", "-c", PYTHON,
-    path.join(voix, "packages"), path.join(voix, "assets"), phrase, dossierWav, ...NIVEAUX.map(String)], { encoding: "utf8", timeout: 600_000 });
+    path.join(voix, "packages"), path.join(voix, "assets"), phrase, sortie, ...NIVEAUX.map(String)], { encoding: "utf8", timeout: 600_000 });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

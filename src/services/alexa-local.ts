@@ -162,6 +162,8 @@ const loop = creerBoucleVoixLocale({
   noticePartielle: () => alexa.voixPartielle,
   speechWithheldNotice: text => dialogue(planRequest(text, null).language).speechWithheld,
   noticeIncompris: () => alexa.voixIncompris,
+  noticeAuRevoir: () => alexa.voixAuRevoir,
+  consultation: () => typeof window !== "undefined" && window.location.pathname.startsWith("/consultation/"),
   lire: lireLocalement,
   accuse: (signal, playing) => jouerLocalement((a) => lireAccuse(alexa.reveilAccuse, a), signal, playing),
   echoReference: enveloppeLecture,
