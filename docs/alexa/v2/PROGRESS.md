@@ -3,11 +3,15 @@
 The loop reads PLAN.md §0 and this file first. Take only the first unchecked task.
 
 ## Next
-T1.7: v1 baseline (dev + sealed in the background; fresh clone first; label `baseline`).
+T2.1: Priority and thread budget.
 
 ## BLOCKED
 - Owner question (does not block before T6.4): Pocket TTS needs PyTorch (~2.5 GB) and a gated Hugging Face download (accept terms with an account). Recommendation: drop it; compare Kokoro and Piper only. Not downloaded.
 
+
+## Found while measuring (for the v2 work)
+- T1.7: the same 40 questions cost a median 2.8 s typed and 116.8 s in the spoken turn (one word-for-word transcript: 0.9 s typed, 171.8 s spoken). Cause not established: measure again in T2.12 with memory and process logs (voice engines + model on 8 GB, screen `/jarvis`, conversation history).
+- T1.7: two charge totals for the same month in v1. `get_charges_list` (mig 190) adds every active recurring charge in full; `charges_sur_periode` / finance overview (mig 180) prorates from the start date. Seen: 232 000 vs 230 167 DA for 2026-11. v2 charge answers must use one rule (the finance overview one).
 
 ## Known failures
 Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 152 skipped; 524 files passed, 3 failed, 54 skipped. Any other failure is new.
@@ -18,6 +22,8 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
 - `node --test tests/unit/electron-package-artifact.test.mjs` (not run by vitest; needs git-ignored `resources/pgsql`): 6/7, « does not reject unchanged inventory-pinned assets » fails identically on the untouched deployment branch.
 
 ## Decisions
+- 2026-11-30, owner: cabinet PC is an i7 4th gen, 4 cores, 16 GB, about 2x faster than the dev i3-4150 (8 GB). Settled: do not ask again.
+- 2026-11-30 ~20:40, owner: « stop » then « continue the loop … u have all my permissions work autonomously without asking for any permission ». Apply: do not stop to ask; decide and record the decision here. Still not done unattended (leave it, list it at the end): push, merge, and anything that could irreversibly damage `mindcare` (no backup), the installed app, ProgramData or the doctor’s data; a verified backup comes first if such a step is unavoidable.
 - Correction (T1.7): the « app rejects record IDs » finding of T1.6 was WRONG. `mindcare` has 0 such IDs; all of them were created by `enrichir-eval.sql` (`md5()::uuid`). Fixed there (v4 format, same data drawn, check added); 27 dev and 1 sealed campaign screen references converted. No app change needed. Owner question withdrawn.
 - 2026-11-30, owner at loop start: "start the plan in loop mode - you have all my permissions". Read as: run the plan without asking for routine steps. The stop gates of PLAN.md §0.6 still apply (writes to `mindcare` / ProgramData / installed app / doctor data, new tables, unlisted downloads, ADR-043, push, merge).
 - Quality targets (§3) are proposed, not yet approved by the owner.
@@ -77,7 +83,9 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
   - 14 detector tests, typecheck 0, guard 2/2, lint clean; tried on 26 real answers (3 correct: a sample, not the baseline). Commits e7023397 (truth fix), d82fb375.
   - `node scripts/alexa-v2/eval/score.mjs --set dev --label <name> [--out <report.md>] [--compare <name>]`.
   - T1.7: before publishing the baseline, read the open failures for WRONG TRUTH (one class already found: charges).
-- [ ] T1.7 Baseline v1
+- [x] T1.7 Baseline v1
+  - 555 turns, 0 crashes: correct 28.4 % (open 30.1, sealed 25.4), follow-ups 17.8 %, wrong patient 15, books page 45.5 %. Voice 40/40 transcribed and audible, first sound P50 144 s. `reports/baseline-v1.md`. Commit aade3087 (`.gitignore` exception for `docs/alexa/v2/reports/`).
+  - Results kept for the final comparison: `.eval-out/alexa-v2-555/resultats-baseline-*.jsonl` (do not delete).
 - [ ] T2.1 Priority and thread budget
 - [ ] T2.2 AI worker outside the Next process
 - [ ] T2.3 Resident model and integrity receipts
