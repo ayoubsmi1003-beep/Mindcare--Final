@@ -3,7 +3,7 @@
 The loop reads PLAN.md §0 and this file first. Take only the first unchecked task.
 
 ## Next
-T2.7: Loud and consistent volume.
+T2.8: Conversation behaviour.
 
 ## BLOCKED
 - Owner question (does not block before T6.4): Pocket TTS needs PyTorch (~2.5 GB) and a gated Hugging Face download (accept terms with an account). Recommendation: drop it; compare Kokoro and Piper only. Not downloaded.
@@ -109,7 +109,9 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
   - packaged server, two-part question: first audio 4.5 s, end of turn 14.1 s. 5873 tests pass, 1 known failure; security review: 3 ROUGE + 3 ORANGE fixed, confirmed VERT. Commit 5ec42480.
   - decided: during a consultation no patient is named, not even the consultation's (the browser does not know it for sure); when a name may remain, the voice says the answer is on screen.
   - limits: only voice turns on questions split into goals stream early (a single agent turn emits all its sentences at the end; typed turns are read at the end). A book part inside a two-part question still adds « Je n’ai pas pu tout terminer. ». Unsourced names at a sentence start or in lower case are not detected (marked `shortcut:`, for T4.8).
-- [ ] T2.7 Loud and consistent volume
+- [x] T2.7 Loud and consistent volume
+  - packaged server, 20 sentences: -18.00 dBFS mean, max spread 0.03 dB, peaks <= -1.47 dBFS; voix:verifier 33/33; 5873 tests, 1 known failure. Commit 76306273.
+  - decided: volume (Fort default +4 dB / Normal / Doux -6 dB) is applied to the audio samples with a soft limiter, not with a browser GainNode + DynamicsCompressor (a suspended AudioContext would have muted answers). Loudness in the room not judged by ear.
 - [ ] T2.8 Conversation behaviour
 - [ ] T2.9 Confirmation by card + spoken "oui"
 - [ ] T2.10 Configuration parity
