@@ -193,6 +193,23 @@ Legend for every task: **Goal · Files · Steps · Reuse · Proof (command → e
 5. **Gate unchanged:** v2 becomes the default only at 80 %.
 6. **Migrations approved** (backup first). Delivery: update folder for this PC and the doctor's PC (USB).
 
+### Intelligence requirements of 2026-12-01 (second message) mapped to the plan
+
+| # | Requirement | Where it lives | State |
+|---|---|---|---|
+| 1 | Semantic understanding, no phrase matching | `v2/router.ts` (e5 + trained classifier, 31 routes) + `v2/slots.ts` | built, 77 % on 43 hard unseen wordings; not yet measured on the 555 dev set |
+| 2 | Conversation context | `v2/memory.ts`, `v2/resolve.ts`, migration 238 | pronouns, « le troisième », « parmi eux », « et demain » built; no corrections, patient follow-ups after a list only partly |
+| 3 | Intent and entity extraction | `slots.ts` (names, periods, states, filters) | built; unread words are asked about, never dropped |
+| 4 | Multi-intent | none in v2 (v1 splits independent questions) | GAP |
+| 5 | Normalisation to one representation | `Plan` (plan.ts) | built |
+| 6 | Tool routing by meaning | route label → `executePlan` over audited gates | built |
+| 7 | Confidence and ambiguity | threshold 0.55 + unread-word guard + Qwen second opinion + clarify | built, thresholds to tune |
+| 8 | Natural French answers | fixed i18n sentences + variants for « more » and proposals | GAP (templates) |
+| 9 | Qwen3 0.6B evaluation | T4.3: 8/12 intents, p50 16.5 s in app | done; now fallback only |
+| 10 | 500+ utterance benchmark with component metrics | 555 campaign (answer vs SQL truth) | GAP: no plan-level gold, ASR errors, multi-intent set |
+
+Open decisions are the ten questions put to the owner on 2026-12-01 (second round); no new phase starts before they are answered.
+
 ### Phase 0: Set up, measure, reproduce (no behaviour change except T0.8)
 
 **T0.1 Start point and environment**
