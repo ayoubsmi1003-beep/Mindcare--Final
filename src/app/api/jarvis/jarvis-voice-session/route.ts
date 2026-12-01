@@ -26,6 +26,9 @@ export async function POST(request: Request): Promise<Response> {
   const session = await sessionVoix();
   if (session === null) return echec("non-authentifie", alexa.voixLocale);
 
+  // L'arrêt reste toujours possible ; tout le reste exige la voix activée (le micro s'ouvre sur « status »).
+  if (input.data.action !== "stop" && !voixLocaleConfiguree(env())) return echec("configuration", alexa.voixLocale);
+
   if (input.data.action === "status") {
     try {
       return succes(statutVoixNative());
@@ -38,8 +41,6 @@ export async function POST(request: Request): Promise<Response> {
     arreterVoixNative(session);
     return succes({ stopped: true });
   }
-
-  if (!voixLocaleConfiguree(env())) return echec("configuration", alexa.voixLocale);
 
   try {
     await preparerVoixNative(session, request.signal, true);

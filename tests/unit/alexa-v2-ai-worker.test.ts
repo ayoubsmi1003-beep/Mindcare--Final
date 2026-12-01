@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -48,7 +49,15 @@ describe("travailleur d’IA", () => {
   it("un travailleur bloqué est tué : la demande échoue, l’empreinte reste calculée", async () => {
     await demander({ type: "empreinte", chemin: fichier });
     const premier = pidTravailleur();
-    await expect(demander({ type: "empreinte", chemin: fichier }, undefined, 0)).rejects.toThrow("travailleur-arrete");
+    // Un « fichier » qui s'ouvre et ne rend jamais rien : le travailleur reste bloqué dessus.
+    const tuyau = `\\\\.\\pipe\\mc-essai-${process.pid}`;
+    const serveur = createServer(() => {});
+    await new Promise<void>((r) => serveur.listen(tuyau, () => r()));
+    try {
+      await expect(demander({ type: "empreinte", chemin: tuyau }, undefined, 1_000)).rejects.toThrow("travailleur-arrete");
+    } finally {
+      serveur.close();
+    }
     expect(pidTravailleur()).not.toBe(premier);
     expect(await empreinteFichier(fichier)).toBe(attendu);
   }, 30_000);

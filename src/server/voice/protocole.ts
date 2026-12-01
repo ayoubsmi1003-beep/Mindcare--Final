@@ -31,6 +31,8 @@ export class CanalVoixNative {
  private courante: { entree: EntreeVoix; recevoir: (r: ReponseVoix) => void; rejeter: (e: Error) => void } | null = null;
  private attente: { liberer: () => void; rejeter: (e: Error) => void } | null = null;
  constructor(private readonly ecrire: (ligne: string) => void, private readonly detruire: () => void) {}
+ /** Rien en cours ni en attente, y compris une demande abandonnée que le moteur n'a pas encore finie. */
+ get libre(): boolean { return this.courante === null && this.attente === null; }
  recevoir(brut: unknown): void {
   const r = Reponse.safeParse(brut), c = this.courante;
   if (!r.success || c === null || r.data.id !== c.entree.id || r.data.runId !== c.entree.runId || r.data.utteranceId !== c.entree.utteranceId) return;

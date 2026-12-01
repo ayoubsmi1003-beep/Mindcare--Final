@@ -50,6 +50,15 @@ afterEach(() => {
   prepare.mockResolvedValue(undefined);
 });
 
+describe("voix désactivée", () => {
+  it("n’admet pas le micro : « status » refuse, l’arrêt reste possible", async () => {
+    config.ALEXA_LOCAL_VOICE = "false";
+    expect(await (await POST(request({ action: "status" }))).json()).toMatchObject({ ok: false, error: { code: "configuration" } });
+    expect(status).not.toHaveBeenCalled();
+    expect(await (await POST(request({ action: "stop" }))).json()).toMatchObject({ ok: true });
+  });
+});
+
 describe("local capture lifecycle", () => {
   it("prepares the native worker with the server-owned session scope", async () => {
     expect(await (await POST(request({ action: "prepare" }))).json()).toMatchObject({

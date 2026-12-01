@@ -7,6 +7,7 @@ import { enRetrait } from "../ops/budget-fils";
 import { noterVoix, suivreStderr } from "../ops/erreurs-voix";
 import { resoudreCheminsVoix } from "./chemins";
 import { MODELES_VOIX } from "./modeles";
+import { SESSION_PRECHARGE } from "./session";
 
 /**
  * Resident Vosk keyword spotter — local only.
@@ -38,7 +39,7 @@ interface Attente {
 }
 
 interface Etat {
-  courant: { readonly processus: ChildProcessWithoutNullStreams; readonly sessionId: string; readonly pret: Promise<void> } | null;
+  courant: { readonly processus: ChildProcessWithoutNullStreams; sessionId: string; readonly pret: Promise<void> } | null;
   attente: Attente | null;
   tampon: string;
   chaine: Promise<unknown>;
@@ -93,6 +94,9 @@ function detruire(): void {
 }
 
 function ouvrir(sessionId: string): NonNullable<Etat["courant"]> {
+  if (sessionId === SESSION_PRECHARGE && etat.courant !== null && !etat.courant.processus.killed) return etat.courant;
+  // Préchargé et jamais utilisé : aucun son en mémoire, la première session l'adopte.
+  if (etat.courant !== null && etat.courant.sessionId === SESSION_PRECHARGE && !etat.courant.processus.killed) etat.courant.sessionId = sessionId;
   if (etat.courant !== null && etat.courant.sessionId !== sessionId) detruire();
   if (etat.courant !== null && !etat.courant.processus.killed) return etat.courant;
   const c = configuration();
@@ -204,8 +208,15 @@ export async function preparerReveil(sessionId: string, signal?: AbortSignal): P
   } finally {
     if (minuteur !== undefined) clearTimeout(minuteur);
   }
+  // Au cabinet, le mot de réveil reste chargé ; ailleurs il est libéré après 10 min.
+  if (process.env["MINDCARE_PACKAGED"] === "1") return;
   etat.idle = setTimeout(() => arreterReveil(sessionId), 10 * 60_000);
   etat.idle.unref();
+}
+
+/** Au démarrage du serveur installé. */
+export async function prechaufferReveil(): Promise<void> {
+  if (etat.courant === null) await preparerReveil(SESSION_PRECHARGE);
 }
 
 export type ActionReveil = "audio" | "reset" | "ping" | "partial" | "partial-reset";

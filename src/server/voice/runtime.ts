@@ -8,6 +8,7 @@ import { codeSur, noterVoix, suivreStderr } from "../ops/erreurs-voix";
 import { resoudreCheminsVoix } from "./chemins";
 import { MODELES_VOIX, verifierDossierModele, verifierFichierModele } from "./modeles";
 import { CanalVoixNative, type EntreeVoix, type ReponseVoix } from "./protocole";
+import { SESSION_PRECHARGE } from "./session";
 
 // The first load after install scans and maps 486 MB of model files; on a cold
 // Windows cache that exceeded two minutes, while warm starts take 15-40 s.
@@ -23,7 +24,8 @@ const ROLES: readonly RoleVoix[] = ["stt", "tts"];
 interface Travailleur {
   readonly processus: ChildProcessWithoutNullStreams;
   readonly canal: CanalVoixNative;
-  readonly sessionId: string;
+  /** Réattribuée quand une session adopte des moteurs préchargés, ou les rend à la déconnexion. */
+  sessionId: string;
   readonly pret: Promise<void>;
 }
 
@@ -76,6 +78,9 @@ function ouvrir(role: RoleVoix, sessionId: string): Travailleur {
   const c = chemins();
   const r = etat.roles[role];
   if (env().ALEXA_LOCAL_VOICE === "false") throw new Error("configuration: voix-locale");
+  // Le préchargement ne reprend jamais un moteur déjà ouvert par une session.
+  if (sessionId === SESSION_PRECHARGE && r.courant !== null && !r.courant.processus.killed) return r.courant;
+  if (r.courant !== null && r.courant.sessionId === SESSION_PRECHARGE && !r.courant.processus.killed) r.courant.sessionId = sessionId;
   if (r.courant !== null && r.courant.sessionId !== sessionId) detruire(role);
   if (r.courant !== null && !r.courant.processus.killed) return r.courant;
 
@@ -235,6 +240,11 @@ export async function preparerVoixNative(sessionId: string, signal?: AbortSignal
   })));
 }
 
+/** Au démarrage du serveur installé : les deux moteurs chargés avant que quiconque parle. */
+export async function prechaufferVoix(): Promise<void> {
+  if (etat.roles.stt.courant === null && etat.roles.tts.courant === null) await preparerVoixNative(SESSION_PRECHARGE);
+}
+
 export async function demanderVoixNative(entree: EntreeVoix, signal?: AbortSignal): Promise<ReponseVoix> {
   const role: RoleVoix = entree.action;
   const debut = Date.now();
@@ -260,7 +270,10 @@ export function arreterVoixNative(sessionId?: string): void {
     const r = etat.roles[role];
     if (sessionId !== undefined && r.courant !== null && r.courant.sessionId !== sessionId) continue;
     r.dernierErreur = null;
-    detruire(role);
+    // Transcription et synthèse ne gardent rien d'une demande à l'autre : sans rien en cours, le moteur est rendu au
+    // serveur (pas de rechargement à la prochaine connexion). Sinon il est arrêté, avec la demande en cours.
+    if (sessionId !== undefined && r.courant !== null && r.courant.canal.libre) r.courant.sessionId = SESSION_PRECHARGE;
+    else detruire(role);
   }
   etat.generation++;
 }

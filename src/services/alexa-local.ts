@@ -51,6 +51,9 @@ function base64(bytes: Uint8Array): string {
   let binary = ""; for (const byte of bytes) binary += String.fromCharCode(byte); return btoa(binary);
 }
 
+/** Faux tant que les moteurs vocaux se préparent : le micro écoute déjà, la transcription attend. */
+let voixPrete = true;
+
 /** One explicit click owns capture; PCM stays in RAM and travels only to the local API. */
 async function ouvrirCapture(receive: (frame: TrameVoix) => void): Promise<() => void> {
   let context: AudioContext | null = null, prise: PriseMicro | null = null;
@@ -67,24 +70,25 @@ async function ouvrirCapture(receive: (frame: TrameVoix) => void): Promise<() =>
     for (const track of prise?.flux.getTracks() ?? []) track.removeEventListener("ended", ended);
     prise?.rendre(); prise = null; void context?.close().catch(() => {}); context = null;
     if (preparingCapture === preparing) preparingCapture = null;
+    voixPrete = true;
     // The models stay resident: closing the conversation never unloads them (reload = 15-40 s).
   };
   preparing.signal.addEventListener("abort", close, { once: true });
   try {
     context = new AudioContext({ latencyHint: "interactive" });
     const resume = context.resume();
-    // Large-v3-turbo + first Kokoro load + real inference health can exceed
-    // two minutes on an 8 GB CPU-only machine. Do not cut the microphone off
-    // while the local worker is still legitimately initializing.
-    const prepared = controlWorker("prepare", AbortSignal.any([preparing.signal, AbortSignal.timeout(400_000)]));
+    // Admission only (session, voice allowed): loads nothing and never waits behind a running preparation.
+    const admission = db().invokeFunction("jarvis-voice-session", { action: "status" }, preparing.signal);
     // The live-transcript recognizer lives in the wake worker: warm it now. A failure only hides the live text.
     void db().invokeFunction("jarvis-wake", { action: "start" }, preparing.signal).catch(() => {});
-    const admission=await prepared; if(!admission.ok)throw new Error("voice-admission");
+    if (!(await admission).ok) throw new Error("voice-admission");
     const access = await prendreMicro(); if (!access.ok) throw new Error("microphone");
     if (released) { access.data.rendre(); throw new Error("cancelled"); }
     prise = access.data; await resume; preparing.signal.throwIfAborted();
-    const worker = await prepared; preparing.signal.throwIfAborted();
-    if (!worker.ok) throw new Error("local-worker");
+    // The engines may still be loading (they are normally ready since server start): the microphone does not wait.
+    // Speech is kept and the transcription request waits for them; a failure then shows as a transcription error.
+    voixPrete = false;
+    void controlWorker("prepare", AbortSignal.timeout(400_000)).then(voixEstPrete, voixEstPrete);
     for (const track of prise.flux.getTracks()) track.addEventListener("ended", ended);
     await context.audioWorklet.addModule("/audio/alexa-local-capture.js");
     preparing.signal.throwIfAborted();
@@ -171,7 +175,7 @@ const loop = creerBoucleVoixLocale({
     if (etat === "desactive") { scopeUnsubscribe?.(); scopeUnsubscribe = null; level = 0; }
     const raison = error === "capture" ? alexa.voixLocale : error === "stt" ? alexa.stt
       : error === "tts" ? alexa.tts : error === "incompris" ? alexa.voixIncompris : error ? alexa.interrompu
-      : etat === "reveille" ? (parReveil ? alexa.reveilAccuse : alexa.voixPreparation) : etat === "ecoute" ? alexa.voixEcoute
+      : etat === "reveille" ? (parReveil ? alexa.reveilAccuse : alexa.voixPreparation) : etat === "ecoute" ? (voixPrete ? alexa.voixEcoute : alexa.voixEcoutePreparation)
       : etat === "voixDetectee" ? alexa.voixDetectee : etat === "transcription" ? alexa.voixTranscription
       : etat === "traitement" ? alexa.voixReflexion : etat === "parole" ? alexa.voixParole : null;
     view = { etat, raison, reveilArme: false, sourceParole: etat === "parole" ? "local" : null };
@@ -183,6 +187,14 @@ const loop = creerBoucleVoixLocale({
     for (const subscriber of turnSubscribers) subscriber(safe);
   },
 });
+
+/** Préparation terminée (un échec se verra à la transcription) : la mention « se prépare » disparaît. */
+function voixEstPrete(): void {
+  voixPrete = true;
+  if (view.etat !== "ecoute" || view.raison !== alexa.voixEcoutePreparation) return;
+  view = { ...view, raison: alexa.voixEcoute };
+  for (const subscriber of subscribers) subscriber(view);
+}
 
 export function abonnerVoixLocale(subscriber: (view: VueVoix) => void): () => void {
   subscribers.add(subscriber); subscriber(view); return () => { subscribers.delete(subscriber); };

@@ -19,12 +19,16 @@ import { NextResponse } from "next/server";
 
 import { NOM_COOKIE, fermerSession } from "@/server/auth/session";
 import { arreterVoixNative } from "@/server/voice/runtime";
+import { arreterReveil } from "@/server/voice/wake-runtime";
 import { empreinteSessionVoix } from "@/server/voice/session";
 
 export async function POST(): Promise<NextResponse> {
   const magasin = await cookies();
   const jeton = magasin.get(NOM_COOKIE)?.value;
-  if (jeton) arreterVoixNative(empreinteSessionVoix(jeton));
+  if (jeton) {
+    arreterVoixNative(empreinteSessionVoix(jeton));
+    arreterReveil(empreinteSessionVoix(jeton));
+  }
 
   try {
     await fermerSession(jeton);
