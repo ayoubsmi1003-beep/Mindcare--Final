@@ -3,13 +3,15 @@
 The loop reads PLAN.md §0 and this file first. Take only the first unchecked task.
 
 ## Next
-T2.1: Priority and thread budget.
+T2.2: AI worker outside the Next process.
 
 ## BLOCKED
 - Owner question (does not block before T6.4): Pocket TTS needs PyTorch (~2.5 GB) and a gated Hugging Face download (accept terms with an account). Recommendation: drop it; compare Kokoro and Piper only. Not downloaded.
 
 
 ## Found while measuring (for the v2 work)
+- T2.1: `pnpm build:desktop` in this worktree stops at `verifier:paquet` because `resources/snapshot/{base.dump,manifest.json}` (git-ignored reference snapshot) are absent. Copy them from the deployment worktree or regenerate (T8.1) before any release build.
+- T2.1: revisit engine priority at T2.11/T2.12 (under sustained full load, below-normal engines are starved).
 - T1.7: the same 40 questions cost a median 2.8 s typed and 116.8 s in the spoken turn (one word-for-word transcript: 0.9 s typed, 171.8 s spoken). Cause not established: measure again in T2.12 with memory and process logs (voice engines + model on 8 GB, screen `/jarvis`, conversation history).
 - T1.7: two charge totals for the same month in v1. `get_charges_list` (mig 190) adds every active recurring charge in full; `charges_sur_periode` / finance overview (mig 180) prorates from the start date. Seen: 232 000 vs 230 167 DA for 2026-11. v2 charge answers must use one rule (the finance overview one).
 
@@ -86,7 +88,9 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
 - [x] T1.7 Baseline v1
   - 555 turns, 0 crashes: correct 28.4 % (open 30.1, sealed 25.4), follow-ups 17.8 %, wrong patient 15, books page 45.5 %. Voice 40/40 transcribed and audible, first sound P50 144 s. `reports/baseline-v1.md`. Commit aade3087 (`.gitignore` exception for `docs/alexa/v2/reports/`).
   - Results kept for the final comparison: `.eval-out/alexa-v2-555/resultats-baseline-*.jsonl` (do not delete).
-- [ ] T2.1 Priority and thread budget
+- [x] T2.1 Priority and thread budget
+  - saturated i3: banners 4 → 0, probes failed 56/83 → 1/118; but 15 answers in 10 min and voice not ready, against 31 with all at normal (engines starved by the artificial load). 1061 tests, typecheck, lint, voix:verifier 33/33. Commit ee7f5386.
+  - deviation: thread counts computed in `src/server/ops/budget-fils.ts`; `profils.json` left to T2.3 (first profile settings).
 - [ ] T2.2 AI worker outside the Next process
 - [ ] T2.3 Resident model and integrity receipts
 - [ ] T2.4 Desktop supervision
