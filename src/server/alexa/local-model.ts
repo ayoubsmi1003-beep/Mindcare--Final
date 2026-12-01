@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { suivre } from "../ops/activite";
 import { randomBytes, createHash } from "node:crypto";
 import { enRetrait, filsModele } from "../ops/budget-fils";
-import { createReadStream } from "node:fs";
+import { empreinteFichier } from "../ai-worker/client";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
@@ -93,12 +93,9 @@ function loopback(path: "/health" | "/v1/chat/completions" | "/apply-template" |
     req.on("error", reject); req.end(body);
   });
 }
+// Calculée par le travailleur d'IA : des gigaoctets hachés ici retardaient la sonde de santé.
 function hash(path: string, signal: AbortSignal) {
-  return suivre("empreintes", async () => {
-    const value = createHash("sha256");
-    for await (const chunk of createReadStream(path,{highWaterMark:1024*1024})) { signal.throwIfAborted(); value.update(chunk as Buffer); }
-    return value.digest("hex");
-  });
+  return suivre("empreintes", () => empreinteFichier(path, signal));
 }
 export async function releaseLocalModel(): Promise<void> {
   clearTimeout(runtimeState.idle); runtimeState.idle = undefined;

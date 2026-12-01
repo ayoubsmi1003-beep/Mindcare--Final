@@ -63,3 +63,18 @@ Same saturated scenario (4 busy threads on the 4-thread i3), 10 minutes each, bu
 Before (T0.6): low = 56/83 failed, 4 banners, 0 answers; normal for everything = 2/118, 0 banners, 31 of 33 answers, voice ready.
 
 **Trade-off.** Banners are gone. Under an artificial full load, the engines below normal are starved: half as many answers and the voice not ready in 10 minutes, against all-at-normal. Kept as approved (the doctor’s own programs go first); to revisit with the soak (T2.11) and the latency rerun (T2.12). The event-loop blocks come from work still inside the server (T2.2).
+
+## After T2.2 (2026-12-01): hashing and book-search model in a separate process
+
+| Scenario | Started at | Probes | Failed > 3 s | Event-loop p99 (worst minute) | Longest block | Turns answered in 10 min | Voice preparation |
+|---|---|---|---|---|---|---|---|
+| busy | low | 120 | 0 | 67 ms | 7.0 s | 155 | done |
+| busy | normal | 120 | 0 | 75 ms | 1.7 s | 175 | done |
+| saturated | low | 120 | 0 | 76 ms | 1.8 s | **2** | unfinished |
+| saturated | normal | 120 | 0 | 72 ms | 2.0 s | **2** | unfinished |
+
+Target met: p99 < 200 ms, 0 failed probes (before: saturated blocks up to 182 s).
+
+**Cost.** Under the artificial full load the second request (the first book question) waited for the whole window: the helper process runs below normal, like every engine in the plan, and is starved while four threads spin. Not seen in the busy scenario. Open point for the soak (T2.11): run this helper at normal priority if it happens with a realistic load.
+
+One 7 s block remains in one busy run; its source is not identified.

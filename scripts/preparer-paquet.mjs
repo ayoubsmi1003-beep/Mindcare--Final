@@ -65,6 +65,7 @@ const SCRIPTS_LIVRES = [
   "garde-origine.mjs",
   "verifier-base.mjs",
   "sauvegarde.mjs",
+  "travailleur-ia.mjs",
   path.join("lib", "dburl.mjs"),
   path.join("lib", "pg-env.mjs"),
   path.join("lib", "base-locale.mjs"),
@@ -264,7 +265,8 @@ etape("complétude de l'arbre pg…");
 // diffèrent : résoudre le pair via le chemin pnpm réel du runtime Node.
 etape("complétude des runtimes React, Zod et ONNX…");
 {
-  for (const name of ["react-dom", "zod"]) {
+  // `tokenizers` : Next l'assemble dans le serveur, mais le travailleur d'IA le charge lui-même.
+  for (const name of ["react-dom", "zod", "@huggingface/tokenizers"]) {
     cpSync(realpathSync(path.join(RACINE, "node_modules", name)), path.join(CIBLE, "node_modules", name), { recursive: true, dereference: true });
   }
   const reactResolver = createRequire(path.join(realpathSync(path.join(RACINE, "node_modules", "react-dom")), "package.json"));

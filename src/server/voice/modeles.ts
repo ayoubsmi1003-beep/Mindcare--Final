@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
+import { empreinteFichier } from "../ai-worker/client";
 import { suivre } from "../ops/activite";
 import { stat } from "node:fs/promises";
 import { basename, isAbsolute, join } from "node:path";
@@ -82,11 +82,7 @@ export const MODELES_VOIX = {
 export type NomModeleVocal = keyof typeof MODELES_VOIX;
 
 function empreinte(path: string): Promise<string> {
-  return suivre("empreintes", async () => {
-    const hash = createHash("sha256");
-    for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
-    return hash.digest("hex");
-  });
+  return suivre("empreintes", () => empreinteFichier(path));
 }
 
 /**

@@ -211,6 +211,7 @@ for (const [motif, quoi, portee] of INTERDITS) {
 const SCRIPTS_LIVRES = new Set([
   "garde-origine.mjs", "verifier-base.mjs", "sauvegarde.mjs",
   "lib/dburl.mjs", "lib/pg-env.mjs", "lib/base-locale.mjs", "lib/alexa-migrations.mjs",
+  "travailleur-ia.mjs",
 ]);
 const scriptsNonLivres = inventaire.filter((f) => {
   const relatif = /^resources\/serveur\/scripts\/(.+)$/.exec(f)?.[1];
@@ -249,6 +250,8 @@ const REQUIS = [
   ["resources/serveur/scripts/verifier-base.mjs", "le contrôle de schéma au démarrage"],
   ["resources/serveur/scripts/lib/base-locale.mjs", "le cycle de vie de la base (dépendance de verifier-base)"],
   ["resources/serveur/scripts/garde-origine.mjs", "la garde de port"],
+  ["resources/serveur/scripts/travailleur-ia.mjs", "le calcul d'IA hors du serveur"],
+  ["resources/serveur/node_modules/@huggingface/tokenizers/dist/tokenizers.mjs", "le découpage des questions pour la recherche"],
   ["resources/serveur/scripts/sauvegarde.mjs", "la sauvegarde"],
   ["resources/serveur/scripts/lib/pg-env.mjs", "la configuration libpq sans identifiants en arguments"],
   ["resources/serveur/public/wake-ack-fr.wav", "l'accusé vocal local du mot de réveil"],

@@ -32,6 +32,7 @@ import {
   type SessionLocalePrete,
   type TokenizerLocalMinimal,
 } from "./embeddings-local";
+import { vecteursDistants } from "../ai-worker/client";
 import { suivre } from "../ops/activite";
 import {
   configSecondaireDepuisRecette,
@@ -81,6 +82,13 @@ export interface DependancesChargeurSecondaire {
     readonly creerTokenizer: (json: unknown, config: unknown) => TokenizerLocalMinimal;
     readonly creerSession: FabriqueSession["creerSession"];
   }>;
+  /**
+   * Présent en production : vérification, chargement et calcul dans le travailleur d'IA, rien dans ce processus. Les
+   * empreintes épinglées partent avec chaque demande ; aucun texte = vérifier et charger.
+   */
+  readonly distant?: (
+    dossier: string, empreintes: Readonly<Record<string, string>>, textes: readonly string[], dimensions: number,
+  ) => Promise<readonly (readonly number[])[]>;
 }
 
 export interface ChargeurSecondaire {
@@ -124,6 +132,13 @@ export function creerChargeurSecondaire(deps: DependancesChargeurSecondaire): Ch
       // secondaire `indisponible` — défaut dormant tant que la branche
       // vectorielle restait éteinte.
       const empreintes = extraireEmpreintesSecondaires(recette);
+      const distant = deps.distant;
+      if (distant) {
+        // Vérifie et charge maintenant : un modèle absent ou modifié se voit ici, pas à la première question.
+        await distant(dossier, empreintes, [], config.dimensions);
+        statut = { etat: "pret" };
+        return vecteurRequeteSecondaire(config, (textes) => distant(dossier, empreintes, textes, config.dimensions));
+      }
       await verifierEmpreintesParFlux(dossier, empreintes, deps.ouvrirLecture);
       const binaires = await deps.importerBinaires();
       const prete: SessionLocalePrete = await chargerSessionLocale(
@@ -172,6 +187,7 @@ function dependancesReelles(): DependancesChargeurSecondaire {
     ouvrirLecture: (chemin: string) => createReadStream(chemin),
     lireFichier: (chemin: string) => readFileSync(chemin, "utf8"),
     dossierLocalAppData: process.env["LOCALAPPDATA"],
+    distant: vecteursDistants,
     importerBinaires: async () => {
       const ortReel = (await import("onnxruntime-node")) as OrtMinimal & {
         readonly InferenceSession: {
