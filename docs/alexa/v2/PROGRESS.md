@@ -3,7 +3,7 @@
 The loop reads PLAN.md §0 and this file first. Take only the first unchecked task.
 
 ## Next
-T2.8: Conversation behaviour.
+T2.9: Confirmation by card + spoken oui.
 
 ## BLOCKED
 - Owner question (does not block before T6.4): Pocket TTS needs PyTorch (~2.5 GB) and a gated Hugging Face download (accept terms with an account). Recommendation: drop it; compare Kokoro and Piper only. Not downloaded.
@@ -112,7 +112,9 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
 - [x] T2.7 Loud and consistent volume
   - packaged server, 20 sentences: -18.00 dBFS mean, max spread 0.03 dB, peaks <= -1.47 dBFS; voix:verifier 33/33; 5873 tests, 1 known failure. Commit 76306273.
   - decided: volume (Fort default +4 dB / Normal / Doux -6 dB) is applied to the audio samples with a soft limiter, not with a browser GainNode + DynamicsCompressor (a suspended AudioContext would have muted answers). Loudness in the room not judged by ear.
-- [ ] T2.8 Conversation behaviour
+- [x] T2.8 Conversation behaviour
+  - browser on the packaged server: silence closes the mic after 29.9 s; "merci beaucoup, au revoir" answered then closed. 5886 tests, 1 known failure. Commit 3fbb57c9.
+  - limit: v1 has no special reading of "non, je voulais dire ..."; the sentence reaches the same conversation as said (the v2 planner and memory, T4.4/T4.6, interpret it). The Modifier button was not clicked in a browser.
 - [ ] T2.9 Confirmation by card + spoken "oui"
 - [ ] T2.10 Configuration parity
 - [ ] T2.11 Soak test
