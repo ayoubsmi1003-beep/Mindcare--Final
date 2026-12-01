@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, session } from 'electron';
+import { powerMonitor, app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, session } from 'electron';
 import type { Session } from 'electron';
 import { execFile } from 'node:child_process';
 import { randomBytes, X509Certificate } from 'node:crypto';
@@ -582,6 +582,11 @@ async function forcerAdresseDecouverte(): Promise<void> {
       return;
     }
 
+    // Adresse inchangée : couper les connexions existantes ne réparerait rien et ferait réapparaître la reconnexion.
+    if (trouve.address === origine.hostname || (remappage !== undefined && trouve.address === adresseForcee)) {
+      journalDesktop(app.getPath('userData'), 'HOST_IP_UNCHANGED');
+      return;
+    }
     adresseForcee = trouve.address;
     if (remappage === undefined) {
       remappage = await demarrerRemappage({
@@ -610,6 +615,10 @@ export function surveillerCabinet(fenetre: BrowserWindow): void {
   const stabilite = creerStabiliteSondeCabinet();
   const titre = fenetre.getTitle();
   const sante = creerResumeSante((evenement, valeur, ms) => journalDesktop(app.getPath('userData'), evenement, valeur, ms));
+  // Veille et réveil : les sondes ratées pendant le sommeil ne sont pas une panne.
+  const reveil = () => { stabilite.reprise(); echecsConsecutifs = 0; journalDesktop(app.getPath('userData'), 'POWER_RESUMED'); };
+  powerMonitor.on('suspend', reveil);
+  powerMonitor.on('resume', reveil);
   const timer = setInterval(async () => {
     if (busy || arret || fenetre.isDestroyed() || !confiance) return;
     busy = true;
@@ -651,7 +660,7 @@ export function surveillerCabinet(fenetre: BrowserWindow): void {
       }
     } finally { busy=false; }
   },5000);
-  timer.unref(); fenetre.once('closed',()=>clearInterval(timer));
+  timer.unref(); fenetre.once('closed',()=>{ clearInterval(timer); powerMonitor.removeListener('suspend', reveil); powerMonitor.removeListener('resume', reveil); });
 }
 
 /**

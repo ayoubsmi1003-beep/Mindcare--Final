@@ -42,24 +42,37 @@ export function origineSondeCabinet(
   return mode === "host" ? origineLocale : origineEpinglee;
 }
 
-/** A single transient timeout must not bounce the application to its reconnect window. */
-export function creerStabiliteSondeCabinet(): { echec(): boolean; succes(): boolean } {
+/**
+ * La reconnexion n'est affichée qu'après au moins 3 sondes ratées ET 20 s sans réponse ; elle disparaît après deux
+ * réponses. Au réveil du PC, les compteurs repartent de zéro avec 30 s de grâce (le réseau revient plus tard).
+ */
+export function creerStabiliteSondeCabinet(maintenant: () => number = Date.now): { echec(): boolean; succes(): boolean; reprise(graceMs?: number): void } {
   let echecs = 0;
   let succes = 0;
   let interrompu = false;
+  let dernierSucces = maintenant();
+  let graceJusqua = 0;
   return {
     echec() {
       succes = 0;
-      if (++echecs < 2 || interrompu) return false;
+      if (maintenant() < graceJusqua) return false;
+      if (++echecs < 3 || interrompu || maintenant() - dernierSucces < 20_000) return false;
       interrompu = true;
       return true;
     },
     succes() {
       echecs = 0;
+      dernierSucces = maintenant();
       if (!interrompu || ++succes < 2) return false;
       interrompu = false;
       succes = 0;
       return true;
+    },
+    reprise(graceMs = 30_000) {
+      echecs = 0;
+      succes = 0;
+      graceJusqua = maintenant() + graceMs;
+      dernierSucces = graceJusqua;
     },
   };
 }

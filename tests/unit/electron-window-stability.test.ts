@@ -4,6 +4,7 @@ vi.mock('electron', () => ({
   app: { isPackaged: false, getPath: () => 'synthetic-profile', on: vi.fn() },
   BrowserWindow: fixture.windows, dialog: {}, ipcMain: { handle: vi.fn() },
   Menu: { setApplicationMenu: vi.fn(), buildFromTemplate: vi.fn() },
+  powerMonitor: { on: vi.fn(), removeListener: vi.fn() },
   session: { defaultSession: { setCertificateVerifyProc: vi.fn() }, fromPartition: () => ({ fetch: fixture.fetch, setCertificateVerifyProc: vi.fn() }) },
 }));
 vi.mock('node:fs', async importOriginal => {

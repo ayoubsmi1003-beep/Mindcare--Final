@@ -4,6 +4,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { createSecureContext } from "node:tls";
 import { PORT_BACKEND } from "./config.js";
+import { creerChienDeGarde } from "./chien-de-garde.js";
 import { validerOrigineCabinet } from "./connexion-cabinet.js";
 import { orchestrerDemarrage } from "./orchestrateur.js";
 import { arreterBackend } from "./processus-backend.js";
@@ -75,6 +76,24 @@ export async function descelerSecretTls(fichier: string): Promise<string> {
   });
 }
 
+function surveillerSante(backend: () => ChildProcess | undefined, bloque: () => void): void {
+  const garde = creerChienDeGarde();
+  let encours = false;
+  const minuteur = setInterval(async () => {
+    const enfant = backend();
+    if (encours || !enfant || enfant.exitCode !== null || enfant.signalCode !== null) return;
+    encours = true;
+    try {
+      const reponse = await fetch(`http://127.0.0.1:${PORT_BACKEND}/api/health`, { signal: AbortSignal.timeout(10_000) });
+      if (!reponse.ok) throw new Error("sante");
+      garde.succes();
+    } catch {
+      if (garde.echec()) { clearInterval(minuteur); bloque(); }
+    } finally { encours = false; }
+  }, 5_000);
+  minuteur.unref();
+}
+
 async function demarrerServeur(fichier: string): Promise<void> {
   const config = chargerServeurCabinet(fichier);
   // Premier lancement interrompu (clinic-initialization.pending) : repris par orchestrerDemarrage (cluster partiel mis de côté, 2 essais max).
@@ -137,6 +156,8 @@ async function demarrerServeur(fichier: string): Promise<void> {
   const resultat = await demarrage;
   backend = resultat.backend;
   if (fermeture) return;
+  // Serveur vivant mais muet depuis 2 minutes : arrêt en échec, la tâche Windows le relance.
+  if (resultat.etat.etat === "READY") surveillerSante(() => backend, () => { journal('BACKEND_HUNG'); arreter(1); });
   if (resultat.etat.etat !== "READY") {
     journal('STARTUP_REFUSED');
     // Sans cette trace, un refus au premier lancement est indiagnosticable (constaté le 2026-11-26).

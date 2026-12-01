@@ -24,6 +24,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { creerSilenceReconnexion } from "@/components/silence-reconnexion";
 import type { EvenementCabinet, TypeEvenement } from "@/services/cabinet-collaboration";
 
 export type EtatFlux = "connexion" | "connecte" | "reconnexion" | "hors_ligne";
@@ -113,6 +114,8 @@ export function useEvenementsCabinet(options: OptionsEvenements): RetourEvenemen
       setEtat(suivant);
       rappels.current.onEtat?.(suivant);
     };
+    // Une coupure de moins de 10 s se répare sans bandeau.
+    const silence = creerSilenceReconnexion(() => annoncer("reconnexion"));
 
     const programmer = (): void => {
       if (arrete) return;
@@ -129,13 +132,14 @@ export function useEvenementsCabinet(options: OptionsEvenements): RetourEvenemen
         return;
       }
 
-      annoncer(tentative === 0 ? "connexion" : "reconnexion");
+      if (!silence.enCours()) annoncer(tentative === 0 ? "connexion" : "reconnexion");
 
       const url = `/api/cabinet/evenements?depuisSeq=${encodeURIComponent(String(curseur.current))}`;
       source = new EventSource(url);
 
       source.addEventListener("open", () => {
         tentative = 0;
+        silence.retablie();
         annoncer("connecte");
       });
 
@@ -182,7 +186,8 @@ export function useEvenementsCabinet(options: OptionsEvenements): RetourEvenemen
         source?.close();
         source = null;
         if (arrete) return;
-        annoncer(typeof navigator !== "undefined" && navigator.onLine === false ? "hors_ligne" : "reconnexion");
+        if (typeof navigator !== "undefined" && navigator.onLine === false) { silence.retablie(); annoncer("hors_ligne"); }
+        else silence.coupure();
         programmer();
       });
     };
@@ -204,6 +209,7 @@ export function useEvenementsCabinet(options: OptionsEvenements): RetourEvenemen
 
     return () => {
       arrete = true;
+      silence.retablie();
       clearTimeout(minuteur);
       source?.close();
       window.removeEventListener("online", enLigne);

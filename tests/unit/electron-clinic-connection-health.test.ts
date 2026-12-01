@@ -51,40 +51,46 @@ describe('sonde réseau du cabinet', () => {
 });
 
 describe('stabilité de la sonde réseau du cabinet', () => {
-  it('ignore une seule sonde échouée et reste stable si la sonde suivante réussit', () => {
-    const stabilite = creerStabiliteSondeCabinet();
+  // Règle changée par le plan Alexa v2 (T2.4) : 3 échecs ET 20 s sans réponse (avant : 2 échecs).
+  const horloge = () => { let t = 0; return { maintenant: () => t, avancer: (ms: number) => { t += ms; } }; };
+  /** Une sonde toutes les 5 s, comme l'application. */
+  const echecs = (s: ReturnType<typeof creerStabiliteSondeCabinet>, h: ReturnType<typeof horloge>, n: number) =>
+    Array.from({ length: n }, () => { h.avancer(5_000); return s.echec(); });
+  const nouvelle = () => { const h = horloge(); return { h, s: creerStabiliteSondeCabinet(h.maintenant) }; };
 
-    expect(stabilite.echec()).toBe(false);
-    expect(stabilite.succes()).toBe(false);
-    expect(stabilite.echec()).toBe(false);
+  it('ignore des échecs isolés ou courts', () => {
+    const { h, s } = nouvelle();
+    expect(echecs(s, h, 2)).toEqual([false, false]);
+    expect(s.succes()).toBe(false);
+    expect(echecs(s, h, 3)).toEqual([false, false, false]);
   });
 
-  it('n’affiche la reconnexion qu’après deux échecs consécutifs', () => {
-    const stabilite = creerStabiliteSondeCabinet();
-
-    expect(stabilite.echec()).toBe(false);
-    expect(stabilite.echec()).toBe(true);
-    expect(stabilite.echec()).toBe(false);
+  it('affiche la reconnexion après 3 échecs et 20 s sans réponse, une seule fois', () => {
+    const { h, s } = nouvelle();
+    expect(echecs(s, h, 6)).toEqual([false, false, false, true, false, false]);
   });
 
-  it('attend deux succès consécutifs avant de réafficher l’application', () => {
-    const stabilite = creerStabiliteSondeCabinet();
-
-    stabilite.echec();
-    expect(stabilite.echec()).toBe(true);
-    expect(stabilite.succes()).toBe(false);
-    expect(stabilite.succes()).toBe(true);
-    expect(stabilite.succes()).toBe(false);
+  it('des échecs lents comptent : 3 sondes de 15 s suffisent', () => {
+    const { h, s } = nouvelle();
+    expect([1, 2, 3].map(() => { h.avancer(15_000); return s.echec(); })).toEqual([false, false, true]);
   });
 
-  it('recommence le compte de récupération après un nouvel échec', () => {
-    const stabilite = creerStabiliteSondeCabinet();
+  it('attend deux succès consécutifs avant de réafficher l’application, et recommence après un échec', () => {
+    const { h, s } = nouvelle();
+    echecs(s, h, 4);
+    expect(s.succes()).toBe(false);
+    expect(echecs(s, h, 1)).toEqual([false]);
+    expect(s.succes()).toBe(false);
+    expect(s.succes()).toBe(true);
+    expect(s.succes()).toBe(false);
+  });
 
-    stabilite.echec();
-    stabilite.echec();
-    stabilite.succes();
-    expect(stabilite.echec()).toBe(false);
-    expect(stabilite.succes()).toBe(false);
-    expect(stabilite.succes()).toBe(true);
+  it('au réveil du PC : 30 s de grâce, puis la règle repart de zéro', () => {
+    const { h, s } = nouvelle();
+    echecs(s, h, 2);
+    h.avancer(3_600_000);
+    s.reprise();
+    expect(echecs(s, h, 5)).toEqual([false, false, false, false, false]);
+    expect(echecs(s, h, 6)).toContain(true);
   });
 });
