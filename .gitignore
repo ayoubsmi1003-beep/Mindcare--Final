@@ -154,6 +154,8 @@ resources/models/
 
 # Données locales et résultats d'évaluation ; jamais source du cabinet.
 reports/
+# Exception : les synthèses Alexa v2 (comptes et identifiants synthétiques seulement) sont des livrables.
+!docs/alexa/v2/reports/
 outputs/
 knowledge/eval/
 .eval-out/
