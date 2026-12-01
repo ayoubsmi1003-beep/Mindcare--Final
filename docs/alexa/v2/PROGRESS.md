@@ -6,7 +6,9 @@ Owner 2026-12-01 (credits are limited): finish fast, spend few tokens. Do not re
 Decided: skip T2.12 (measurement only) and T3.x (update path: the doctor installs fresh); go from T2.11 to T4. T4.1 is checked by unit tests (no per-turn v1 comparison).
 
 ## Next
-T2.11: Soak test.
+T4.0: ADR-045 (Alexa v2 architecture), then T4.2 onwards (T4.1 first).
+
+Handoff: packaged test copy is `.eval-out/dist-t23` (after `pnpm build:desktop`, copy `dist/win-unpacked/resources/{serveur,voix}` over it). `.eval-out/dist-v1` and the v1 per-turn results are deleted. Never push or merge, never write to the `mindcare` database, never put campaign sentences in code, tests or prompts.
 
 ## BLOCKED
 - Owner question (does not block before T6.4): Pocket TTS needs PyTorch (~2.5 GB) and a gated Hugging Face download (accept terms with an account). Recommendation: drop it; compare Kokoro and Piper only. Not downloaded.
@@ -125,7 +127,7 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
 - [x] T2.10 Configuration parity
   - 34/34 desktop test files, 187 tests; new test: harness env = packaged env for ALEXA_*, KNOWLEDGE_*, run mode. Packaged self-check OK. Commit dfc68caa.
   - ALEXA_ENGINE is accepted but read by nothing until T4.10.
-- [ ] T2.11 Soak test
+- [~] T2.11 Soak test: 3 h, 0 banners in 2143 probes; event-loop p99 target missed in 23 of 96 minutes (reports/soak-1.md). Re-check at T8.3.
 - [ ] T2.12 Latency rerun
 - [ ] T3.1 ADR-043: draft, then STOP for owner approval
 - [ ] T3.2 Backup, then migrate
