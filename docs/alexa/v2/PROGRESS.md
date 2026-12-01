@@ -3,7 +3,7 @@
 The loop reads PLAN.md §0 and this file first. Take only the first unchecked task.
 
 ## Next
-T2.6: Every answer spoken, streamed, discreet in consultation.
+T2.7: Loud and consistent volume.
 
 ## BLOCKED
 - Owner question (does not block before T6.4): Pocket TTS needs PyTorch (~2.5 GB) and a gated Hugging Face download (accept terms with an account). Recommendation: drop it; compare Kokoro and Piper only. Not downloaded.
@@ -105,7 +105,10 @@ Baseline recorded by T0.1 (2026-11-30, commit baf07d38): 7303 passed, 3 failed, 
 - [x] T2.5 Voice ready at start; the mic never waits
   - packaged browser proof (mic opened right after server start): listening 1.9-2.9 s after click, sentence said during preparation transcribed (7 words) after 67-88 s; 3 passes in a row, 1 first run failed (ECONNRESET just after the build, not reproduced). 1139 tests; security review: 2 ROUGE fixed (mic with voice off; busy engine kept at sign-out), confirmed. Commit 8c66e4da.
   - voice preparation itself takes 60-90 s from cold on the i3; started at server start it is normally done before first use.
-- [ ] T2.6 Every answer spoken, streamed, discreet in consultation
+- [x] T2.6 Every answer spoken, streamed, discreet in consultation
+  - packaged server, two-part question: first audio 4.5 s, end of turn 14.1 s. 5873 tests pass, 1 known failure; security review: 3 ROUGE + 3 ORANGE fixed, confirmed VERT. Commit 5ec42480.
+  - decided: during a consultation no patient is named, not even the consultation's (the browser does not know it for sure); when a name may remain, the voice says the answer is on screen.
+  - limits: only voice turns on questions split into goals stream early (a single agent turn emits all its sentences at the end; typed turns are read at the end). A book part inside a two-part question still adds « Je n’ai pas pu tout terminer. ». Unsourced names at a sentence start or in lower case are not detected (marked `shortcut:`, for T4.8).
 - [ ] T2.7 Loud and consistent volume
 - [ ] T2.8 Conversation behaviour
 - [ ] T2.9 Confirmation by card + spoken "oui"
