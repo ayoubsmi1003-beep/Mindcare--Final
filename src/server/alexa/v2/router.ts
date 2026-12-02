@@ -68,6 +68,15 @@ function trained(): Float32Array | null {
   return loaded;
 }
 
+const CUE_WEIGHT = 4;
+const DOMAIN_CUES: readonly (readonly [RouteLabel, RegExp])[] = [
+  ["appointments", /\b(?:rendez|rdv|agenda|planning|annul\w*|manqu\w*|absen\w*|lapin|vient|viennent|passe|passent)\b/u],
+  ["payments", /\b(?:paie\w*|regl\w*|encaiss\w*|impaye\w*|dettes?|factur\w*|montants?)\b/u],
+  ["documents", /\b(?:ordonnances?|certificats?|documents?|justificatifs?|attestations?|courriers?)\b/u],
+  ["consultations", /\b(?:consultations?|seances?|notes?|signature|signe\w*|clotur\w*)\b/u],
+  ["finance", /\b(?:chiffre d'affaires|recettes?|benefices?|charges?|bilan|tresorerie)\b/u],
+];
+
 export interface Route { readonly label: RouteLabel; readonly p: number; readonly alt: RouteLabel }
 export async function classify(question: string, embed: Embed = vecteurRequeteSecondaireProduction): Promise<Route | null> {
   const w = trained(), text = routeText(question);
@@ -81,6 +90,15 @@ export async function classify(question: string, embed: Embed = vecteurRequeteSe
   p = p.map((v, i) => (family === "practice" && LABELS[i]!.startsWith("patient_") ? 0 : v));
   const sum = p.reduce((a, b) => a + b, 0) || 1;
   p = p.map((v) => v / sum);
+  // Details first: the plain nouns of a domain said in the sentence (a rendez-vous, an ordonnance, a paiement…) are facts about it, so the kinds of read they belong to
+  // weigh more. A mild prior on the learned route, never a rule: a sentence that says none of them is routed by meaning alone.
+  const said = fold(question);
+  const boosted = DOMAIN_CUES.filter(([, cue]) => cue.test(said)).map(([label]) => label);
+  if (boosted.length) {
+    p = p.map((v, i) => (boosted.includes(LABELS[i]!) ? v * CUE_WEIGHT : v));
+    const total = p.reduce((a, b) => a + b, 0) || 1;
+    p = p.map((v) => v / total);
+  }
   const lift = (label: RouteLabel, floor: number) => { const i = LABELS.indexOf(label); p = p.map((v, k) => (k === i ? Math.max(v, floor) : v * (1 - floor))); };
   if (isClinicalKnowledgeQuestion(question)) lift("book", 0.85);
   else if (asksForAChange(question)) lift("action", 0.85);
@@ -92,22 +110,34 @@ export async function classify(question: string, embed: Embed = vecteurRequeteSe
 /** Above this the classifier is trusted; below it the local model is asked (owner, 2026-12-01). */
 export const CONFIDENT = weights.confident;
 
-/** « et demain ? », « et pour les hommes ? »: the previous question with only what is newly said. */
+/** The words that start a question of its own: a short sentence with one of them is not a follow-up. */
+const OWN_QUESTION = /\b(?:rendez|rdv|agenda|planning|patients?|patientes?|dossiers?|fiches?|consultations?|seances?|documents?|ordonnances?|certificats?|paiements?|charges?|recettes?|statistiques?|livres?|ouvre|va sur|emmene)\b/u;
+const CONNECTOR = /^(?:et|mais|puis|alors|pareil|meme chose|seulement|juste|uniquement|plutot|sinon|que|sans|avec|et si)\b/u;
+
+/** « et demain ? », « seulement les femmes », « juste le nombre »: the previous question with only what is newly said. */
 function followUp(question: string, state: SlotState, last: Plan, asOf: string): Plan | null {
-  const t = fold(question);
-  if (!/^(?:et|mais|puis|pareil|meme chose)\b/u.test(t) || t.split(" ").length > 8 || last.intent === "action" || last.intent === "clarify") return null;
+  const t = fold(question), words = t.split(" ").length;
+  if (words > 9 || last.intent === "action" || last.intent === "clarify") return null;
+  // A connector opens a follow-up; so does a short phrase that names no domain of its own.
+  if (!CONNECTOR.test(t) && (words > 6 || OWN_QUESTION.test(t) || /^(?:combien|quel|quels|quelle|quelles|qui|liste|montre|donne|affiche)\b/u.test(t))) return null;
   const label: RouteLabel = last.intent === "agenda" ? "appointments" : last.intent === "patients" ? "patients" : last.intent === "consultations" ? "consultations"
     : last.intent === "documents" ? "documents" : last.intent === "finance" ? (last.finance ? "finance" : "payments") : "unclear";
   const said = label === "unclear" ? null : planFor(label, question, state, asOf);
   const name = nameIn(question);
+  // The answer kind is a slot too: « combien ? », « la liste », « y en a-t-il ? ».
+  const output = /\b(?:combien|le nombre|nombre)\b/u.test(t) ? "count" as const : /\by en a[- ]t[- ]il\b|\by a[- ]t[- ]il\b/u.test(t) ? "yesno" as const
+    : /\b(?:la liste|lesquels|lesquelles|leurs noms|les noms)\b/u.test(t) ? "list" as const : undefined;
   if (!said) return name ? { ...last, subject: { ref: "named", name } } : null;
   const { plan } = said;
-  if (!plan.period && !plan.status && !plan.filters && !plan.kind && plan.subject.ref === "none") return null;
+  const changed = plan.period || plan.status || plan.filters || plan.kind || plan.compare || plan.subject.ref !== "none" || output;
+  if (!changed) return null;
   return {
     ...last,
-    ...(plan.period ? { period: plan.period } : {}), ...(plan.status ? { status: plan.status } : {}), ...(plan.kind ? { kind: plan.kind } : {}),
+    ...(plan.period ? { period: plan.period } : {}), ...(plan.compare ? { compare: plan.compare } : {}),
+    ...(plan.status ? { status: plan.status } : {}), ...(plan.kind ? { kind: plan.kind } : {}),
     ...(plan.filters ? { filters: [...(last.filters ?? []).filter((f) => !plan.filters!.some((n) => n.field === f.field)), ...plan.filters] } : {}),
     ...(plan.subject.ref !== "none" ? { subject: plan.subject } : {}),
+    ...(output ? { output } : {}),
   };
 }
 

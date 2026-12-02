@@ -73,7 +73,7 @@ export async function POST(request:Request):Promise<Response>{
  }
  const controller=new AbortController(),abort=()=>controller.abort(request.signal.reason);
  request.signal.addEventListener("abort",abort,{once:true});if(request.signal.aborted)abort();
- const timer=setTimeout(()=>controller.abort(new DOMException("Deadline", "TimeoutError")),ALEXA_NATIVE_DEADLINE_MS);
+ const timer=setTimeout(()=>controller.abort(new DOMException("Deadline", "TimeoutError")),process.env["ALEXA_ENGINE"]==="v2"?3_600_000:ALEXA_NATIVE_DEADLINE_MS); // v2: a slow PC may think for a long time; only the doctor cancels, one hour is the safety net
  let answer="",events:AlexaEvent[]=[],overflow=false,disconnected=false,terminal:Extract<AlexaEvent,{type:"done"}>|null=null;
  const recorder=new TurnTraceRecorder();
  let memoryV2:Memory|undefined;

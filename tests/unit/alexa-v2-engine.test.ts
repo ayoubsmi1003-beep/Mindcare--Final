@@ -24,7 +24,7 @@ describe("alexa v2 engine", () => {
   it("answers a turn and keeps the question for the next one", async () => {
     const empty = { total: 0, rows: [], totals: {}, complete: true, offset: 0 };
     const result = await turn("qui vient demain", null, '{"intent":"agenda","subject":{"ref":"none"},"period":"demain"}', empty);
-    expect(result.said.join(" ")).toContain("Aucun rendez-vous");
+    expect(result.said.join(" ")).toMatch(/aucun rendez-vous/iu);
     expect(result.events.at(-1)).toMatchObject({ type: "done", status: "completed" });
     expect(result.memory.lastPlan?.period).toBe("demain");
   });

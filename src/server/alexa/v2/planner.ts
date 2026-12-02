@@ -11,6 +11,8 @@ export interface PlannerState {
   readonly focusPatient: boolean;
   readonly listSize: number;
   readonly lastPlan: Plan | null;
+  /** The last questions the doctor asked, oldest first, so a short follow-up can be read against them. Words only: no answer, no record. */
+  readonly recent?: readonly string[];
 }
 
 // Examples written for this prompt. They must never come from a campaign (tests/unit/alexa-no-benchmark-sentences).
@@ -36,7 +38,8 @@ const EXAMPLES: readonly (readonly [string, Plan])[] = [
 export function plannerSystemPrompt(): string {
   return [
     "Tu traduis la demande d'une psychiatre en un plan JSON. Tu ne réponds jamais à la question. Les fautes d'orthographe et de dictée sont normales.",
-    "N'écris que ce que la demande dit. « et ... ? » reprend lastPlan en changeant seulement ce qui est dit.",
+    "N'écris que ce que la demande dit. « et ... ? » reprend lastPlan en changeant seulement ce qui est dit ; recent donne les dernières questions.",
+    "output : count = « combien » ; yesno = « y a-t-il / est-ce que » ; detail = un seul élément (« le prochain », « le dernier ») ; totals = une somme d'argent ; list sinon. pagePatient = la consultation ouverte ; focusPatient = le patient dont on parle : ne les confonds pas.",
     "Pas de « status » si aucun état n'est dit. Pas de « period » si aucun moment n'est dit ; sinon recopie ses mots exacts.",
     planCatalogue(),
     "Choisir intent : recettes, encaissements, loyer, charges = finance ; certificats, ordonnances = documents ; diagnostics, traitement, posologie d'un patient = patient ; séances = consultations ; ouvrir ou afficher une page = navigate.",
@@ -48,7 +51,7 @@ export const plannerExamples = EXAMPLES;
 
 export type PlannerInfer = (messages: readonly LocalMessage[], signal: AbortSignal) => Promise<string>;
 const nativeInfer: PlannerInfer = (messages, signal) =>
-  inferLocalText(messages, { jsonSchema: planJsonSchema(), maxOutputTokens: 350, signal });
+  inferLocalText(messages, { jsonSchema: planJsonSchema(), maxOutputTokens: 350, signal, timeoutMs: 1_200_000 }); // slow PCs: the longest wait the protocol allows
 
 function read(raw: string): Plan | string {
   try { return planSchema.parse(JSON.parse(raw)); }

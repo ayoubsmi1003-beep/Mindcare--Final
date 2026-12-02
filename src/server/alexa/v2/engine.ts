@@ -11,9 +11,11 @@ import { localModelFailureCode } from "../local-model-protocol";
 import { asksForTheRest, compose } from "./answer";
 import { executePlan, type Execution } from "./execute";
 import { nextMemory, readMemory } from "./memory";
+import { naturalLead } from "./phrase";
 import { planQuestion, type PlannerInfer } from "./planner";
 import { routePlan, type Embed } from "./router";
 import { resolvePlan, type Memory } from "./resolve";
+import { validatePlan } from "./validate";
 
 export interface V2Dependencies {
   readonly actor: string;
@@ -79,6 +81,14 @@ export async function runAlexaV2(rawInput: TurnInput, deps: V2Dependencies, emit
       }
       plan ??= { intent: "clarify", subject: { ref: "none" } };
     }
+    // Whoever wrote the plan, the same deterministic gate checks it before anything is read.
+    const checked = validatePlan(plan, { pagePatient: !!pagePatientId, focusPatient: !!memory.focusPatientId, listSize: memory.listIds.length }, input.text);
+    if (!checked.ok) {
+      say(checked.reason === "no-patient" ? copy.whichPatient : copy.rephrase);
+      done("needs_input");
+      return memory;
+    }
+    plan = checked.plan;
     const resolved = await resolvePlan(deps.db, plan, { question: input.text, pagePatientId, memory, asOf, signal });
     if (!resolved.ok) {
       say(resolved.ask);
@@ -87,7 +97,10 @@ export async function runAlexaV2(rawInput: TurnInput, deps: V2Dependencies, emit
       return resolved.candidates ? { ...memory, listIds: resolved.candidates.map((c) => c.patientId), listSpec: undefined, listComplete: true, rest: [] } : memory;
     }
     emit({ type: "stage", stage: "context" });
-    const execution = await executePlan(plan, { db: deps.db, knowledge: deps.knowledge, input, resolved, memory, asOf, signal });
+    const executed = await executePlan(plan, { db: deps.db, knowledge: deps.knowledge, input, resolved, memory, asOf, signal });
+    // The gate's sentence, said the way a person would; figures are checked to come back unchanged.
+    const execution = executed.kind === "fact" && executed.status === "completed" && !executed.proposal && !executed.navigation
+      ? { ...executed, lead: naturalLead(plan, executed.lead, `${input.conversationId}${input.text}`) } : executed;
     const { sentences, rest } = compose(execution, memory.listIds.length + input.text.length);
     if (execution.proposal) emit({ type: "proposal", ...execution.proposal });
     sentences.forEach((text, index) => say(text, execution.kind, index === 0 ? execution.sources : []));
