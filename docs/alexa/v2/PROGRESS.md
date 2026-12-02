@@ -28,6 +28,14 @@ Approved roadmap is in PLAN.md (Round 4). Phases: P1 stage trace, P3 time gramma
 Owner decisions pending: D1 migration for diagnosis/medication/last-visit filters; D2 optional local model arbiter; D3 re-chunking stays cancelled.
 Done so far: validator, domain-cue prior, follow-up deltas, natural wording, clarification, multi-clause (all v2, off by default).
 
+### Planner model on the dev i3 / 8 GB, 2026-12-02/03 (same 12 fresh questions, same 63 blind turns, validator in the loop)
+| Model | Fresh 12 intents | Blind intent right | Blind output kind right | Blind full plan agreement | Median / max per turn | Server RAM peak | Lowest free system RAM |
+|---|---|---|---|---|---|---|---|
+| Classifier + slots (before today's changes) | n/a | about 73 % | about 68 % | 23 of 63 (37 %) | under 1 s | n/a | n/a |
+| Qwen3-4B Q4_K_M | 11 / 12 | 51 / 63 (81 %) | 51 / 63 | 13 of 63 (21 %, subject errors; validator was not yet in the loop) | 30 s / 169 s | not measured (probe bug) | not measured |
+| Qwen3.5-2B (lmstudio Q4_K_M) | 8 / 12 | 19 / 63 (30 %) | 43 / 63 (68 %) | 2 of 63 | 32 s / 203 s | 1.4 GB | 0.55 GB of 8.05 GB |
+Qwen3.5-2B first printed only « GGGG » with the unsloth quantisation of the same name on runtime b11429 (no flag changed it); the lmstudio-community file works. Owner choice 2026-12-03: Qwen3.5-2B is the main model. Measured reading: as a free planner it is clearly weaker than Qwen3-4B and than the classifier, and the 8 GB PC runs with about 0.5 GB free while it works, so it is kept for the roles where a model adds value (optional arbiter on uncertain meaning, phrasing), not as the sole reader of the question. Nothing in production changed (v1 keeps MiniCPM; ALEXA_ENGINE stays off).
+
 ## Next
 T6 (voice), then T7. T4.11 and T4.12 are not done; v2 stays off by default.
 
