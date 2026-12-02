@@ -26,6 +26,11 @@ describe("alexa v2 follow-ups", () => {
   it("changes the status", async () => {
     expect((await ask("plutôt les confirmés", agenda))?.plan).toMatchObject({ status: ["confirmed"], period: "demain" });
   });
+  it("adds an aspect to the book topic, and lets a new subject start its own question", async () => {
+    const book: Plan = { intent: "book", subject: { ref: "none" }, book: { question_fr: "Conduite à tenir devant un sevrage en benzodiazépines", terms_en: [] } };
+    expect((await ask("et chez la personne âgée ?", book))?.plan).toMatchObject({ intent: "book", book: { question_fr: "et chez la personne âgée ?", follow_up: true } });
+    await expect(ask("les effets secondaires de la clozapine", book)).rejects.toThrow("embedding");
+  });
   it("does not take a question of its own for a follow-up", async () => {
     // These name their own domain or ask afresh: the classifier decides (it throws here, so the call must reach it).
     await expect(ask("combien de rendez-vous demain", agenda)).rejects.toThrow("embedding");

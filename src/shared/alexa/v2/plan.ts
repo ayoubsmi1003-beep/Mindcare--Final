@@ -28,7 +28,7 @@ export const planSchema = z.object({
   periodAxis: z.enum(["consultation", "created"]).optional(),
   compare: z.string().max(80).optional(),
   limit: z.number().int().min(1).max(20).optional(),
-  book: z.object({ question_fr: z.string().max(500), terms_en: z.array(z.string().max(60)).max(8) }).strict().optional(),
+  book: z.object({ question_fr: z.string().max(500), terms_en: z.array(z.string().max(60)).max(8), /** The question adds an aspect to the topic already under discussion. */ follow_up: z.boolean().optional() }).strict().optional(),
   action: z.object({ name: agentSchemas.prepare_action.shape.action, slots: z.record(z.string().max(40), z.string().max(1000)).optional() }).strict().optional(),
   target: agentSchemas.navigate.shape.target.optional(),
   clarify: z.string().max(200).optional(),
