@@ -129,7 +129,7 @@ export function planFor(label: RouteLabel, question: string, state: SlotState, a
   const t = fold(question);
   const subject = subjectOf(t, question, label, state);
   const periods = findPeriods(question, asOf);
-  const count = /\b(?:combien|nombre|effectif|total de)\b/u.test(t);
+  const count = /\b(?:combien|nombre|effectif|total)\b/u.test(t);
   const compare = /\bpar rapport\b|\bcompar\w*\b|\bcontre\b|\bversus\b|\bque (?:le|la|l')/u.test(t);
   const when: { period?: string; compare?: string } = {};
   if (periods[0]) when.period = periods[0];
