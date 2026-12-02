@@ -108,8 +108,8 @@ async function patients(plan: Plan, c: ExecuteContext): Promise<Execution> {
     return say((plan.metrics ?? ["active"]).map((m) => `${names[m] ?? m} : ${value.metrics[m] ?? 0}`).join(". ") + ".", { sources });
   }
   const noun = `${value.total} patient${value.total > 1 ? "s" : ""}`;
-  const lines = value.rows.map((r) => `${r.first_name} ${r.last_name}${r.outstanding_balance ? ` — ${r.outstanding_balance} DZD` : ""}`);
-  if (value.rows.length && value.total > value.rows.length) lines.push(patientListPageParagraph(1, value.rows.length, value.total, true));
+  const lines = plan.output === "count" ? [] : value.rows.map((r) => `${r.first_name} ${r.last_name}${r.outstanding_balance ? ` — ${r.outstanding_balance} DZD` : ""}`);
+  if (lines.length && value.total > value.rows.length) lines.push(patientListPageParagraph(1, value.rows.length, value.total, true));
   return say(value.total ? `${noun}.` : copy.noMatch, { lines, sources, empty: !value.total, listIds: value.rows.map((r) => r.id),
     listComplete: value.rows.length === value.total, ...(patientIds ? {} : { listSpec: scope }) });
 }

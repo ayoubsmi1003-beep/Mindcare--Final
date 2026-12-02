@@ -53,10 +53,13 @@ function ordinalOf(t: string): number | null {
   return index >= 0 ? index + 1 : Number.parseInt(word, 10) || null;
 }
 
-const NOT_NAMES = /^(?:alexa|bonjour|salut|merci|monsieur|madame|mademoiselle|mme|mr|docteur|patient|patiente|dossier)$/iu;
+const NOT_NAMES = /^(?:alexa|bonjour|salut|merci|monsieur|madame|mademoiselle|mme|mr|docteur|patient|patiente|dossier|jusqu'\p{L}+)$/iu;
+/** The capital that opens a sentence on a participle or a noun (« Délivrés », « Prescription ») is the sentence's own, not a surname. */
+const OPENING_WORD = /(?:é|ée|és|ées|ions?)$/iu;
 export function nameIn(question: string): string | undefined {
+  const first = question.trim().split(/[\s,;:?!.]+/u)[0];
   const runs = unknownNameRuns(question)
-    .map((run) => ({ ...run, words: run.words.filter((w) => !NOT_NAMES.test(w)) }))
+    .map((run) => ({ ...run, words: run.words.filter((w) => !NOT_NAMES.test(w) && !(w === first && OPENING_WORD.test(w))) }))
     .filter((run) => run.words.length && (run.words.length >= 2 || run.upper));
   return runs[0]?.words.join(" ");
 }

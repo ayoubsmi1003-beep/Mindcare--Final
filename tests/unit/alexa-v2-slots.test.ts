@@ -23,6 +23,10 @@ describe("alexa v2 slots", () => {
     expect(plan("finance", "Charges du mois par catégorie.").plan).toMatchObject({ finance: "composition" });
     expect(plan("appointments", "qui est le prochain rendez vous").plan).toMatchObject({ intent: "agenda", limit: 1 });
   });
+  it("does not take the capital that opens the sentence for a surname", () => {
+    expect(plan("documents", "Délivrés jusqu'ici, quels documents trouves-tu ?").plan.subject).toEqual({ ref: "none" });
+    expect(plan("documents", "Les ordonnances de Aicha Heddadj").plan.subject).toMatchObject({ ref: "named" });
+  });
   it("lists debtors, biggest first", () => {
     expect(plan("patients", "qui nous doit de l'argent").plan).toMatchObject({ sort: "outstanding_desc", filters: [{ field: "outstanding_balance", op: "gt", value: 0 }] });
   });
