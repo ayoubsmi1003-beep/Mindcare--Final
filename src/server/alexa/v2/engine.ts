@@ -24,6 +24,8 @@ export interface V2Dependencies {
   readonly asOf?: string;
 }
 
+const SAFE_FOR_MODEL: ReadonlySet<string> = new Set(["book", "general", "navigate", "app", "clarify"]);
+
 /** One v2 turn: plan, resolve, execute, say. Returns the memory the route stores with the answer. */
 export async function runAlexaV2(rawInput: TurnInput, deps: V2Dependencies, emit: (event: AlexaEvent) => void, signal: AbortSignal): Promise<Memory> {
   const asOf = deps.asOf ?? new Date().toISOString();
@@ -63,7 +65,10 @@ export async function runAlexaV2(rawInput: TurnInput, deps: V2Dependencies, emit
     let plan = routed?.sure ? routed.plan : null;
     if (!plan) {
       // The local model is only a second opinion; without it, or when it does not know, the two closest readings are offered.
+      // E1 exam: the model's plans for patient, record and finance turns gave 43 wrong-patient and 65 invented answers. It may only
+      // plan what holds no patient data; any other turn it plans is asked again (the two closest readings), never answered.
       plan = await planQuestion(input.text, state, signal, deps.infer).catch((error: unknown) => { if (signal.aborted) throw error; return null; });
+      if (plan && !SAFE_FOR_MODEL.has(plan.intent)) plan = null;
       if ((!plan || plan.intent === "clarify") && routed?.label && routed.alt && routed.label !== "unclear") {
         say(copy.chooseOne(copy.routeName[routed.label] ?? "", copy.routeName[routed.alt] ?? ""));
         done("needs_input");

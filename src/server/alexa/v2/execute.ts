@@ -128,7 +128,7 @@ async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
     // The gate needs a window: today for the practice, the year ahead for one patient's next appointment.
     if (!period) {
       const today = aujourdHuiCabinet(new Date(c.asOf));
-      period = patientId ? { from: c.asOf, to: new Date(Date.parse(c.asOf) + 364 * 86400000).toISOString() } : { from: `${today}T00:00:00+01:00`, to: `${ajouterJours(today, 1)}T00:00:00+01:00` };
+      period = patientId || plan.limit === 1 ? { from: c.asOf, to: new Date(Date.parse(c.asOf) + 364 * 86400000).toISOString() } : { from: `${today}T00:00:00+01:00`, to: `${ajouterJours(today, 1)}T00:00:00+01:00` };
     }
     if (status?.length) spec.statuses = status;
   } else if (status?.length) {
@@ -147,10 +147,13 @@ async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
   assertScope(value.rows, patientId ? [patientId] : undefined);
   const noun = { agenda: "rendez-vous", consultations: "consultation", documents: "document", finance: "paiement" }[domain];
   const plural = value.total > 1 && domain !== "agenda" ? "s" : "";
-  const lines = value.rows.map((r) => [r.label.trim(), r.at ? when(r.at) : null, labels[r.status] ?? null, r.amount !== null ? `${r.amount} DZD` : null].filter(Boolean).join(", "));
+  // « Le prochain » : one appointment, the earliest after now.
+  const shown = domain === "agenda" && plan.limit === 1 ? value.rows.filter((r) => !r.at || r.at >= c.asOf).slice(0, 1) : value.rows;
+  const lines = shown.map((r) => [r.label.trim(), r.at ? when(r.at) : null, labels[r.status] ?? null, r.amount !== null ? `${r.amount} DZD` : null].filter(Boolean).join(", "));
   const totals = domain === "finance" ? Object.entries(value.totals).map(([key, amount]) => `${labels[key] ?? key} : ${amount} DZD`).join(". ") : "";
-  return say(value.total ? `${value.total} ${noun}${plural}.${totals ? ` ${totals}.` : ""}` : `Aucun ${noun} sur cette recherche.`, {
-    lines: plan.output === "count" ? [] : lines, empty: !value.total,
+  const total = shown === value.rows ? value.total : shown.length;
+  return say(total ? `${total} ${noun}${plural}.${totals ? ` ${totals}.` : ""}` : `Aucun ${noun} sur cette recherche.`, {
+    lines: plan.output === "count" ? [] : lines, empty: !total,
     sources: [querySource("query_alexa_records"), ...(patientId ? [patientSource(patientId)] : [])],
     ...(patientId ? { patientId } : { listIds: value.rows.map((r) => r.patientId ?? ""), listComplete: value.rows.length === value.total }),
   });

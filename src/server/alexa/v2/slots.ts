@@ -152,7 +152,8 @@ export function planFor(label: RouteLabel, question: string, state: SlotState, a
     case "appointments": {
       const found = status([[/\bannul\w*/u, "cancelled"], [/\bmanqu\w*|\babsen\w*|pas (?:\w+ )?(?:venus?|presentee?s?)\b|\blapin\b/u, "no_show"],
         [/\bconfirme[es]?\b/u, "confirmed"], [/\barrivee?s?\b/u, "arrived"], [/\bdemande?s?\b|a confirmer|d'etre confirme/u, "requested"], [/\btermine[es]?\b|\bhonore[es]?\b/u, "completed"]]);
-      return done({ ...base, intent: "agenda", output, ...(found.length ? { status: /a confirmer|d'etre confirme/u.test(t) ? ["requested"] : found } : {}) });
+      const next = !count && /\bprochain\b|\bprochaine\b/u.test(t) && !/\bprochains\b/u.test(t);
+      return done({ ...base, intent: "agenda", output, ...(next ? { limit: 1 } : {}), ...(found.length ? { status: /a confirmer|d'etre confirme/u.test(t) ? ["requested"] : found } : {}) });
     }
     case "consultations": {
       const found = status([[/non[- ]signe\w*|sans signature|pas (?:encore )?signe\w*|a signer/u, "unsigned"], [/\bouverte?s?\b|\ben cours\b|non clotur\w*|pas (?:encore )?(?:cloture|termine)\w*/u, "open"], [/\bcloture[es]?\b|\btermine[es]?\b/u, "closed"]]);
@@ -176,7 +177,7 @@ export function planFor(label: RouteLabel, question: string, state: SlotState, a
       }, unreadWords(rest, periods, subject.name));
     }
     case "finance": {
-      const mode = /\bcharges?\b|\bdepenses?\b|\bloyer\b|\bfrais\b/u.test(t) ? "charges" as const : /repartition|composition/u.test(t) ? "composition" as const
+      const mode = /repartition|composition|categor/u.test(t) ? "composition" as const : /\bcharges?\b|\bdepenses?\b|\bloyer\b|\bfrais\b/u.test(t) ? "charges" as const
         : /evolution|tendance/u.test(t) ? "evolution" as const : /calendrier/u.test(t) ? "calendar" as const : /surveiller|attention/u.test(t) ? "attention" as const : "overview" as const;
       return done({ ...base, intent: "finance", finance: mode });
     }
