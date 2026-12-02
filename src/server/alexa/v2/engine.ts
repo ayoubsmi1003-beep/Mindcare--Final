@@ -10,7 +10,8 @@ import { withConsultationPatient } from "../consultation-context";
 import { localModelFailureCode } from "../local-model-protocol";
 import { asksForTheRest, compose } from "./answer";
 import { executePlan, type Execution } from "./execute";
-import { nextMemory, readMemory } from "./memory";
+import { emptyMemory, nextMemory, readMemory } from "./memory";
+import { splitClauses } from "./clauses";
 import { chooseReading } from "./clarify";
 import { naturalLead } from "./phrase";
 import { planQuestion, type PlannerInfer } from "./planner";
@@ -33,12 +34,31 @@ const SAFE_FOR_MODEL: ReadonlySet<string> = new Set(["book", "general", "navigat
 /** Practice-wide reads about nobody in particular: the model may plan them, the gate still answers them. */
 const PRACTICE_READS: ReadonlySet<string> = new Set(["agenda", "finance", "consultations", "documents"]);
 
-/** One v2 turn: plan, resolve, execute, say. Returns the memory the route stores with the answer. */
+/** One v2 turn. Several questions in one sentence are answered one after the other, each by its own audited read, and the answers are said together. */
 export async function runAlexaV2(rawInput: TurnInput, deps: V2Dependencies, emit: (event: AlexaEvent) => void, signal: AbortSignal): Promise<Memory> {
+  const clauses = splitClauses(rawInput.text);
+  if (clauses.length < 2) return runOne(rawInput, deps, emit, signal);
+  let carried: Memory | undefined, last: Extract<AlexaEvent, { type: "done" }> | undefined;
+  const statuses: AgentTerminal[] = [];
+  for (const text of clauses) {
+    carried = await runOne({ ...rawInput, text }, deps, (event) => {
+      if (event.type !== "done") { emit(event); return; }
+      last = event; if (event.status) statuses.push(event.status);
+    }, signal, carried);
+    if (signal.aborted) break;
+  }
+  const status: AgentTerminal = signal.aborted ? "cancelled" : statuses.every((s) => s === "completed") ? "completed"
+    : statuses.includes("needs_confirmation") ? "needs_confirmation" : statuses.includes("needs_input") ? "needs_input" : statuses.includes("failed") ? "failed" : "completed";
+  if (last) emit({ ...last, status, limited: status !== "completed" && status !== "needs_confirmation" });
+  return carried ?? emptyMemory;
+}
+
+/** One question: plan, resolve, execute, say. Returns the memory the route stores with the answer. */
+async function runOne(rawInput: TurnInput, deps: V2Dependencies, emit: (event: AlexaEvent) => void, signal: AbortSignal, carried?: Memory): Promise<Memory> {
   const asOf = deps.asOf ?? new Date().toISOString();
-  const stored = await deps.knowledge.rpc<unknown>("get_alexa_conversation_memory", { p_conversation_id: rawInput.conversationId });
+  const stored = carried ? null : await deps.knowledge.rpc<unknown>("get_alexa_conversation_memory", { p_conversation_id: rawInput.conversationId });
   // A question asked back lasts one turn: it is answered now or forgotten.
-  const { pending, ...memory } = readMemory(stored.error ? null : stored.data);
+  const { pending, ...memory } = carried ?? readMemory(stored && !stored.error ? stored.data : null);
   const say = (text: string, kind: Execution["kind"] = "fact", sources: Execution["sources"] = []) => emit({ type: "sentence", text, kind, sources: [...sources] });
   const done = (status: AgentTerminal, extra: Partial<Extract<AlexaEvent, { type: "done" }>> = {}) => emit({
     type: "done", patientId: null, patientScope: "preserve", sourceRevision: null, coverage: null,

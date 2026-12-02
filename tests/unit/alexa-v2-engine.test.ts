@@ -28,6 +28,13 @@ describe("alexa v2 engine", () => {
     expect(result.events.at(-1)).toMatchObject({ type: "done", status: "completed" });
     expect(result.memory.lastPlan?.period).toBe("demain");
   });
+  it("answers several questions in one sentence, one read each, and ends the turn once", async () => {
+    const empty = { total: 0, rows: [], totals: {}, complete: true, offset: 0 };
+    const result = await turn("combien de rendez-vous demain et quels rendez-vous sont annulés ?", null, '{"intent":"agenda","subject":{"ref":"none"},"period":"demain"}', empty);
+    expect(result.said).toHaveLength(2);
+    expect(result.events.filter((e) => e.type === "done")).toHaveLength(1);
+    expect(result.events.at(-1)).toMatchObject({ type: "done", status: "completed" });
+  });
   it("finishes the question it asked back from a short answer, without asking the model", async () => {
     const empty = { total: 0, rows: [], totals: {}, complete: true, offset: 0 };
     const stored = { listIds: [], lastPlan: null, pending: { question: "les annulés demain", labels: ["appointments", "payments"] } };
