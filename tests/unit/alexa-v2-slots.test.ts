@@ -13,6 +13,16 @@ describe("alexa v2 slots", () => {
     expect(p.filters).toEqual([{ field: "sex", op: "eq", value: "F" }, { field: "age", op: "gt", value: 60 }, { field: "phone", op: "missing", value: null }]);
     expect(unread).toEqual([]);
   });
+  it("reads a missing sex, charges by category and the next appointment", () => {
+    for (const q of ["Pour combien de patients le sexe n'est-il pas renseigné ?", "Dossiers sans sexe : total ?"]) {
+      const r = plan("patients", q);
+      expect(r.plan.filters).toEqual([{ field: "sex", op: "missing", value: null }]);
+      expect(r.plan).toMatchObject({ output: "count" });
+      expect(r.unread).toEqual([]);
+    }
+    expect(plan("finance", "Charges du mois par catégorie.").plan).toMatchObject({ finance: "composition" });
+    expect(plan("appointments", "qui est le prochain rendez vous").plan).toMatchObject({ intent: "agenda", limit: 1 });
+  });
   it("lists debtors, biggest first", () => {
     expect(plan("patients", "qui nous doit de l'argent").plan).toMatchObject({ sort: "outstanding_desc", filters: [{ field: "outstanding_balance", op: "gt", value: 0 }] });
   });
