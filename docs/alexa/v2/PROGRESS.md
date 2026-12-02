@@ -23,6 +23,11 @@ Reading: the 80 % gate is far away. Routing is not the main loss: most failures 
 Router: 37 of 43 unseen wordings (86 %); catalogue classifier 36 of 51, 19 of 19 when sure. v2 and ALEXA_MEANING stay OFF by default; v1 is unchanged.
 Owner changes of the same day: book cloning and re-indexing dropped (T5.2, T5.3 cancelled; improve retrieval on the existing index only); migration 238 no longer a delivery problem (fresh install on the doctor's PC).
 
+## Round 4 (2026-12-02): capability architecture
+Approved roadmap is in PLAN.md (Round 4). Phases: P1 stage trace, P3 time grammar, P2 capability registry, P4 entity recovery, P5 meaning-level candidates, P6 memory, P7 book retrieval, P8 phrasing, P9 gate.
+Owner decisions pending: D1 migration for diagnosis/medication/last-visit filters; D2 optional local model arbiter; D3 re-chunking stays cancelled.
+Done so far: validator, domain-cue prior, follow-up deltas, natural wording, clarification, multi-clause (all v2, off by default).
+
 ## Next
 T6 (voice), then T7. T4.11 and T4.12 are not done; v2 stays off by default.
 

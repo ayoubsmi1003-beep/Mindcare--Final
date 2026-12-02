@@ -40,6 +40,8 @@ export function validAlexaSources(value:unknown):value is AlexaSource[]{return s
 export type TurnOutcome = "answered" | "partial" | "clarification" | "confirmation" | "capability_unavailable" | "insufficient_evidence" | "permission_denied" | "tool_failed" | "model_unavailable" | "cancelled";
 export type AlexaEvent =
   | ({ type: "proposal" } & AlexaProposal)
+  /** Evaluation harness only (ALEXA_TRACE=1): how the turn was understood and read. Never sent otherwise. */
+  | { type: "trace"; data: Record<string, unknown> }
   | { type: "stage"; stage: "identity" | "context" | "knowledge" | "analysis" | "validation" }
   | { type: "sentence"; text: string; kind: "fact" | "inference" | "knowledge"; sources: AlexaSource[]; links?: import('./answer-links').AlexaAnswerLink[] }
   | { type: "done"; patientId: string | null; patientScope?: "preserve" | "replace"; sourceRevision: string | null; coverage: { requested: number; returned: number; complete: boolean; hasMore: boolean } | null; limited: boolean; status?: import("./agent").AgentTerminal; parts?: import("./agent").RequestPart[]; tokensIn?: number; tokensOut?: number; /** La réponse peut être lue à voix haute. */ speechAllowed?: boolean; /** La réponse porte une identité ou des données de patient (absent = oui). Sert au mode discret. */ porteIdentite?: boolean; persiste?: boolean; navigation?: AlexaNavigation; continuation?: { token: string; progress: { kind: "application" | "analysis" | "document" | "notes" | "calendar" | "timeline"; completedBatches: number; position: number } }; progress?: { completedBatches: number; complete: boolean }; outcome?: TurnOutcome; traceId?: string }

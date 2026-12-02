@@ -288,7 +288,7 @@ export function evaluer(tours, lignes, contexte) {
     return { id: tour.id, family: tour.family, categorie: tour.categorie, domain: tour.domain, type: tour.expect.type, tour: tour.turn,
       conversation: tour.conversation, ok, raison, mauvaisPatients: patients, inventes, naturel: defautsDeNaturel(ligne.reponse),
       reussi: ok === null ? null : ok && !patients.length && !inventes.length, classe: classe(tour), premiereMs: ligne.premierePhraseMs, ms: ligne.ms,
-      debut: plier(ligne.reponse).split(" ").slice(0, 4).join(" "), citations: verifierCitations(ligne, contexte.passages ?? new Map()) };
+      trace: (ligne.evenements ?? []).filter((e) => e.type === "trace").map((e) => e.data), debut: plier(ligne.reponse).split(" ").slice(0, 4).join(" "), citations: verifierCitations(ligne, contexte.passages ?? new Map()) };
   });
 }
 

@@ -28,6 +28,22 @@ describe("alexa v2 engine", () => {
     expect(result.events.at(-1)).toMatchObject({ type: "done", status: "completed" });
     expect(result.memory.lastPlan?.period).toBe("demain");
   });
+  it("emits a stage trace only for the evaluation harness, with plans reduced to their shape", async () => {
+    const empty = { total: 0, rows: [], totals: {}, complete: true, offset: 0 };
+    const plan = '{"intent":"patient","subject":{"ref":"named","name":"Nadir Belkacemi"},"section":"summary"}';
+    const off = await turn("le point sur Nadir Belkacemi", null, plan, empty);
+    expect(off.events.some((e) => e.type === "trace")).toBe(false);
+    process.env["ALEXA_TRACE"] = "1";
+    try {
+      const on = await turn("qui vient demain", null, '{"intent":"agenda","subject":{"ref":"none"},"period":"demain"}', empty);
+      const trace = on.events.find((e) => e.type === "trace");
+      expect(trace).toBeDefined();
+      expect(JSON.stringify(trace)).toContain("agenda");
+      const named = await turn("le point sur Nadir Belkacemi", null, plan, empty);
+      expect(JSON.stringify(named.events.find((e) => e.type === "trace"))).not.toContain("Belkacemi\"}");
+      expect(JSON.stringify(named.events.filter((e) => e.type === "trace"))).not.toMatch(/"name":"Nadir/u);
+    } finally { delete process.env["ALEXA_TRACE"]; }
+  });
   it("answers several questions in one sentence, one read each, and ends the turn once", async () => {
     const empty = { total: 0, rows: [], totals: {}, complete: true, offset: 0 };
     const result = await turn("combien de rendez-vous demain et quels rendez-vous sont annulés ?", null, '{"intent":"agenda","subject":{"ref":"none"},"period":"demain"}', empty);

@@ -1011,3 +1011,106 @@ Gathered by research subagents on 2026-11-29; the links were not re-opened by th
 - A 2–3B model writing a synthesis on this CPU: 35–55 s (E), hence extract + translate.
 - [Contextual retrieval](https://www.anthropic.com/engineering/contextual-retrieval): −35 % to −67 % retrieval failures (C, English). [kotaemon](https://github.com/Cinnamon/kotaemon) (Apache) and [open-notebook](https://github.com/lfnovo/open-notebook) (MIT): references for citations.
 - Likely main weakness today (E): e5 reads about 3 % of the longest passages.
+
+## Round 4 - capability architecture (owner approved 2026-12-02)
+
+## Context
+Alexa v2 (worktree `alexa-assistant-rework-18d0de`) answers 21 % of the 357 dev turns; v1 30 %. The owner wants Alexa to understand
+what the doctor *means* (any French/Algerian-French wording, follow-ups, combined requests), retrieve the *correct* data or book passage,
+remember the conversation, and answer naturally — on an i3 4th-gen / 8 GB dev PC and the cabinet's i7, local-only, with every gate, RLS,
+audit and confirmation preserved. This plan replaces « more labels / more regex / bigger model » with a **typed meaning → verified
+capability** architecture, built on the parts that already work. Step 0 copies this plan into `docs/alexa/v2/PLAN.md` (new section
+« Round 4 — capability architecture ») and `PROGRESS.md`; nothing else is written before owner approval.
+
+## 1. Findings (confirmed vs hypothesis)
+
+**Confirmed from code / measurement**
+- C1 Time reader is a closed phrase list with silent partial matches: `le mois d'avant`→this month, `à ce jour`→today, `avant ce mois`→this month; `jusqu'ici`, `depuis le début`, `il y a deux semaines` unread (probe of `v2/slots.ts findPeriods` + `v2/period.ts resolvePeriod`).
+- C2 Gates (`supabase/migrations/160_alexa_query_reads.sql`, `124`, `179`): agenda needs a window ≤ 366 d and hides cancelled by default; finance `collected` uses `collected_at`, `pending` uses `created_at`; « unpriced » (consultation without payment row) ≠ « pending payment »; `search_patients` filters only phone / identity_card / birth_date / sex / age / completed_consultations / outstanding_balance / no_completed_days|months / administrative_incomplete; 7 fixed metrics; **no diagnosis, medication, marital, city, address filter, no visit-frequency grouping, no cross-domain join**.
+- C3 v2 `bookTopic` is stored (`v2/memory.ts`, `engine.ts`) but **never read**; `terms_en` never used; v1 has no topic memory.
+- C4 Book page accuracy 45.5 % (`docs/alexa/v2/reports/baseline-v1.md:13`); e5 passages truncated to 128 tokens (`knowledge/embeddings-secondaires.ts:67`) while chunks reach ~17 k chars (PLAN RC8); reranker mmarco was measured worse (`recette-rerank-secondaire.json`).
+- C5 ASR: Whisper small with a fixed `initial_prompt` (`resources/voix/native-voice-worker.py:90-93`), no patient names; names right 33–36 %, drugs 18 % (synthetic, `measures/stt.md`). Parakeet chosen by rule, not integrated.
+- C6 Eval results carry no plan / gate spec per turn (`scripts/alexa-v2/eval/run.mjs:51-58,136`); v2 turn trace is mostly empty (`route.ts:98`).
+- C7 v1 already has strong reusable pieces: `shared/alexa/capabilities.ts` (intent → gate map), `patient-resolver.ts` (exact → archived → `soundAlikeNames`/`phoneticKey` Maghrebi phonetic key), `readers/gates.ts gateReader`, renderers in `application-reads.ts`, `practice-reads.ts`, `patient-safety-reads.ts`, `profile-answer.ts`, `knowledge-adapter.ts readKnowledge` (lexical + e5 + RRF), `consultation-context.ts` (verified page patient).
+- C8 Models on the i3: Qwen3-4B intent 81 %, output-kind 81 % on 63 blind turns, but subject invented on 34; median 30 s/turn; RAM not yet measured (probe bug). Qwen3.5-2B unusable on the bundled llama runtime (degenerate output). Classifier+slots before today's changes: intent ≈73 %, output ≈68 %, plan agreement 37 %.
+
+**Hypotheses (must be confirmed by Phase 1 traces)**
+- H1 Stage shares in `DIAGNOSIS.md §1` (assigned from answer shape, not traces).
+- H2 « unsigned » count gap (8 162 truth vs 8 332 read) is a definition mismatch.
+- H3 Most « croise » failures are capability absence, not understanding.
+- H4 Name/drug linking after ASR recovers more than ASR biasing.
+
+## 2. Architecture decision
+Compared: (a) classifier + TS slots (fast, safe, ceiling = fixed labels); (b) LLM planner (better recall, invents subjects/filters, 30 s/turn, RAM-heavy on 8 GB); (c) **typed Semantic Request + capability registry + deterministic resolvers, with the classifier and capability-card retrieval as candidate generators and an LLM only as an optional arbiter**. Choose **(c)**: correctness comes from the registry and resolvers (what can be answered, exactly how), understanding breadth from meaning-level candidates plus typed extractors, and the model never decides patients, filters or facts.
+
+```
+speech → [ASR + entity recovery] → text
+text + context → [clause split] → [candidates: classifier ∪ capability-card retrieval ∪ follow-up delta]
+  → [typed extractors: time grammar, entity linker, status/filter/output linkers] → Semantic Request
+  → [validator + capability resolver] → supported | unsupported(+nearest) | ambiguous(→ question)
+  → [executor = existing gate/v1 reader] → verified result → [grounded phrasing + figure check] → answer
+  → [memory: request, result summary, focus vs page patient, topic, evidence]
+```
+Semantic Request (new, `src/shared/alexa/v2/semantic-request.ts`): `{domain, operation (read|count|sum|exists|first|last|next|previous|compare|group|navigate|act|book), subject (page|focus|named|list|listItem|none), entities[], filters[], time {from,to,axis,open}, aggregation, output, contextRefs, confidence}`. The existing `Plan` stays as the executor input; an adapter converts Semantic Request → Plan, so nothing working is rewritten.
+
+## 3. Phases (in order; each ends with its gate)
+
+### P0 — Plan into docs (no code)
+Write this roadmap into `docs/alexa/v2/PLAN.md` / `PROGRESS.md`; record decisions D1–D3 as pending.
+
+### P1 — Stage trace and verified diagnosis (first, because everything else is measured with it)
+- Problem: failures are attributed by answer shape (C6, H1).
+- Solution: v2 emits, only when `ALEXA_TRACE=1` (harness), one `trace` SSE event: clauses, candidates (label, p, alt), Semantic Request/Plan, validator verdict, resolver outcome, capability id, gate name, gate spec (IDs only, no names), total/rows, lead. `run.mjs` stores it; `score.mjs` adds `stage` by comparing to a per-family **intended** record (domain, operation, output, time window, filters) written once for the **dev** set (`tests/eval/alexa-v2-555/familles.dev.json` sidecar `intentions.dev.json`; sealed untouched).
+- Files: `v2/engine.ts`, `scripts/alexa-v2/eval/run.mjs`, `score.mjs`, `turn-trace.ts` (reuse `noteTurnCode`).
+- Accept: 100 % of dev turns traced; a stage table replaces DIAGNOSIS §1 with H1 confirmed or corrected; trace never leaves the harness (unit test: no trace event without the flag; no name in trace).
+- Rollback: flag off.
+
+### P2 — Capability registry, resolver and honest « cannot do »
+- Problem: unsupported requests reach the nearest read and return unrelated data (C2, dev `vide` / `croise` / « mariées » → debtor list).
+- Solution: `src/server/alexa/v2/capabilities.ts` — one entry per verified read (reuse `shared/alexa/capabilities.ts`, v1 renderers, v2 `execute.ts` functions): domain, operations, subjects, supported filter fields, date axis and window limits, output kinds, executor function, French description, and an explicit unsupported list (C2). Resolver maps Semantic Request → capability or returns `unsupported{reason, nearest}` / `ambiguous{options}`. `validate.ts` (exists) runs first.
+- Business semantics fixed here: finance count/sum axis per state; « non payé » asks pending-payment vs unpriced-consultation; next/previous appointment build forward/backward windows; « à ce jour » = open range; agenda > 366 d split or asked; H2 investigated against the truth SQL before any change.
+- Accept: per-capability unit tests (fake gate) + clone-DB checks against the dev truth SQL; dev `vide`/`hors_perimetre` invented values = 0; unsupported answers name what is possible.
+- Rollback: registry is additive; old `executePlan` path kept behind it.
+
+### P3 — Time grammar
+- Problem: C1.
+- Solution: replace phrase list in `v2/period.ts` by a small structured parser: anchor (aujourd'hui, date, weekday, month, year), offset (dernier/prochain/d'avant/précédent/il y a N/dans N), unit, boundary (début/fin/milieu), direction (depuis, jusqu'à, avant, après, à ce jour, depuis le début), Sunday-start weeks, Africa/Algiers bounds. Unknown time words → ask; never partial.
+- Accept: table test ≥ 150 phrases (probe list + Algerian usages); no phrase resolves to a window that drops a word; existing slots tests green.
+
+### P4 — Entity recovery (names, drugs, diagnoses; text and speech)
+- Problem: C5, « les Chergui », ASR-garbled names.
+- Solution: v2 `resolve.ts` calls v1 `patient-resolver.ts resolvePatient` (exact → archived → phonetic) for every named subject, incl. bare surnames and plural « les X »; drug linker = `search_medications` + `medications.ts` + phonetic key; diagnosis lexicon from the existing diagnoses catalogue for **linking and answering « je ne peux pas filtrer par diagnostic »** until D1. ASR: pass today's and recent patient names + catalogue drug names as the Whisper `initial_prompt` per session (local), and run the same linker on the transcript; Parakeet integration (T6.5) only if the synthetic corpus shows names-right ≥ Whisper after linking.
+- Accept: synthetic corpus (360 clips, `.eval-out/voix`) names-right and drugs-right after linking reported before/after; v2 never picks a patient silently (ambiguous → choice list, existing).
+
+### P5 — Meaning-level understanding (candidates + typed extractors)
+- Problem: fixed labels, word lists (DIAGNOSIS §5.1–5.2).
+- Solution: (1) capability-card retrieval: e5 vectors of each capability's French description + compositionally generated paraphrases (templates × slot values, never campaign or blind text) → top-3 candidates, merged with the classifier's top-3 and the follow-up delta; (2) value linkers by embedding similarity to enum descriptions for status, output kind and filter fields, keeping today's word lists as fallbacks; (3) Algerian-French / Darija normalisation table as data (`chhal`, `wach`, `ghadwa`, `lbareh`, `dyal`, `rdv`…); (4) ambiguity = small margin or extractor conflict → `pending` question (exists); (5) optional arbiter: local LLM fills the Semantic Request only when candidates disagree, validated — off by default (D2).
+- Accept (blind, never tuned): plan agreement by meaning reported for known / new paraphrase / blind / combination / follow-up groups; intent ≥ 85 %, output kind ≥ 85 % on blind; subject invented = 0.
+
+### P6 — Conversation memory
+- Problem: context = last plan only.
+- Solution: extend `v2/memory.ts` (8 h same-day, migration 238 storage unchanged): `lastRequest`, `lastResult {capability, ids, total, period}`, `topicStack`, `bookTopic + evidenceIds`, corrections (« non, je voulais dire … » replaces the corrected slot), explicit subject switch; page patient vs focus patient stay separate (`resolve.ts` rules kept). « lesquels ? » after a count reuses the same request as a list.
+- Accept: dev follow-up turns ≥ 75 % (T4.12 criterion); blind follow-up group reported; no turn reads a patient other than page/focus/named.
+
+### P7 — Medical RAG (retrieval only; no re-chunk, no re-index — owner)
+- Problems: C3, C4.
+- Solution: (1) follow-ups use `bookTopic` + previous evidence to compose a fresh query (topic + new aspect), not the bare follow-up; (2) page accuracy without re-index: inside each retrieved parent chunk, locate the best-matching sentences (lexical overlap + e5 on ≤ 20 sentences) and cite the page marker nearest those sentences (`knowledge/pages.ts` markers); (3) use the planner/term table (`terminologie-bilingue.ts`) for FR→EN queries in v2 (`terms_en` filled deterministically); (4) multi-book diversity kept (`knowledge-adapter.ts:629-648`); (5) answers stay original passages + book + page; no generated medical text; knowledge memory never written to the corpus.
+- Accept: dev book turns: expected page cited ≥ 60 % (baseline 45.5 %); cited passage exists and matches 100 %; follow-up book turns ≥ 50 % (baseline 35 %).
+
+### P8 — Natural grounded answers
+- Extend `v2/phrase.ts` (figure check exists) to every capability: period words, patient name from the gate row, short lead + details, varied but stable wording; yes/no, single item, totals, comparisons; unsupported/ambiguous phrasing. No model phrasing by default.
+- Accept: score.mjs naturalness check green; invented values 0.
+
+### P9 — Evaluation gate (T4.11 → T4.12) and production readiness
+- Up to 6 dev iterations driven by P1 stage tables (fix the stage, never a sentence); blind check after each (report only).
+- Gate (unchanged, T4.12): dev ≥ max(80 %, v1 + 15), wrong-patient 0, invented 0, follow-ups ≥ 75 %; then **one** sealed run.
+- Production readiness: all of the above, typecheck + unit suite green, `pnpm build:desktop` + verifier green, fresh-install guide for the doctor PC, `ALEXA_ENGINE` default flipped **only** with owner approval after the gate.
+
+## 4. Owner decisions (genuine)
+- D1 New migration (next number, `search_patients` v-next) adding diagnosis / medication / last-visit filters and visit-frequency grouping — needed for « croise » questions; without it Alexa says it cannot.
+- D2 Ship a local LLM arbiter (Qwen3-4B, 2.5 GB, ~30 s/turn on the i3) as optional « deep mode », after RAM is measured on the 8 GB PC — or no model in the understanding path.
+- D3 Confirm re-chunking stays cancelled (page accuracy ceiling accepted) — P7 works without it.
+
+## 5. Verification (per phase and final)
+`pnpm exec tsc --noEmit -p .`; `pnpm vitest run alexa-v2`; `MINDCARE_BLIND=1 pnpm vitest run alexa-v2-blind`; dev exam with traces:
+`node --env-file=.env scripts/alexa-v2/eval/run.mjs --set dev --engine v2 --label <x> --dist .eval-out/dist-v3/resources` (prepared copy) then `score.mjs --set dev --label <x>` → stage table, wrong-patient, invented, follow-ups, book page accuracy; synthetic voice corpus for P4. Security: preflight skill before every commit touching gates/memory; no write path changes.

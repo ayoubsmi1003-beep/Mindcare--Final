@@ -19,6 +19,7 @@ import { routePlan, type Embed } from "./router";
 import { resolvePlan, type Memory } from "./resolve";
 import { planFor } from "./slots";
 import { validatePlan } from "./validate";
+import type { Plan } from "@/shared/alexa/v2/plan";
 
 export interface V2Dependencies {
   readonly actor: string;
@@ -60,10 +61,13 @@ async function runOne(rawInput: TurnInput, deps: V2Dependencies, emit: (event: A
   // A question asked back lasts one turn: it is answered now or forgotten.
   const { pending, ...memory } = carried ?? readMemory(stored && !stored.error ? stored.data : null);
   const say = (text: string, kind: Execution["kind"] = "fact", sources: Execution["sources"] = []) => emit({ type: "sentence", text, kind, sources: [...sources] });
-  const done = (status: AgentTerminal, extra: Partial<Extract<AlexaEvent, { type: "done" }>> = {}) => emit({
+  // Evaluation harness only: which stage said what. Plans are reduced to their shape (no names, no query text).
+  const trace: Record<string, unknown> = { q: rawInput.text };
+  const shape = (p: Plan) => ({ ...p, subject: { ref: p.subject.ref }, query: p.query ? "[text]" : undefined, book: p.book ? "[text]" : undefined, action: p.action ? { name: p.action.name } : undefined });
+  const done = (status: AgentTerminal, extra: Partial<Extract<AlexaEvent, { type: "done" }>> = {}) => (process.env["ALEXA_TRACE"] === "1" ? emit({ type: "trace", data: { ...trace, status } }) : undefined, emit({
     type: "done", patientId: null, patientScope: "preserve", sourceRevision: null, coverage: null,
     limited: status !== "completed" && status !== "needs_confirmation", status, speechAllowed: true, ...extra,
-  });
+  }));
 
   if (asksForTheRest(rawInput.text)) {
     const rest = memory.restPage === (rawInput.appContext.patientId ?? "") ? memory.rest ?? [] : [];
@@ -93,6 +97,7 @@ async function runOne(rawInput: TurnInput, deps: V2Dependencies, emit: (event: A
     // The classifier reads the question in a fraction of a second; the local model is asked only when it is unsure.
     const routed = picked ? { plan: planFor(picked, input.text, state, asOf).plan, sure: true } as const : await routePlan(input.text, state, asOf, deps.embed).catch(() => null);
     let plan = routed?.sure ? routed.plan : null;
+    trace["route"] = { source: picked ? "pending-choice" : routed?.sure ? (routed.p === undefined ? "follow-up" : "classifier") : routed ? "unsure" : "no-classifier", ...(routed && "label" in routed ? { label: routed.label, alt: routed.alt, p: routed.p } : {}) };
     if (!plan) {
       // The local model is only a second opinion; without it, or when it does not know, the two closest readings are offered.
       // E1 exam: the model's plans for patient, record and finance turns gave 43 wrong-patient and 65 invented answers. It may only
@@ -100,6 +105,7 @@ async function runOne(rawInput: TurnInput, deps: V2Dependencies, emit: (event: A
       plan = await planQuestion(input.text, state, signal, deps.infer).catch((error: unknown) => { if (signal.aborted) throw error; return null; });
       if (plan && !SAFE_FOR_MODEL.has(plan.intent) && !(PRACTICE_READS.has(plan.intent) && plan.subject.ref === "none" && !plan.filters?.length)) plan = null;
       if ((!plan || plan.intent === "clarify") && routed && "label" in routed && routed.label && routed.alt && routed.label !== "unclear") {
+        trace["verdict"] = "two-readings";
         say(copy.chooseOne(copy.routeName[routed.label] ?? "", copy.routeName[routed.alt] ?? ""));
         done("needs_input");
         return { ...memory, pending: { question: input.text, labels: [routed.label, routed.alt] } };
@@ -109,11 +115,13 @@ async function runOne(rawInput: TurnInput, deps: V2Dependencies, emit: (event: A
     // Whoever wrote the plan, the same deterministic gate checks it before anything is read.
     const checked = validatePlan(plan, { pagePatient: !!pagePatientId, focusPatient: !!memory.focusPatientId, listSize: memory.listIds.length }, input.text);
     if (!checked.ok) {
+      trace["verdict"] = `validator:${checked.reason}`;
       say(checked.reason === "no-patient" ? copy.whichPatient : copy.rephrase);
       done("needs_input");
       return memory;
     }
     plan = checked.plan;
+    trace["plan"] = shape(plan);
     const resolved = await resolvePlan(deps.db, plan, { question: input.text, pagePatientId, memory, asOf, signal });
     if (!resolved.ok) {
       say(resolved.ask);
@@ -121,11 +129,13 @@ async function runOne(rawInput: TurnInput, deps: V2Dependencies, emit: (event: A
       // Offered names become the current list, so « le deuxième » picks one.
       return resolved.candidates ? { ...memory, listIds: resolved.candidates.map((c) => c.patientId), listSpec: undefined, listComplete: true, rest: [] } : memory;
     }
+    trace["resolution"] = { patient: !!resolved.patientId, patients: resolved.patientIds?.length, period: resolved.period, compare: resolved.compare };
     emit({ type: "stage", stage: "context" });
     const executed = await executePlan(plan, { db: deps.db, knowledge: deps.knowledge, input, resolved, memory, asOf, signal });
     // The gate's sentence, said the way a person would; figures are checked to come back unchanged.
     const execution = executed.kind === "fact" && executed.status === "completed" && !executed.proposal && !executed.navigation
       ? { ...executed, lead: naturalLead(plan, executed.lead, `${input.conversationId}${input.text}`) } : executed;
+    trace["execution"] = { status: execution.status, kind: execution.kind, empty: !!execution.empty, lines: execution.lines.length, gates: execution.sources.filter((s) => s.type === "query").map((s) => s.label) };
     const { sentences, rest } = compose(execution, memory.listIds.length + input.text.length);
     if (execution.proposal) emit({ type: "proposal", ...execution.proposal });
     sentences.forEach((text, index) => say(text, execution.kind, index === 0 ? execution.sources : []));

@@ -103,7 +103,7 @@ async function main(args) {
   let serveur = null, url = urlDev, cookie = "";
   const demarrer = async () => {
     if (cible === "harness") {
-      serveur = await demarrerServeurPaquet({ dist, db, priority, port: Number(option("--port", "3140")), variables: { ALEXA_ENGINE: moteur, ...(option("--meaning", "") ? { ALEXA_MEANING: option("--meaning", "") } : {}) } });
+      serveur = await demarrerServeurPaquet({ dist, db, priority, port: Number(option("--port", "3140")), variables: { ALEXA_ENGINE: moteur, ALEXA_TRACE: "1", ...(option("--meaning", "") ? { ALEXA_MEANING: option("--meaning", "") } : {}) } });
       url = serveur.url;
     }
     // La connexion pose un mot de passe neuf sur le CLONE : un serveur branché ailleurs la refuse.
