@@ -128,7 +128,7 @@ async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
     // The gate needs a window: today for the practice, the year ahead for one patient's next appointment.
     if (!period) {
       const today = aujourdHuiCabinet(new Date(c.asOf));
-      period = patientId || plan.limit === 1 ? { from: c.asOf, to: new Date(Date.parse(c.asOf) + 364 * 86400000).toISOString() } : { from: `${today}T00:00:00+01:00`, to: `${ajouterJours(today, 1)}T00:00:00+01:00` };
+      period = patientId || plan.output === "detail" ? { from: c.asOf, to: new Date(Date.parse(c.asOf) + 364 * 86400000).toISOString() } : { from: `${today}T00:00:00+01:00`, to: `${ajouterJours(today, 1)}T00:00:00+01:00` };
     }
     if (status?.length) spec.statuses = status;
   } else if (status?.length) {
@@ -147,8 +147,10 @@ async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
   assertScope(value.rows, patientId ? [patientId] : undefined);
   const noun = { agenda: "rendez-vous", consultations: "consultation", documents: "document", finance: "paiement" }[domain];
   const plural = value.total > 1 && domain !== "agenda" ? "s" : "";
-  // « Le prochain » : one appointment, the earliest after now.
-  const shown = domain === "agenda" && plan.limit === 1 ? value.rows.filter((r) => !r.at || r.at >= c.asOf).slice(0, 1) : value.rows;
+  // « Le prochain / le dernier » : one item. An appointment is the earliest from now; anything else is the latest in the window.
+  const shown = plan.output !== "detail" ? value.rows
+    : domain === "agenda" ? value.rows.filter((r) => !r.at || r.at >= c.asOf).slice(0, 1)
+      : [...value.rows].sort((a, b) => (b.at ?? "").localeCompare(a.at ?? "")).slice(0, 1);
   const lines = shown.map((r) => [r.label.trim(), r.at ? when(r.at) : null, labels[r.status] ?? null, r.amount !== null ? `${r.amount} DZD` : null].filter(Boolean).join(", "));
   const totals = domain === "finance" ? Object.entries(value.totals).map(([key, amount]) => `${labels[key] ?? key} : ${amount} DZD`).join(". ") : "";
   const total = shown === value.rows ? value.total : shown.length;
@@ -262,7 +264,14 @@ async function action(c: ExecuteContext): Promise<Execution> {
   return ask(prepared.message ?? agentCopy.fr.missing);
 }
 
+/** « Y a-t-il… » : the read is made as usual and answered oui / non with its own count; the lines are not read out. */
 export async function executePlan(plan: Plan, c: ExecuteContext): Promise<Execution> {
+  const done = await executeRead(plan, c);
+  if (plan.output !== "yesno" || done.status !== "completed" || done.proposal || done.navigation) return done;
+  return { ...done, lead: `${done.empty ? "Non" : "Oui"}. ${done.lead}`, lines: [] };
+}
+
+async function executeRead(plan: Plan, c: ExecuteContext): Promise<Execution> {
   c.signal.throwIfAborted();
   switch (plan.intent) {
     case "patients": return patients(plan, c);

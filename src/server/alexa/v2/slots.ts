@@ -151,13 +151,17 @@ export function planFor(label: RouteLabel, question: string, state: SlotState, a
     return done({ ...base, intent: "app", view, ...(drug ? { query: drug } : {}) });
   }
   const status = (pairs: readonly (readonly [RegExp, NonNullable<Plan["status"]>[number]])[]) => pairs.filter(([p]) => p.test(t)).map(([, s]) => s);
-  const output = count ? "count" as const : "list" as const;
+  // What shape of answer the sentence asks for. A question that asks whether something exists is answered yes or no; one that asks for « le prochain / le dernier »
+  // is answered with one item; a count is a number; a sum of money is a total.
+  const asksList = /\bliste\w*|\bquels?\b|\bquelles?\b|\bmontre\w*|\bdonne\w*|\baffiche\w*|\bqui\b|\bles\b/u.test(t);
+  const yesNo = !count && !asksList && /\by a[- ]?t[- ]?il\b|\bya til\b|\best[- ]ce (?:que|qu')|\bai[- ]je (?:des|un|une|encore|deja)\b|\bexiste[- ]t[- ]il\b|\bil y a (?:des|un|une)\b/u.test(t);
+  const single = !count && !yesNo && /\b(?:le|la|mon|ma) (?:prochain|prochaine|dernier|derniere|plus recent\w*)\b/u.test(t);
+  const output = yesNo ? "yesno" as const : single ? "detail" as const : count ? "count" as const : "list" as const;
   switch (label) {
     case "appointments": {
       const found = status([[/\bannul\w*/u, "cancelled"], [/\bmanqu\w*|\babsen\w*|pas (?:\w+ )?(?:venus?|presentee?s?)\b|\blapin\b/u, "no_show"],
         [/\bconfirme[es]?\b/u, "confirmed"], [/\barrivee?s?\b/u, "arrived"], [/\bdemande?s?\b|a confirmer|d'etre confirme/u, "requested"], [/\btermine[es]?\b|\bhonore[es]?\b/u, "completed"]]);
-      const next = !count && /\bprochain\b|\bprochaine\b/u.test(t) && !/\bprochains\b/u.test(t);
-      return done({ ...base, intent: "agenda", output, ...(next ? { limit: 1 } : {}), ...(found.length ? { status: /a confirmer|d'etre confirme/u.test(t) ? ["requested"] : found } : {}) });
+      return done({ ...base, intent: "agenda", output, ...(found.length ? { status: /a confirmer|d'etre confirme/u.test(t) ? ["requested"] : found } : {}) });
     }
     case "consultations": {
       const found = status([[/non[- ]signe\w*|sans signature|pas (?:encore )?signe\w*|a signer/u, "unsigned"], [/\bouverte?s?\b|\ben cours\b|non clotur\w*|pas (?:encore )?(?:cloture|termine)\w*/u, "open"], [/\bcloture[es]?\b|\btermine[es]?\b/u, "closed"]]);
@@ -183,7 +187,8 @@ export function planFor(label: RouteLabel, question: string, state: SlotState, a
     case "finance": {
       const mode = /repartition|composition|categor/u.test(t) ? "composition" as const : /\bcharges?\b|\bdepenses?\b|\bloyer\b|\bfrais\b/u.test(t) ? "charges" as const
         : /evolution|tendance/u.test(t) ? "evolution" as const : /calendrier/u.test(t) ? "calendar" as const : /surveiller|attention/u.test(t) ? "attention" as const : "overview" as const;
-      return done({ ...base, intent: "finance", finance: mode });
+      const sum = /\btotal\b|\bmontants?\b|\bsomme\b|\bchiffre d'affaires\b|\brecettes?\b|\bencaisse\w*|\bcombien\b.*\b(?:gagne|rentre|touche|fait)\b/u.test(t);
+      return done({ ...base, intent: "finance", finance: mode, ...(sum ? { output: "totals" as const } : {}) });
     }
     case "payments": {
       const found = status([[/en attente|pas (?:encore )?(?:regle|paye)\w*|n'a pas|non paye\w*|en suspens/u, "pending"], [/\bencaisse\w*|\bregles?\b|\bpayes?\b/u, "collected"], [/\bannule\w*/u, "voided"]]);

@@ -20,6 +20,19 @@ describe("alexa v2 executor", () => {
     const plan: Plan = { intent: "agenda", subject: { ref: "focus" } };
     await expect(executePlan(plan, context({ total: 1, rows: [row], totals: {}, complete: true, offset: 0 }, { ok: true, patientId: mine }))).rejects.toThrow("malformed");
   });
+  it("answers oui or non with the gate's own count, and one item for « le dernier »", async () => {
+    const row = (at: string) => ({ id: mine, patientId: mine, label: "Consultation", at, status: "closed", amount: null });
+    const data = { total: 2, rows: [row("2026-11-02T09:00:00Z"), row("2026-11-20T09:00:00Z")], totals: {}, complete: true, offset: 0 };
+    const yes = await executePlan({ intent: "consultations", subject: { ref: "none" }, output: "yesno" }, context(data));
+    expect(yes.lead).toMatch(/^Oui\. 2 consultations/u);
+    expect(yes.lines).toEqual([]);
+    const none = await executePlan({ intent: "consultations", subject: { ref: "none" }, output: "yesno" }, context({ ...data, total: 0, rows: [] }));
+    expect(none.lead).toMatch(/^Non\./u);
+    const last = await executePlan({ intent: "consultations", subject: { ref: "none" }, output: "detail" }, context(data));
+    expect(last.lead).toMatch(/^1 consultation/u);
+    expect(last.lines).toHaveLength(1);
+    expect(last.lines[0]).toContain("20 novembre");
+  });
   it("keeps the earlier conditions for « parmi eux »", async () => {
     const memory: ExecuteContext["memory"] = { listIds: [mine], lastPlan: null, listSpec: { population: "active", query: "x", filters: [{ field: "sex", op: "eq", value: "F" }] } };
     await executePlan({ intent: "patients", subject: { ref: "list" }, filters: [{ field: "age", op: "gt", value: 40 }] }, context(noPatients, { ok: true, patientIds: [mine] }, memory));

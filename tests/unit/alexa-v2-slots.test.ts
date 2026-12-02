@@ -21,11 +21,19 @@ describe("alexa v2 slots", () => {
       expect(r.unread).toEqual([]);
     }
     expect(plan("finance", "Charges du mois par catégorie.").plan).toMatchObject({ finance: "composition" });
-    expect(plan("appointments", "qui est le prochain rendez vous").plan).toMatchObject({ intent: "agenda", limit: 1 });
+    expect(plan("appointments", "qui est le prochain rendez vous").plan).toMatchObject({ intent: "agenda", output: "detail" });
   });
   it("does not take the capital that opens the sentence for a surname", () => {
     expect(plan("documents", "Délivrés jusqu'ici, quels documents trouves-tu ?").plan.subject).toEqual({ ref: "none" });
     expect(plan("documents", "Les ordonnances de Aicha Heddadj").plan.subject).toMatchObject({ ref: "named" });
+  });
+  it("reads the shape of the answer asked for: yes/no, one item, a count, a sum", () => {
+    expect(plan("appointments", "y a-t-il des rendez-vous annulés demain").plan).toMatchObject({ output: "yesno" });
+    expect(plan("appointments", "montre-moi les rendez-vous annulés demain").plan).toMatchObject({ output: "list" });
+    expect(plan("appointments", "c'est quand le prochain rendez-vous").plan).toMatchObject({ output: "detail" });
+    expect(plan("consultations", "la dernière consultation clôturée").plan).toMatchObject({ output: "detail" });
+    expect(plan("appointments", "combien de rendez-vous demain").plan).toMatchObject({ output: "count" });
+    expect(plan("finance", "quel est le montant total encaissé ce mois").plan).toMatchObject({ output: "totals" });
   });
   it("lists debtors, biggest first", () => {
     expect(plan("patients", "qui nous doit de l'argent").plan).toMatchObject({ sort: "outstanding_desc", filters: [{ field: "outstanding_balance", op: "gt", value: 0 }] });
