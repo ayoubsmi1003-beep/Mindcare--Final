@@ -12,6 +12,7 @@ import { asksForTheRest, compose } from "./answer";
 import { executePlan, type Execution } from "./execute";
 import { emptyMemory, nextMemory, readMemory } from "./memory";
 import { splitClauses } from "./clauses";
+import { unsupportedFor } from "./capabilities";
 import { chooseReading } from "./clarify";
 import { naturalLead } from "./phrase";
 import { planQuestion, type PlannerInfer } from "./planner";
@@ -122,6 +123,14 @@ async function runOne(rawInput: TurnInput, deps: V2Dependencies, emit: (event: A
     }
     plan = checked.plan;
     trace["plan"] = shape(plan);
+    // A condition no audited read can apply is said, never dropped and never answered by the nearest read.
+    const gap = unsupportedFor(plan, input.text);
+    if (gap) {
+      trace["verdict"] = `unsupported:${gap.attribute}`;
+      say(copy.cannotFilter(gap.attribute, gap.alternative));
+      done("completed", { outcome: "capability_unavailable" });
+      return memory;
+    }
     const resolved = await resolvePlan(deps.db, plan, { question: input.text, pagePatientId, memory, asOf, signal });
     if (!resolved.ok) {
       say(resolved.ask);
