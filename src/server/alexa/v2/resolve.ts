@@ -24,6 +24,8 @@ export interface Memory {
   readonly bookTopic?: string | undefined;
   /** Lines not said yet, for « la suite ». */
   readonly rest?: readonly string[] | undefined;
+  /** The question asked back (« A ou B ? »), so the doctor's short answer finishes it. */
+  readonly pending?: { readonly question: string; readonly labels: readonly [string, string] } | undefined;
 }
 export interface Choice { readonly patientId: string; readonly label: string }
 export type Resolution =

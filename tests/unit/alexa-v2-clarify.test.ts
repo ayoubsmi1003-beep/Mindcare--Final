@@ -1,0 +1,20 @@
+import { describe, expect, it } from "vitest";
+import { chooseReading } from "@/server/alexa/v2/clarify";
+
+const pending = { question: "les annulés demain", labels: ["appointments", "payments"] } as const;
+
+describe("alexa v2 question asked back", () => {
+  it("takes « le premier » and « le second »", () => {
+    expect(chooseReading("le premier", pending)).toBe("appointments");
+    expect(chooseReading("Le second s'il vous plaît", pending)).toBe("payments");
+    expect(chooseReading("la deuxième", pending)).toBe("payments");
+  });
+  it("takes an answer that repeats the words of one option", () => {
+    expect(chooseReading("les rendez-vous", pending)).toBe("appointments");
+    expect(chooseReading("plutôt les paiements", pending)).toBe("payments");
+  });
+  it("treats anything else as a new question", () => {
+    expect(chooseReading("combien de patients avons-nous cette année dans le cabinet", pending)).toBeNull();
+    expect(chooseReading("merci", pending)).toBeNull();
+  });
+});

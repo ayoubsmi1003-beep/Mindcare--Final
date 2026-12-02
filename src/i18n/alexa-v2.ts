@@ -13,7 +13,7 @@ export const alexaV2Copy = {
   noMore: "Je vous ai tout dit.",
   rephrase: "Je n’ai pas compris. Pouvez-vous le redire autrement ?",
   /** Two closest readings, once per turn. */
-  chooseOne: (a: string, b: string) => `Voulez-vous ${a}, ou ${b} ?`,
+  chooseOne: (a: string, b: string) => `Voulez-vous ${a}, ou ${b} ? Dites « le premier » ou « le second ».`,
   routeName: {
     patient_summary: "le résumé du dossier", patient_treatments: "le traitement en cours", patient_medtimeline: "l’historique des traitements",
     patient_diagnoses: "les diagnostics", patient_history: "les dernières consultations du patient", patient_current: "la consultation en cours",

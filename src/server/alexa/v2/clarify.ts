@@ -1,0 +1,24 @@
+import { alexaV2Copy as copy } from "@/i18n/alexa-v2";
+import type { RouteLabel } from "@/i18n/alexa-routes";
+import { fold } from "./slots";
+
+/** A question Alexa asked back (« A ou B ? »): the doctor's short answer finishes the original request. */
+export interface Pending { readonly question: string; readonly labels: readonly [RouteLabel, RouteLabel] }
+
+const FIRST = /\bpremi\w+|\b1\b|\bcelui[- ]ci\b|\bla premiere\b/u;
+const SECOND = /\bsecond\w*|\bdeuxi\w+|\b2\b|\bl'autre\b|\bcelui[- ]la\b/u;
+const SMALL = new Set("les des une aux pour dans avec sans leur leurs mon mes qui que quoi cette cet ces tout toute".split(" "));
+const words = (text: string) => fold(text).split(/[^a-z0-9]+/u).filter((w) => w.length > 3 && !SMALL.has(w));
+
+/** Which of the two readings the answer picks, or null when it is something else (a new question). */
+export function chooseReading(reply: string, pending: Pending): RouteLabel | null {
+  const t = fold(reply);
+  if (t.split(" ").length > 8) return null;
+  if (FIRST.test(t) && !SECOND.test(t)) return pending.labels[0];
+  if (SECOND.test(t) && !FIRST.test(t)) return pending.labels[1];
+  // The answer may simply repeat the words of one option (« les rendez-vous », « les paiements »).
+  const said = new Set(words(reply));
+  const score = (label: RouteLabel) => words(copy.routeName[label] ?? "").filter((w) => said.has(w)).length;
+  const [a, b] = [score(pending.labels[0]), score(pending.labels[1])];
+  return a > b ? pending.labels[0] : b > a ? pending.labels[1] : null;
+}

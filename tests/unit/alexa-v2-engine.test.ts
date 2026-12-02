@@ -28,6 +28,14 @@ describe("alexa v2 engine", () => {
     expect(result.events.at(-1)).toMatchObject({ type: "done", status: "completed" });
     expect(result.memory.lastPlan?.period).toBe("demain");
   });
+  it("finishes the question it asked back from a short answer, without asking the model", async () => {
+    const empty = { total: 0, rows: [], totals: {}, complete: true, offset: 0 };
+    const stored = { listIds: [], lastPlan: null, pending: { question: "les annulés demain", labels: ["appointments", "payments"] } };
+    const result = await turn("le premier", stored, "{}", empty);
+    expect(result.planned).toHaveLength(0);
+    expect(result.said.join(" ")).toMatch(/aucun rendez-vous/iu);
+    expect(result.memory.pending).toBeUndefined();
+  });
   it("gives the rest of a long answer without asking the model", async () => {
     const result = await turn("la suite", { listIds: [], lastPlan: null, rest: ["quatrième", "cinquième"], restPage: "" }, "{}", null);
     expect(result.said).toEqual(["quatrième", "cinquième"]);

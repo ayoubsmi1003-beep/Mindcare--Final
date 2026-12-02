@@ -11,10 +11,12 @@ import { localModelFailureCode } from "../local-model-protocol";
 import { asksForTheRest, compose } from "./answer";
 import { executePlan, type Execution } from "./execute";
 import { nextMemory, readMemory } from "./memory";
+import { chooseReading } from "./clarify";
 import { naturalLead } from "./phrase";
 import { planQuestion, type PlannerInfer } from "./planner";
 import { routePlan, type Embed } from "./router";
 import { resolvePlan, type Memory } from "./resolve";
+import { planFor } from "./slots";
 import { validatePlan } from "./validate";
 
 export interface V2Dependencies {
@@ -35,7 +37,8 @@ const PRACTICE_READS: ReadonlySet<string> = new Set(["agenda", "finance", "consu
 export async function runAlexaV2(rawInput: TurnInput, deps: V2Dependencies, emit: (event: AlexaEvent) => void, signal: AbortSignal): Promise<Memory> {
   const asOf = deps.asOf ?? new Date().toISOString();
   const stored = await deps.knowledge.rpc<unknown>("get_alexa_conversation_memory", { p_conversation_id: rawInput.conversationId });
-  const memory = readMemory(stored.error ? null : stored.data);
+  // A question asked back lasts one turn: it is answered now or forgotten.
+  const { pending, ...memory } = readMemory(stored.error ? null : stored.data);
   const say = (text: string, kind: Execution["kind"] = "fact", sources: Execution["sources"] = []) => emit({ type: "sentence", text, kind, sources: [...sources] });
   const done = (status: AgentTerminal, extra: Partial<Extract<AlexaEvent, { type: "done" }>> = {}) => emit({
     type: "done", patientId: null, patientScope: "preserve", sourceRevision: null, coverage: null,
@@ -51,7 +54,9 @@ export async function runAlexaV2(rawInput: TurnInput, deps: V2Dependencies, emit
 
   const parsed = turnInput.parse(rawInput);
   // A consultation open on screen fixes whom « ce patient » means, and a stale patient id cannot override it.
-  const { input } = await withConsultationPatient(parsed, deps.db, signal, deps.actor);
+  const { input: seen } = await withConsultationPatient(parsed, deps.db, signal, deps.actor);
+  const picked = pending ? chooseReading(seen.text, { question: pending.question, labels: pending.labels as never }) : null;
+  const input = picked && pending ? { ...seen, text: pending.question } : seen;
   const pagePatientId = input.appContext.patientId ?? undefined;
   if (understandTurn(input.text, { selected: !!(pagePatientId ?? memory.focusPatientId) }).subject === "third_party") {
     say(alexaIdentityCopy.thirdParty);
@@ -66,7 +71,7 @@ export async function runAlexaV2(rawInput: TurnInput, deps: V2Dependencies, emit
       listSize: memory.listIds.length, lastPlan: memory.lastPlan,
     };
     // The classifier reads the question in a fraction of a second; the local model is asked only when it is unsure.
-    const routed = await routePlan(input.text, state, asOf, deps.embed).catch(() => null);
+    const routed = picked ? { plan: planFor(picked, input.text, state, asOf).plan, sure: true } as const : await routePlan(input.text, state, asOf, deps.embed).catch(() => null);
     let plan = routed?.sure ? routed.plan : null;
     if (!plan) {
       // The local model is only a second opinion; without it, or when it does not know, the two closest readings are offered.
@@ -74,10 +79,10 @@ export async function runAlexaV2(rawInput: TurnInput, deps: V2Dependencies, emit
       // plan what holds no patient data; any other turn it plans is asked again (the two closest readings), never answered.
       plan = await planQuestion(input.text, state, signal, deps.infer).catch((error: unknown) => { if (signal.aborted) throw error; return null; });
       if (plan && !SAFE_FOR_MODEL.has(plan.intent) && !(PRACTICE_READS.has(plan.intent) && plan.subject.ref === "none" && !plan.filters?.length)) plan = null;
-      if ((!plan || plan.intent === "clarify") && routed?.label && routed.alt && routed.label !== "unclear") {
+      if ((!plan || plan.intent === "clarify") && routed && "label" in routed && routed.label && routed.alt && routed.label !== "unclear") {
         say(copy.chooseOne(copy.routeName[routed.label] ?? "", copy.routeName[routed.alt] ?? ""));
         done("needs_input");
-        return memory;
+        return { ...memory, pending: { question: input.text, labels: [routed.label, routed.alt] } };
       }
       plan ??= { intent: "clarify", subject: { ref: "none" } };
     }
