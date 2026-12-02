@@ -25,8 +25,8 @@ const MINICPM_PIN = {
   runtimeManifestSha256: "a57e54357f5ca5a5fa0d70de662a076fc2150232bccd183abaf5d83982694465",
 } as const;
 // ALEXA_ENGINE=v2 runs on the planner model the owner chose; the packaging reads the MiniCPM literals above.
-export const LOCAL_MODEL_PIN = ALEXA_CONVERSATION_MODEL.startsWith("Qwen3-0.6B")
-  ? { ...MINICPM_PIN, sha256: "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a" } as const : MINICPM_PIN;
+export const LOCAL_MODEL_PIN = ALEXA_CONVERSATION_MODEL.startsWith("Qwen3.5-2B")
+  ? { ...MINICPM_PIN, sha256: "0bfe35afc9f05b7fac3fa04925e051ac7939a42a8a17ea11afc99701bea826cc" } as const : MINICPM_PIN;
 /**
  * Prompt processing, not generation, dominates an Alexa turn: the agent sends a
  * large system/tool prompt before the first token. Measured on the 4-thread
