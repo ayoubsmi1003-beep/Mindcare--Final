@@ -147,7 +147,7 @@ function followUp(question: string, state: SlotState, last: Plan, asOf: string):
   };
 }
 
-export interface Routed { readonly plan: Plan; readonly sure: boolean; readonly label?: RouteLabel; readonly alt?: RouteLabel; readonly p?: number }
+export interface Routed { readonly plan: Plan; readonly sure: boolean; readonly label?: RouteLabel; readonly alt?: RouteLabel; readonly p?: number; /** Words of the question no slot read: candidates for entity linking. */ readonly unread?: readonly string[] }
 /** The plan for a question, or null when the classifier cannot run (no e5 model): the caller keeps the local model. */
 export async function routePlan(question: string, state: SlotState & { readonly lastPlan: Plan | null }, asOf: string, embed?: Embed): Promise<Routed | null> {
   const again = state.lastPlan ? followUp(question, state, state.lastPlan, asOf) : null;
@@ -155,5 +155,5 @@ export async function routePlan(question: string, state: SlotState & { readonly 
   const route = await classify(question, embed);
   if (!route) return null;
   const { plan, unread } = planFor(route.label, question, state, asOf);
-  return { plan, sure: route.p >= CONFIDENT && !unread.length && route.label !== "unclear", label: route.label, alt: route.alt, p: route.p };
+  return { plan, sure: route.p >= CONFIDENT && !unread.length && route.label !== "unclear", label: route.label, alt: route.alt, p: route.p, unread };
 }

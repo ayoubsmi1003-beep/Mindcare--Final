@@ -8,8 +8,11 @@ describe("alexa v2 what the reads cannot do", () => {
   it("says so for an attribute no gate filters on", () => {
     expect(unsupportedFor(list, "Parmi mes patients, des personnes notées comme mariées, lesquelles ?")?.attribute).toBe("la situation familiale");
     expect(unsupportedFor(list, "les patients qui habitent à Blida")?.attribute).toBe("la ville ou l'adresse");
-    expect(unsupportedFor(list, "Quels patients avec un état de stress post-traumatique n'ont pas consulté depuis 60 jours")?.attribute).toBe("le diagnostic");
-    expect(unsupportedFor(list, "les patients sous sertraline")?.attribute).toBe("le traitement");
+    // On a patient list, diagnosis and treatment are linked against the cabinet's data (entities.ts), so they are not gaps there; on the other lists they still are.
+    const records: Plan = { intent: "consultations", subject: { ref: "none" }, output: "list" };
+    expect(unsupportedFor(list, "les patients sous sertraline")).toBeNull();
+    expect(unsupportedFor(records, "les consultations pour un stress post-traumatique")?.attribute).toBe("le diagnostic");
+    expect(unsupportedFor(records, "les consultations sous sertraline")?.attribute).toBe("le traitement");
     expect(unsupportedFor(list, "les patients les plus réguliers")?.attribute).toBe("la fréquence des visites");
   });
   it("names what is possible", () => {

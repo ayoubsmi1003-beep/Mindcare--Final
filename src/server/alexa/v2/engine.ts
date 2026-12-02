@@ -13,6 +13,7 @@ import { executePlan, type Execution } from "./execute";
 import { emptyMemory, nextMemory, readMemory } from "./memory";
 import { splitClauses } from "./clauses";
 import { unsupportedFor } from "./capabilities";
+import { linkEntities } from "./entities";
 import { chooseReading } from "./clarify";
 import { naturalLead } from "./phrase";
 import { planQuestion, type PlannerInfer } from "./planner";
@@ -98,6 +99,12 @@ async function runOne(rawInput: TurnInput, deps: V2Dependencies, emit: (event: A
     // The classifier reads the question in a fraction of a second; the local model is asked only when it is unsure.
     const routed = picked ? { plan: planFor(picked, input.text, state, asOf).plan, sure: true } as const : await routePlan(input.text, state, asOf, deps.embed).catch(() => null);
     let plan = routed?.sure ? routed.plan : null;
+    // Words no slot read may name a diagnosis or a drug of the cabinet: ask the data, never a list of expressions. What was linked is said.
+    let linkedLabels: readonly string[] = [];
+    if (!plan && routed && routed.plan.intent === "patients" && routed.unread?.length) {
+      const linked = await linkEntities(deps.db, routed.unread.join(" "), asOf, signal).catch(() => null);
+      if (linked) { plan = { ...routed.plan, ...linked.plan(routed.plan) }; linkedLabels = linked.labels; }
+    }
     trace["route"] = { source: picked ? "pending-choice" : routed?.sure ? (routed.p === undefined ? "follow-up" : "classifier") : routed ? "unsure" : "no-classifier", ...(routed && "label" in routed ? { label: routed.label, alt: routed.alt, p: routed.p } : {}) };
     if (!plan) {
       // The local model is only a second opinion; without it, or when it does not know, the two closest readings are offered.
@@ -144,9 +151,11 @@ async function runOne(rawInput: TurnInput, deps: V2Dependencies, emit: (event: A
     // The gate's sentence, said the way a person would; figures are checked to come back unchanged.
     const execution = executed.kind === "fact" && executed.status === "completed" && !executed.proposal && !executed.navigation
       ? { ...executed, lead: naturalLead(plan, executed.lead, `${input.conversationId}${input.text}`) } : executed;
+    trace["linked"] = linkedLabels.length;
     trace["execution"] = { status: execution.status, kind: execution.kind, empty: !!execution.empty, lines: execution.lines.length, gates: execution.sources.filter((s) => s.type === "query").map((s) => s.label) };
     const { sentences, rest } = compose(execution, memory.listIds.length + input.text.length);
     if (execution.proposal) emit({ type: "proposal", ...execution.proposal });
+    if (linkedLabels.length) say(copy.linked(linkedLabels));
     sentences.forEach((text, index) => say(text, execution.kind, index === 0 ? execution.sources : []));
     const status: AgentTerminal = execution.proposal ? "needs_confirmation" : execution.status;
     done(status, {

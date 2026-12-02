@@ -44,6 +44,8 @@ function patientCountCriterion(condition:PatientCountCondition):string|null {
  if(condition.field==='no_completed_months'&&value&&condition.op==='eq')return `sans consultation terminée depuis ${value} mois`;
  if(condition.field==='no_completed_days'&&value&&condition.op==='eq')return `sans consultation terminée depuis ${value} jours`;
  if(condition.field==='administrative_incomplete'&&condition.op==='eq'&&condition.value===true)return 'avec au moins un champ administratif manquant';
+ if(condition.field==='diagnosis'&&condition.op==='eq'&&typeof condition.value==='string')return `avec le diagnostic « ${condition.value} »`;
+ if(condition.field==='medication'&&condition.op==='eq'&&typeof condition.value==='string')return `sous ${condition.value}`;
  if(condition.field==='outstanding_balance'&&value){
   if(condition.op==='gt'&&Number(condition.value)===0)return 'avec un solde impayé';
   if(condition.op==='gt')return `avec un solde supérieur à ${value} DZD`;

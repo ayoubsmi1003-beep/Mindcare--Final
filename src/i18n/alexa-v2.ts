@@ -14,6 +14,8 @@ export const alexaV2Copy = {
   rephrase: "Je n’ai pas compris. Pouvez-vous le redire autrement ?",
   /** A request the audited reads cannot filter on: said plainly, with what is possible, instead of answering with the nearest read. */
   cannotFilter: (attribute: string, alternative: string) => `Je ne sais pas encore filtrer ou compter selon ${attribute}. ${alternative}`,
+  /** What the words were linked to in the cabinet's records, so the doctor can check it. */
+  linked: (labels: readonly string[]) => `Je cherche : ${labels.join(" ou ")}.`,
   /** Two closest readings, once per turn. */
   chooseOne: (a: string, b: string) => `Voulez-vous ${a}, ou ${b} ? Dites « le premier » ou « le second ».`,
   routeName: {

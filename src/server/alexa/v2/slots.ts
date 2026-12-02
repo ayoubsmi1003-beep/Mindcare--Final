@@ -108,8 +108,9 @@ function patientFilters(t: string): { filters: Condition[]; rest: string; sort?:
     filters.push({ field: "outstanding_balance", op: "gt", value: 0 }); sort = "outstanding_desc";
   });
   take(/\bjamais (?:\w+ )?(?:vus?|consultes?|venus?|revenus?)\b/u, () => filters.push({ field: "completed_consultations", op: "eq", value: 0 }));
-  take(/\b(?:pas|plus)(?: ete)? (?:vus?|venus?|revenus?|consultes?) depuis (?:plus de )?(\d{1,3}|un) (mois|ans?|annee)\b/u, (m) => {
+  take(/\b(?:pas|plus)(?: ete)? (?:vus?|venus?|revenus?|consultes?) depuis (?:plus de )?(\d{1,3}|un) (mois|ans?|annee|jours?)\b/u, (m) => {
     const n = m[1] === "un" ? 1 : Number(m[1]);
+    if (m[2]!.startsWith("jour")) { filters.push({ field: "no_completed_days", op: "eq", value: n }); return; }
     filters.push({ field: "no_completed_months", op: "eq", value: m[2] === "mois" ? n : n * 12 });
   });
   let population: "archived" | "all" | undefined;

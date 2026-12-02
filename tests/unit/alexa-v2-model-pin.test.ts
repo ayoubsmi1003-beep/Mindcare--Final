@@ -13,7 +13,7 @@ describe("alexa model pin", () => {
   it("keeps MiniCPM for v1", async () => {
     expect(await pin("")).toEqual(["MiniCPM-V-4_7-1B-Q4_K_M.gguf", "588c6c94"]);
   });
-  it("pins Qwen3.5 2B for v2", async () => {
-    expect(await pin("v2")).toEqual(["Qwen3.5-2B-lms-Q4_K_M.gguf", "0bfe35af"]);
+  it("pins Qwen3 4B for v2", async () => {
+    expect(await pin("v2")).toEqual(["Qwen3-4B-Q4_K_M.gguf", "7485fe6f"]);
   });
 });

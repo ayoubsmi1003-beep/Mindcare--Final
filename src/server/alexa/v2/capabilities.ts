@@ -26,6 +26,7 @@ const LISTING = new Set<Plan["intent"]>(["patients", "consultations", "agenda", 
 export function unsupportedFor(plan: Plan, question: string): Unsupported | null {
   if (!LISTING.has(plan.intent) || plan.subject.ref === "named" || plan.subject.ref === "focus" || plan.subject.ref === "page") return null;
   const t = fold(question);
-  const gap = MISSING.find((m) => m.test(t, question));
+  // A patient list is filtered by diagnosis or treatment through entity linking (entities.ts), so those two are gaps only for the other lists.
+  const gap = MISSING.find((m) => !(plan.intent === "patients" && (m.attribute === "le diagnostic" || m.attribute === "le traitement")) && m.test(t, question));
   return gap ? { attribute: gap.attribute, alternative: gap.alternative } : null;
 }

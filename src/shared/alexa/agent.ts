@@ -14,10 +14,12 @@ export const timelineQuerySchema=z.object({patientId:z.uuid(),count:z.number().i
 export const timelineCursorSchema=z.object({beforeAt:z.iso.datetime({offset:true}),beforeId:z.uuid()}).strict();
 
 export const conditionSchema = z.object({
-  field: z.enum(["phone", "identity_card", "birth_date", "sex", "age", "completed_consultations", "outstanding_balance", "no_completed_days", "no_completed_months", "administrative_incomplete"]),
-  op: z.enum(["missing", "present", "eq", "gte", "gt", "lt", "lte"]), value: z.union([z.number().int().min(0).max(1000000), z.boolean(), z.enum(['M','F']), z.null()]),
+  field: z.enum(["phone", "identity_card", "birth_date", "sex", "age", "completed_consultations", "outstanding_balance", "no_completed_days", "no_completed_months", "administrative_incomplete", "diagnosis", "medication"]),
+  op: z.enum(["missing", "present", "eq", "gte", "gt", "lt", "lte"]), value: z.union([z.number().int().min(0).max(1000000), z.boolean(), z.enum(['M','F']), z.string().min(2).max(80), z.null()]),
 }).strict().superRefine((c, ctx) => {
-  const valid = ["phone", "identity_card", "birth_date", "sex"].includes(c.field) ? ((c.op === "missing" || c.op === "present") && c.value === null) || (c.field==='sex'&&c.op==='eq'&&(c.value==='M'||c.value==='F'))
+  const valid = ["diagnosis", "medication"].includes(c.field) ? c.op === "eq" && typeof c.value === "string" && c.value.length >= 2 && c.value.length <= 80
+    : typeof c.value === "string" && c.value !== "M" && c.value !== "F" ? false
+    : ["phone", "identity_card", "birth_date", "sex"].includes(c.field) ? ((c.op === "missing" || c.op === "present") && c.value === null) || (c.field==='sex'&&c.op==='eq'&&(c.value==='M'||c.value==='F'))
     : c.field === "administrative_incomplete" ? c.op === "eq" && c.value === true
     : ["no_completed_days", "no_completed_months"].includes(c.field) ? c.op === "eq" && typeof c.value === "number" && c.value > 0 && c.value <= (c.field === "no_completed_days" ? 3650 : 120)
     : typeof c.value === "number" && ["gte", "gt", "lt", "lte", "eq"].includes(c.op) && (c.field !== "age" || c.value <= 120);
