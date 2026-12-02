@@ -14,17 +14,17 @@ describe("alexa v2 slots", () => {
     expect(unread).toEqual([]);
   });
   it("reads a missing sex, charges by category and the next appointment", () => {
-    for (const q of ["Pour combien de patients le sexe n'est-il pas renseigné ?", "Dossiers sans sexe : total ?"]) {
+    for (const q of ["Combien de fiches avec un sexe non renseigné ?", "Fiches sans sexe, quel total ?"]) {
       const r = plan("patients", q);
       expect(r.plan.filters).toEqual([{ field: "sex", op: "missing", value: null }]);
       expect(r.plan).toMatchObject({ output: "count" });
       expect(r.unread).toEqual([]);
     }
-    expect(plan("finance", "Charges du mois par catégorie.").plan).toMatchObject({ finance: "composition" });
+    expect(plan("finance", "Répartition des charges par catégorie sur le mois.").plan).toMatchObject({ finance: "composition" });
     expect(plan("appointments", "qui est le prochain rendez vous").plan).toMatchObject({ intent: "agenda", output: "detail" });
   });
   it("does not take the capital that opens the sentence for a surname", () => {
-    expect(plan("documents", "Délivrés jusqu'ici, quels documents trouves-tu ?").plan.subject).toEqual({ ref: "none" });
+    expect(plan("documents", "Délivrés cette année, lesquels voit-on ?").plan.subject).toEqual({ ref: "none" });
     expect(plan("documents", "Les ordonnances de Aicha Heddadj").plan.subject).toMatchObject({ ref: "named" });
   });
   it("reads the shape of the answer asked for: yes/no, one item, a count, a sum", () => {

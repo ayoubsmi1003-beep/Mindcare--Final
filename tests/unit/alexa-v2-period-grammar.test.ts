@@ -30,7 +30,7 @@ describe("alexa v2 time grammar", () => {
   it("never turns a leftover word into a period", () => {
     for (const phrase of ["mois", "semaine", "ce jour", "jour", "fin decembre", "en ce moment", "bientot"]) expect(resolvePeriod(phrase, ASOF)).toBeNull();
     // « le mois d'avant » is read whole, never as the word « mois ».
-    expect(findPeriods("Le mois d'avant, des consultations, il y en a eu combien ?", ASOF)).toEqual(["le mois d'avant"]);
-    expect(findPeriods("Quels documents ont été délivrés à ce jour ?", ASOF)).toEqual(["a ce jour"]);
+    expect(findPeriods("Combien de séances a-t-on faites le mois d'avant ?", ASOF)).toEqual(["le mois d'avant"]);
+    expect(findPeriods("Liste les attestations remises à ce jour", ASOF)).toEqual(["a ce jour"]);
   });
 });

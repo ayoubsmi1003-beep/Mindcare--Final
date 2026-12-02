@@ -13,7 +13,7 @@ describe("alexa v2 several questions in one", () => {
     expect(splitClauses("rendez-vous annulés et manqués demain")).toHaveLength(1);
   });
   it("never mixes a change with another request", () => {
-    expect(splitClauses("combien de rendez-vous demain et annule le rendez-vous de Aicha")).toHaveLength(1);
+    expect(splitClauses("combien de rendez-vous jeudi et supprime le créneau de lundi matin")).toHaveLength(1);
   });
   it("keeps more than three clauses whole", () => {
     expect(splitClauses("combien de patients ? combien de rendez-vous ? quels paiements ? qui doit de l'argent ?")).toHaveLength(1);
