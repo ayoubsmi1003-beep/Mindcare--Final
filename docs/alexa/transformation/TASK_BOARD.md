@@ -15,7 +15,7 @@ Specs: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | A1 | done | Name the local provider after the real role, not MiniCPM | A0 | this session | 1bc5d1e6 |
 | A2 | done | Denominators fixed by the dataset | A0 | this session | 030e416f |
 | A3 | doing: acceptance run pending | Harness runs on `mindcare` and records the gate spec | A2 | code committed; see WORK_STATE | 1cde06ac |
-| A4 | ready | Gold plan for every scored dev turn | A2 | — | — |
+| A4 | done | Gold plan for every scored dev turn | A2 | this session | a59aa7f8 |
 | A5 | waiting | Replay one turn; run substitution experiments | A3, A4 | — | — |
 | H1 | ready | ◆ Measure memory and CPU; audit duplicate ONNX sessions | A0 | — | — |
 | H2 | waiting | Migration 240: turn jobs, events, gates, claim v-next | A0 | — | — |
@@ -23,8 +23,8 @@ Specs: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | H4 | waiting | Client re-attaches and never speaks a cancelled turn | H3 | — | — |
 | H5 | waiting | Scheduler lanes, one LLM slot, thread policy, RAM guard | H1 | — | — |
 | H6 | waiting | Stage telemetry and diagnostic report | H3 | — | — |
-| B1 | waiting | TimeSpec replaces the free-text period | A4 | — | — |
-| B2 | waiting | Capability registry, Outcome, matrix statuses proven | A4 | — | — |
+| B1 | ready | TimeSpec replaces the free-text period | A4 | — | — |
+| B2 | ready | Capability registry, Outcome, matrix statuses proven | A4 | — | — |
 | B3a | waiting | Appointments: next, previous, status, windows | B2, B1 | — | — |
 | B3b | waiting | Note content and sections | B2 | — | — |
 | B3c | waiting | Patient fields (phones, identity card, birth date) | B2 | — | — |

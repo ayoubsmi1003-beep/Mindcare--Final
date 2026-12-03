@@ -33,6 +33,27 @@ still leaves a turn unscored: check the count of scored turns in every report.
 - **Open (security review, older than A3):** a Windows environment variable `ALEXA_TRACE=1` would reach an installed
   cabinet's server, whose trace holds the raw question. `electron/main/serveur-cabinet.ts` does not strip it.
 
+## WP-A4 (a59aa7f8) — gold understanding and stage attribution
+`tests/eval/alexa-v2-555/intentions.dev.json`: 113 hand-written entries (237 turns) from each SQL oracle; books,
+actions, refusals and clarifications come from the dataset type. All 342 scored turns have a gold (test). 22 tests pass,
+including the sentence-leak guard. Gold has **one author and no review**; check an entry before blaming the engine.
+
+First wrong stage of the 261 failed turns of r7 (saved notes; includes safety failures):
+| Stage | Turns |
+|---|---:|
+| execution (plan matched the gold, answer wrong) | 93 |
+| intent | 64 |
+| clarification (asked « two readings ») | 42 |
+| behaviour (should have refused or asked) | 19 |
+| subject | 16 |
+| time (window missing or unwanted; not its correctness) | 14 |
+| output kind | 7 |
+| no plan | 6 |
+
+Reading: « execution » is the largest single stage (reads, values); understanding stages together (intent,
+clarification, subject, time, output, no plan) are 149. This measures plan shape only: a window read wrongly, or a
+wrong filter, counts as « execution ».
+
 ## Environment (observed 2026-12-03)
 - Dev PC: i3-4150, 2 cores / 4 threads, 7.9 GB, Intel HD 4400, no usable NVIDIA GPU.
 - Doctor PC: i7 5th gen, 16 GB (owner). Core count and headroom **unmeasured**.
