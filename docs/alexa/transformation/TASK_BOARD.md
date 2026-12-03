@@ -5,19 +5,19 @@ A package becomes `ready` when everything it depends on is `done`. Write your fi
 Specs: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## First packages
-1. **A0** environment truth — ready now.
+1. **A0** environment truth — done.
 2. Then in parallel: **A1** (provider id), **A2** (scorer), **H1** (measurements).
 3. Then: A3 → A4 → B2.
 
 | ID | Status | Objective | Depends on | Holder (session, files) | Commit |
 |---|---|---|---|---|---|
-| A0 | ready | Record the true environment; fix wrong figures | — | — | — |
-| A1 | waiting | Name the local provider after the real role, not MiniCPM | A0 | — | — |
-| A2 | waiting | Denominators fixed by the dataset | A0 | — | — |
+| A0 | done | Record the true environment; fix wrong figures | — | — | — |
+| A1 | ready | Name the local provider after the real role, not MiniCPM | A0 | — | — |
+| A2 | ready | Denominators fixed by the dataset | A0 | — | — |
 | A3 | waiting | Harness runs on `mindcare` and records the gate spec | A2 | — | — |
 | A4 | waiting | Gold plan for every scored dev turn | A2 | — | — |
 | A5 | waiting | Replay one turn; run substitution experiments | A3, A4 | — | — |
-| H1 | waiting | ◆ Measure memory and CPU; audit duplicate ONNX sessions | A0 | — | — |
+| H1 | ready | ◆ Measure memory and CPU; audit duplicate ONNX sessions | A0 | — | — |
 | H2 | waiting | Migration 240: turn jobs, events, gates, claim v-next | A0 | — | — |
 | H3 | waiting | Ordered runner, lease, heartbeat, events, cancel, re-attach | H2 | — | — |
 | H4 | waiting | Client re-attaches and never speaks a cancelled turn | H3 | — | — |

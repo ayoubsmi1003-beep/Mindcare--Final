@@ -17,8 +17,18 @@ Updated 2026-12-03.
 ## Environment (observed 2026-12-03)
 - Dev PC: i3-4150, 2 cores / 4 threads, 7.9 GB, Intel HD 4400, no usable NVIDIA GPU.
 - Doctor PC: i7 5th gen, 16 GB (owner). Core count and headroom **unmeasured**.
-- Docker Desktop was not running: `mindcare` counts and last migration **not re-verified**
-  (reported: 1 558 patients, 8 143 consultations, migrations to 239). → WP-A0.
+- **Database (WP-A0, read only, 2026-12-03):** `mindcare` = 1 558 patients, 8 143 consultations, 15 645 medications,
+  48 760 book passages; 216 migrations, latest 239; all 215 files in this branch are applied. One applied version has
+  no file here: `173_document_autofill_context`. Other databases in `mc-p3`: `mindcare_eval`, `mindcare_eval_brut`,
+  `alexa_eval_v9_fixture_20261030`.
+- Docker Desktop: `%LOCALAPPDATA%ProgramsDockerDesktop`; `docker desktop start`, then `docker start mc-p3`.
+- **Dev PC report** (`rapport-materiel.mjs`, run from the rework worktree, which holds the model files; 0.8 GB RAM free
+  during the run, so timings are pessimistic): disk read 330 MB/s · MiniCPM 1B 32/8.2 tokens/s (read/write, 2 threads),
+  46/10.6 (4 threads) · Kokoro 11.4 s for 5.0 s of sound · Whisper small 9.7 s for 5.0 s · e5-base query 0.09 s ·
+  C: 33.6 GB free, E: 23.5 GB.
+- **Doctor PC report: not run.** Owner command (installed app):
+  `& "C:Program FilesMindCare OSesourcescabinetapport-materiel.cmd"` (never proven in a built package;
+  the report is a text file on the Desktop).
 - Disk E: 24 GB free at the end of the session (12.9 GB earlier the same day).
 - Old packaged copies remain under `<rework worktree>\.eval-out\dist-*`. **Not deleted:** the inspection needed before
   deleting was blocked by the permission classifier. The owner may remove them by hand.

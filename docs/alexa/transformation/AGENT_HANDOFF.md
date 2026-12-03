@@ -53,6 +53,5 @@ Stop and ask after the same check fails three times, or on any item of §6.
 `contrat-workspace` charge tests (date) — from `../v2/PROGRESS.md`, baseline of 2026-11-30.
 
 ## 9. Next action
-**WP-A0 — environment truth** (no code): the two commands of §5, then `cmd /c scripts\alexa-v2\rapport-materiel.cmd`,
-record everything in WORK_STATE, correct two figures in `../v2/PROGRESS.md` (r7 is 97/342 = 28.4 %, not 97/357 = 27.2 %; the v2 model pinned in `model-policy.ts` is Qwen3-4B, not Qwen3.5-2B), commit `docs(alexa-A0): environment truth`.
-Then WP-A1.
+**WP-A1 — rename the local provider id** (spec in IMPLEMENTATION_PLAN). A2 (scorer) and H1 (measurements) are also
+ready and touch other files. WP-A0 is done; its figures are in WORK_STATE.

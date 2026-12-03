@@ -50,6 +50,9 @@ Groups in r7: single questions 70 / 240, multi-turn follow-ups 7 / 63, books 20 
 Confirmed root causes (from traces and SQL, not guessed): finance reads crashed on bare dates (readFinanceView needs midnight-Algiers instants); an unrecognised status word (« en attente de signature ») dropped the filter and counted every consultation (8,336 for 8,160); name extraction took the sentence-opening capital; the gate's name search matches fragments (« Benchergui » for « Chergui »); my own blanket ban on model plans turned clear questions into « two readings »; book follow-ups with a pronoun were routed to patient reads; book retrieval cites a far passage in 8 of 25 single misses, the right section but wrong page in 11, and no page in 6.
 r8 (name-capital, typo of « mois », reverse phone lookup said as unsupported, WHEN read by the grammar not the model) is the next exam. Still open: book retrieval relevance and sentence-level quoting, garbled speech, « plan de la dernière note », visit-frequency grouping. v2 stays OFF by default; nothing packaged or installed.
 
+## Correction (2026-12-03, WP-A0)
+r7 is 97/342 = 28.4 % (the scorer's denominator), not 97/357 = 27.2 %. The v2 model pinned in `model-policy.ts` is Qwen3-4B, not Qwen3.5-2B.
+
 ## Next
 T6 (voice), then T7. T4.11 and T4.12 are not done; v2 stays off by default.
 
