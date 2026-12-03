@@ -3,7 +3,7 @@ import type { Plan } from "@/shared/alexa/v2/plan";
 
 /**
  * What each v2 read really does, as written in execute.ts (WP-B2a). It records behaviour, not intention: `gap` names a request
- * the branch accepts and answers with something else. Nothing here is proven against the database yet (WP-B2c).
+ * the branch accepts and answers with something else. scripts/checkpoint-alexa-reads.sql compares the main reads with direct SQL (WP-B2c).
  */
 export interface Capability {
   /** The first audited read of the branch; null when it reads nothing, or reads the books or the action path. */
@@ -64,7 +64,7 @@ export const VIEWS: Readonly<Record<View, Capability>> = {
 export const LISTS = {
   patients: practice("search_patients", "patient list, count or fixed metrics", { period: "optional", subject: "either", limits: "20 rows a page; « among them » up to 100 ids; no period with OR groups or metrics" }),
   agenda: practice("query_alexa_records", "appointments", { period: "optional", subject: "either", limits: "window ≤ 366 days; today by default; next year for one patient; no filters", gap: "one past appointment cannot be picked: said so (execute.ts)" }),
-  consultations: practice("query_alexa_records", "consultations", { period: "optional", subject: "either", limits: "one status", gap: "« the last one » is the latest of the returned page only (to prove in B2c)" }),
+  consultations: practice("query_alexa_records", "consultations", { period: "optional", subject: "either", limits: "one status" }),
   documents: practice("query_alexa_records", "issued and draft documents", { period: "optional", subject: "either", limits: "one status; kind and text filters", gap: "past prescriptions are not read, only documents" }),
   payments: practice("query_alexa_records", "payment rows and totals", { period: "optional", subject: "either", limits: "one status" }),
   finance: practice("get_finance_overview", "practice finance views", { period: "optional", limits: `views ${cabinetFinanceModes.join(", ")}; window ≤ 366 days; current month by default` }),
