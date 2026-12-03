@@ -54,6 +54,5 @@ Found 2026-12-03 (WP-A1): `pnpm typecheck` fails in `tests/unit/alexa-v2-blind.t
 `contrat-workspace` charge tests (date) — from `../v2/PROGRESS.md`, baseline of 2026-11-30.
 
 ## 9. Next action
-**WP-A3 — harness on `mindcare`, gate spec in the trace** (spec in IMPLEMENTATION_PLAN; security review required;
-ask the owner before any enrichment run). A4 (gold plans) and H1 (measurements) are also ready. A0–A2 are done.
-Dependencies are installed in this worktree.
+**WP-A4 — gold plan for every scored dev turn** (spec in IMPLEMENTATION_PLAN). H1 is also ready. A0–A2 are done;
+A3 is committed but its acceptance run is pending (WORK_STATE), and A5 waits for it.

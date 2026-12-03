@@ -14,7 +14,7 @@ Specs: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | A0 | done | Record the true environment; fix wrong figures | — | this session | 57ca412a |
 | A1 | done | Name the local provider after the real role, not MiniCPM | A0 | this session | 1bc5d1e6 |
 | A2 | done | Denominators fixed by the dataset | A0 | this session | 030e416f |
-| A3 | ready | Harness runs on `mindcare` and records the gate spec | A2 | — | — |
+| A3 | doing: acceptance run pending | Harness runs on `mindcare` and records the gate spec | A2 | code committed; see WORK_STATE | 1cde06ac |
 | A4 | ready | Gold plan for every scored dev turn | A2 | — | — |
 | A5 | waiting | Replay one turn; run substitution experiments | A3, A4 | — | — |
 | H1 | ready | ◆ Measure memory and CPU; audit duplicate ONNX sessions | A0 | — | — |
