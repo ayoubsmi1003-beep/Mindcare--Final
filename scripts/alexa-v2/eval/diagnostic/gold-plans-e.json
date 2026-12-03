@@ -1,0 +1,8 @@
+{
+  "_note": "Experiment E (correct conversation state): the FIRST turn of five conversations gets a verified plan; the later turns run normally and show whether the state is carried. Written from each first question's meaning and SQL oracle. Diagnostic only.",
+  "conv-pat-mineurs-t1": { "intent": "patients", "subject": { "ref": "none" }, "output": "count", "filters": [{ "field": "age", "op": "lt", "value": 18 }] },
+  "conv-fin-impayes-t1": { "intent": "finance", "subject": { "ref": "none" }, "output": "list", "status": ["pending"] },
+  "conv-fin-charges-t1": { "intent": "finance", "subject": { "ref": "none" }, "finance": "charges", "output": "totals", "period": "ce mois-ci" },
+  "conv-doc-ordos-t1": { "intent": "documents", "subject": { "ref": "page" }, "output": "detail", "kind": "ordonnance" },
+  "conv-liv-tspt-t1": { "intent": "book", "subject": { "ref": "none" }, "book": { "question_fr": "critères DSM-5 du trouble stress post-traumatique", "terms_en": [] } }
+}

@@ -9,9 +9,12 @@ const dossier = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z
 const gold = JSON.parse(readFileSync(path.join(dossier, "gold-plans.json"), "utf8"));
 const dev = Object.fromEntries(JSON.parse(readFileSync(path.join(dossier, "..", "..", "..", "..", "tests", "eval", "alexa-v2-555", "familles.dev.json"), "utf8")).map((c) => [c.id, c]));
 const exp = process.argv[2];
-if (!["C", "D"].includes(exp)) throw new Error("C ou D");
+if (!["C", "D", "E"].includes(exp)) throw new Error("C, D ou E");
 const sortie = {};
-for (const [id, plan] of Object.entries(gold)) {
+if (exp === "E") {
+  for (const [id, plan] of Object.entries(JSON.parse(readFileSync(path.join(dossier, "gold-plans-e.json"), "utf8")))) if (!id.startsWith("_")) sortie[id] = { plan };
+}
+for (const [id, plan] of Object.entries(exp === "E" ? {} : gold)) {
   if (id.startsWith("_")) continue;
   if (exp === "C") { sortie[id] = { plan }; continue; }
   // D : seulement les cas qui nomment le patient ; son identifiant vient du relevé de vérité du banc (jamais d'une réponse d'Alexa).
