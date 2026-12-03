@@ -188,13 +188,15 @@ export function planFor(label: RouteLabel, question: string, state: SlotState, a
   // is answered with one item; a count is a number; a sum of money is a total.
   const asksList = /\bliste\w*|\bquels?\b|\bquelles?\b|\bmontre\w*|\bdonne\w*|\baffiche\w*|\bqui\b|\bles\b/u.test(t);
   const yesNo = !count && !asksList && /\by a[- ]?t[- ]?il\b|\bya til\b|\best[- ]ce (?:que|qu')|\bai[- ]je (?:des|un|une|encore|deja)\b|\bexiste[- ]t[- ]il\b|\bil y a (?:des|un|une)\b/u.test(t);
-  const single = !count && !yesNo && /\b(?:le|la|mon|ma) (?:prochain|prochaine|dernier|derniere|plus recent\w*)\b/u.test(t);
+  const single = !count && !yesNo && /\b(?:le|la|mon|ma|son|sa|ton|ta|leur) (?:prochain|prochaine|dernier|derniere|precedente?|plus recent\w*)\b/u.test(t);
   const output = yesNo ? "yesno" as const : single ? "detail" as const : count ? "count" as const : "list" as const;
   switch (label) {
     case "appointments": {
       const found = status([[/\bannul\w*/u, "cancelled"], [/\bmanqu\w*|\babsen\w*|pas (?:\w+ )?(?:venus?|presentee?s?)\b|\blapin\b/u, "no_show"],
         [/\bconfirme[es]?\b/u, "confirmed"], [/\barrivee?s?\b/u, "arrived"], [/\bdemande?s?\b|a confirmer|d'etre confirme/u, "requested"], [/\btermine[es]?\b|\bhonore[es]?\b/u, "completed"]]);
-      return done({ ...base, intent: "agenda", output, ...(found.length ? { status: /a confirmer|d'etre confirme/u.test(t) ? ["requested"] : found } : {}) });
+      // « Le premier rendez-vous » asks for one item too; only appointments can be asked from that end.
+      const first = /\b(?:le|mon|son) (?:tout )?premier (?:rendez|rdv|patient)/u.test(t);
+      return done({ ...base, intent: "agenda", output: first && !count ? "detail" : output, ...(found.length ? { status: /a confirmer|d'etre confirme/u.test(t) ? ["requested"] : found } : {}) });
     }
     case "consultations": {
       const found = status([[/non[- ]signe\w*|sans signature|pas (?:encore )?signe\w*|a signer/u, "unsigned"], [/\bouverte?s?\b|\ben cours\b|non clotur\w*|pas (?:encore )?(?:cloture|termine)\w*/u, "open"], [/\bcloture[es]?\b|\btermine[es]?\b/u, "closed"]]);

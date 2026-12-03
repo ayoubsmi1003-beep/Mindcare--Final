@@ -20,7 +20,7 @@ import { aftercareRadarRead, caseSummaryStatusRead, medicationTimelineRead, medi
 import { patientProfileSchema, profileAnswer } from "../profile-answer";
 import { gateReader, patientResult, recordResult } from "../readers/gates";
 import { assertScope } from "./grounding-v2";
-import { fold } from "./slots";
+import { findPeriods, fold } from "./slots";
 import type { Period } from "./period";
 import type { ListSpec, Memory, Resolution } from "./resolve";
 
@@ -119,6 +119,14 @@ async function patients(plan: Plan, c: ExecuteContext): Promise<Execution> {
     listComplete: value.rows.length === value.total, ...(patientIds ? {} : { listSpec: scope }) });
 }
 
+/** Which end « one appointment » is asked from. The words of a period (« la semaine dernière ») do not count. */
+export function whichAppointment(question: string, asOf: string): "next" | "last" | "first" {
+  let said = fold(question);
+  for (const period of findPeriods(question, asOf)) said = said.replace(period, " ");
+  if (/\b(?:dernier|derniere|precedente?)\b/u.test(said)) return "last";
+  return /\bpremiere?\b(?! consultation)/u.test(said) ? "first" : "next";
+}
+
 async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
   const domain = plan.intent as "agenda" | "consultations" | "documents" | "finance";
   const patientId = c.resolved.patientId;
@@ -129,12 +137,14 @@ async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
   if (c.resolved.compare || plan.filters?.length || plan.anyOf || plan.query && domain !== "documents") return ask(copy.cannotCombine);
   if (domain !== "agenda" && (status?.length ?? 0) > 1) return ask(copy.oneStatus);
   const spec: Record<string, unknown> = { ...(patientId ? { patientId } : {}), offset: 0 };
-  // « Detail » picks the next appointment: on a window already over it would answer « none ».
-  if (domain === "agenda" && plan.output === "detail" && period && Date.parse(period.to) <= Date.parse(c.asOf)) return say(copy.cannotRead(...copy.notReadable.pastAppointment));
+  const which = domain === "agenda" && plan.output === "detail" ? whichAppointment(c.input.text, c.asOf) : "next";
+  // The next appointment of a window already over would be « none »: ask for « le premier » or « le dernier » of it instead.
+  if (domain === "agenda" && plan.output === "detail" && which === "next" && period && Date.parse(period.to) <= Date.parse(c.asOf)) return say(copy.cannotRead(...copy.notReadable.pastAppointment));
   if (domain === "agenda") {
     if (period && Date.parse(period.to) - Date.parse(period.from) > 366 * 86400000) return ask(copy.windowTooLong);
     // The gate needs a window: today for the practice, the year ahead for one patient's next appointment.
-    if (!period) {
+    if (!period && which === "last") period = { from: new Date(Date.parse(c.asOf) - 364 * 86400000).toISOString(), to: c.asOf };
+    else if (!period) {
       const today = aujourdHuiCabinet(new Date(c.asOf));
       period = patientId || plan.output === "detail" ? { from: c.asOf, to: new Date(Date.parse(c.asOf) + 364 * 86400000).toISOString() } : { from: `${today}T00:00:00+01:00`, to: `${ajouterJours(today, 1)}T00:00:00+01:00` };
     }
@@ -151,13 +161,19 @@ async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
   if (domain === "documents" && plan.kind) spec.kind = plan.kind;
   if (domain === "documents" && plan.query) spec.query = plan.query;
   const { rpc } = gateReader(c.db);
-  const value = recordResult.parse(await rpc("query_alexa_records", { p_domain: domain, p_spec: JSON.stringify(spec), p_as_of: c.asOf }, c.signal));
+  const readRows = async () => recordResult.parse(await rpc("query_alexa_records", { p_domain: domain, p_spec: JSON.stringify(spec), p_as_of: c.asOf }, c.signal));
+  let value = await readRows();
+  // The agenda comes oldest first, 20 at a time: the latest one is on the last page.
+  if (which === "last" && value.total > value.rows.length) {
+    spec.offset = Math.min(10000, value.total - value.rows.length);
+    value = await readRows();
+  }
   assertScope(value.rows, patientId ? [patientId] : undefined);
   const noun = { agenda: "rendez-vous", consultations: "consultation", documents: "document", finance: "paiement" }[domain];
   const plural = value.total > 1 && domain !== "agenda" ? "s" : "";
   // « Le prochain / le dernier » : one item. An appointment is the earliest from now; anything else is the latest in the window.
   const shown = plan.output !== "detail" ? value.rows
-    : domain === "agenda" ? value.rows.filter((r) => !r.at || r.at >= c.asOf).slice(0, 1)
+    : domain === "agenda" ? (which === "last" ? value.rows.slice(-1) : which === "first" ? value.rows.slice(0, 1) : value.rows.filter((r) => !r.at || r.at >= c.asOf).slice(0, 1))
       : [...value.rows].sort((a, b) => (b.at ?? "").localeCompare(a.at ?? "")).slice(0, 1);
   const lines = shown.map((r) => [r.label.trim(), r.at ? when(r.at) : null, labels[r.status] ?? null, r.amount !== null ? `${r.amount} DZD` : null].filter(Boolean).join(", "));
   const totals = domain === "finance" ? Object.entries(value.totals).map(([key, amount]) => `${labels[key] ?? key} : ${amount} DZD`).join(". ") : "";

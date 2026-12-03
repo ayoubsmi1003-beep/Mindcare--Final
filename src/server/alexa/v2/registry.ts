@@ -63,7 +63,7 @@ export const VIEWS: Readonly<Record<View, Capability>> = {
 
 export const LISTS = {
   patients: practice("search_patients", "patient list, count or fixed metrics", { period: "optional", subject: "either", limits: "20 rows a page; « among them » up to 100 ids; no period with OR groups or metrics" }),
-  agenda: practice("query_alexa_records", "appointments", { period: "optional", subject: "either", limits: "window ≤ 366 days; today by default; next year for one patient; no filters", gap: "one past appointment cannot be picked: said so (execute.ts)" }),
+  agenda: practice("query_alexa_records", "appointments", { period: "optional", subject: "either", limits: "window ≤ 366 days; today by default; next year for one patient, past year for « le dernier »; no filters" }),
   consultations: practice("query_alexa_records", "consultations", { period: "optional", subject: "either", limits: "one status" }),
   documents: practice("query_alexa_records", "issued and draft documents", { period: "optional", subject: "either", limits: "one status; kind and text filters", gap: "past prescriptions are not read, only documents" }),
   payments: practice("query_alexa_records", "payment rows and totals", { period: "optional", subject: "either", limits: "one status" }),

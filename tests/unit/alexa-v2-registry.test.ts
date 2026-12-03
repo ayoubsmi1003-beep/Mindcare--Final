@@ -31,7 +31,7 @@ describe("alexa v2 registry", () => {
     const calls: string[] = [];
     const db = { rpc: async (name: string) => { calls.push(name); return { data: null, error: null }; } };
     const said = await executePlan({ intent: "agenda", subject: { ref: "none" }, output: "detail" }, { db, asOf: "2026-12-03T09:00:00.000Z",
-      signal: new AbortController().signal, memory: { listIds: [] }, resolved: { ok: true, period: { from: "2026-11-23T00:00:00+01:00", to: "2026-11-30T00:00:00+01:00" } } } as unknown as ExecuteContext);
+      signal: new AbortController().signal, memory: { listIds: [] }, input: { text: "q" }, resolved: { ok: true, period: { from: "2026-11-23T00:00:00+01:00", to: "2026-11-30T00:00:00+01:00" } } } as unknown as ExecuteContext);
     expect(said.lead).toContain("rendez-vous passé");
     expect(calls).toEqual([]);
   });
