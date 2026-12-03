@@ -14,7 +14,15 @@ function pick<T>(options: readonly T[], seed: string): T {
 }
 
 const PREPOSITION = /^(?:en|depuis|jusqu|pour|de|du|des|au|aux|entre|avant|apres|après|sur|ce|cette|cet|le|la|les|aujourd|demain|hier|apres-demain|après-demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b/iu;
-const whenOf = (period: string | undefined) => (period ? ` ${PREPOSITION.test(period.trim()) ? "" : "pour "}${period.trim()}` : "");
+// « mois precedent » is said « sur le mois précédent »; a date or a day is said as it is.
+const UNIT = /^(mois|semaine|annee|trimestre)\b/iu;
+const whenOf = (period: string | undefined) => {
+  const p = period?.trim();
+  if (!p) return "";
+  const unit = UNIT.exec(p)?.[1]?.toLowerCase();
+  if (unit) return ` sur ${unit === "annee" ? "l'" : unit === "semaine" ? "la " : "le "}${p}`;
+  return ` ${PREPOSITION.test(p) ? "" : "pour "}${p}`;
+};
 
 export function naturalLead(plan: Plan, lead: string, seed: string): string {
   const yesNo = /^(Oui|Non)\. /u.exec(lead);

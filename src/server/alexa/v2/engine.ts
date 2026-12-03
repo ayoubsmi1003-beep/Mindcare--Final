@@ -12,6 +12,8 @@ import { asksForTheRest, compose } from "./answer";
 import { executePlan, type Execution } from "./execute";
 import { emptyMemory, nextMemory, readMemory } from "./memory";
 import { splitClauses } from "./clauses";
+import { alexaRecordCopy } from "@/i18n/alexa-records";
+import { patientConditionsGrounded } from "@/shared/alexa/request-contract";
 import { unsupportedFor } from "./capabilities";
 import { linkEntities } from "./entities";
 import { chooseReading } from "./clarify";
@@ -101,9 +103,13 @@ async function runOne(rawInput: TurnInput, deps: V2Dependencies, emit: (event: A
     let plan = routed?.sure ? routed.plan : null;
     // Words no slot read may name a diagnosis or a drug of the cabinet: ask the data, never a list of expressions. What was linked is said.
     let linkedLabels: readonly string[] = [];
-    if (!plan && routed && routed.plan.intent === "patients" && routed.unread?.length) {
+    let modelStatus: readonly string[] = [];
+    if (!plan && routed && routed.unread?.length && (routed.plan.intent === "patients" || routed.plan.intent === "clarify" || routed.label === "unclear" || (routed.p ?? 1) < 0.5)) {
       const linked = await linkEntities(deps.db, routed.unread.join(" "), asOf, signal).catch(() => null);
-      if (linked) { plan = { ...routed.plan, ...linked.plan(routed.plan) }; linkedLabels = linked.labels; }
+      if (linked) {
+        const listBase: Plan = routed.plan.intent === "patients" ? routed.plan : { intent: "patients", subject: { ref: "none" }, output: /\bcombien\b|\bnombre\b/iu.test(input.text) ? "count" : "list" };
+        plan = { ...listBase, ...linked.plan(listBase) }; linkedLabels = linked.labels;
+      }
     }
     trace["route"] = { source: picked ? "pending-choice" : routed?.sure ? (routed.p === undefined ? "follow-up" : "classifier") : routed ? "unsure" : "no-classifier", ...(routed && "label" in routed ? { label: routed.label, alt: routed.alt, p: routed.p } : {}) };
     if (!plan) {
@@ -111,7 +117,11 @@ async function runOne(rawInput: TurnInput, deps: V2Dependencies, emit: (event: A
       // E1 exam: the model's plans for patient, record and finance turns gave 43 wrong-patient and 65 invented answers. It may only
       // plan what holds no patient data; any other turn it plans is asked again (the two closest readings), never answered.
       plan = await planQuestion(input.text, state, signal, deps.infer).catch((error: unknown) => { if (signal.aborted) throw error; return null; });
-      if (plan && !SAFE_FOR_MODEL.has(plan.intent) && !(PRACTICE_READS.has(plan.intent) && plan.subject.ref === "none" && !plan.filters?.length)) plan = null;
+      const modelPlan = plan;
+      const agrees = !!modelPlan && !!routed && routed.plan.intent === modelPlan.intent && (modelPlan.subject.ref === "none" || modelPlan.subject.ref === "list") && patientConditionsGrounded(modelPlan.filters ?? [], input.text) && !modelPlan.anyOf?.length;
+      trace["model"] = modelPlan ? { intent: modelPlan.intent, agrees, status: modelPlan.status } : null;
+      if (plan && !agrees && !SAFE_FOR_MODEL.has(plan.intent) && !(PRACTICE_READS.has(plan.intent) && plan.subject.ref === "none" && !plan.filters?.length)) plan = null;
+      modelStatus = plan?.status ?? [];
       if ((!plan || plan.intent === "clarify") && routed && "label" in routed && routed.label && routed.alt && routed.label !== "unclear") {
         trace["verdict"] = "two-readings";
         say(copy.chooseOne(copy.routeName[routed.label] ?? "", copy.routeName[routed.alt] ?? ""));
@@ -156,6 +166,8 @@ async function runOne(rawInput: TurnInput, deps: V2Dependencies, emit: (event: A
     const { sentences, rest } = compose(execution, memory.listIds.length + input.text.length);
     if (execution.proposal) emit({ type: "proposal", ...execution.proposal });
     if (linkedLabels.length) say(copy.linked(linkedLabels));
+    // A condition the model added is said, so the doctor can check it.
+    else if (modelStatus.length && !linkedLabels.length) say(copy.linked(modelStatus.map((s) => (alexaRecordCopy.fr.labels as Record<string, string>)[s] ?? s)));
     sentences.forEach((text, index) => say(text, execution.kind, index === 0 ? execution.sources : []));
     const status: AgentTerminal = execution.proposal ? "needs_confirmation" : execution.status;
     done(status, {

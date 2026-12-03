@@ -26,6 +26,12 @@ describe("alexa v2 executor", () => {
     expect(wide.status).toBe("needs_input");
     expect(calls).toHaveLength(0);
   });
+  it("counts a surname as a whole name word, not as a fragment of another name", async () => {
+    const row = (id: string, first: string, last: string) => ({ id, first_name: first, last_name: last, missing: [], completed_consultations: null, outstanding_balance: null });
+    const data = { ...noPatients, total: 2, rows: [row(mine, "Karim", "Dahmani"), row(other, "Fatiha", "Bendahmani")] };
+    const said = await executePlan({ intent: "patients", subject: { ref: "none" }, output: "count", query: "dahmani" }, context(data));
+    expect(said.lead).toBe("1 patient.");
+  });
   it("refuses a row that belongs to another patient than the resolved one", async () => {
     const row = { id: other, patientId: other, label: "x", at: asOf, status: "confirmed", amount: null };
     const plan: Plan = { intent: "agenda", subject: { ref: "focus" } };

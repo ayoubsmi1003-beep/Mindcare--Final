@@ -20,6 +20,7 @@ import { aftercareRadarRead, caseSummaryStatusRead, medicationTimelineRead, medi
 import { patientProfileSchema, profileAnswer } from "../profile-answer";
 import { gateReader, patientResult, recordResult } from "../readers/gates";
 import { assertScope } from "./grounding-v2";
+import { fold } from "./slots";
 import type { Period } from "./period";
 import type { ListSpec, Memory, Resolution } from "./resolve";
 
@@ -100,7 +101,11 @@ async function patients(plan: Plan, c: ExecuteContext): Promise<Execution> {
     ...(patientIds ? { patientIds } : {}),
     ...(metrics ? { metrics: plan.metrics?.length ? plan.metrics : ["active"] } : { sort: plan.sort ?? "name", limit: plan.limit ?? 20, offset: 0 }),
   };
-  const value = patientResult.parse(await rpc("search_patients", { p_spec: JSON.stringify(spec), p_as_of: c.asOf }, c.signal));
+  const found = patientResult.parse(await rpc("search_patients", { p_spec: JSON.stringify(spec), p_as_of: c.asOf }, c.signal));
+  // A surname means the name word, not a fragment: « Chergui » is not « Benchergui ». The gate matches fragments; when all its rows are in hand they are narrowed to whole name words.
+  const word = plan.query && !/\s/u.test(plan.query) && found.total <= found.rows.length ? fold(plan.query) : null;
+  const narrowed = word ? found.rows.filter((r) => fold(`${r.first_name} ${r.last_name}`).split(/[^a-z0-9]+/u).includes(word)) : found.rows;
+  const value = word && narrowed.length ? { ...found, rows: narrowed, total: narrowed.length } : found;
   if (patientIds) assertScope(value.rows.map((r) => ({ patientId: r.id })), patientIds);
   const sources = [querySource("search_patients"), ...value.rows.map((r) => ({ id: r.id, type: "patient" as const, label: `${r.first_name} ${r.last_name}` }))];
   if (metrics) {

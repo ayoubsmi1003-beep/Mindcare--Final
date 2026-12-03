@@ -23,7 +23,7 @@ const clip = (text: string) => text.trim().slice(0, 80);
 
 /** A word of the question that is a whole name word of at least one patient. */
 async function linkSurname(db: Pick<DbPort, "rpc">, words: readonly string[], asOf: string, signal: AbortSignal): Promise<string | null> {
-  for (const word of words.filter((w) => w.length >= 3).slice(0, 3)) {
+  for (const word of words.filter((w) => w.length >= 4).slice(0, 3)) {
     const spec = { mode: "list", population: "all", query: word, sort: "name", limit: 20, offset: 0 };
     const found = patientResult.parse(await gateReader(db).rpc("search_patients", { p_spec: JSON.stringify(spec), p_as_of: asOf }, signal));
     const tokens = found.rows.flatMap((r) => fold(`${r.first_name} ${r.last_name}`).split(/[^a-z0-9]+/u));

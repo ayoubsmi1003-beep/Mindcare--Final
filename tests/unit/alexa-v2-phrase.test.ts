@@ -27,6 +27,10 @@ describe("alexa v2 natural wording", () => {
     const withDate: Plan = { ...plan, period: "depuis le 3 novembre" };
     expect(naturalLead(withDate, "7 rendez-vous.", "x")).toBe("7 rendez-vous.");
   });
+  it("says a period of the calendar with its article", () => {
+    expect(naturalLead({ ...plan, period: "mois precedent" }, "123 consultations.", "x")).toContain("sur le mois precedent");
+    expect(naturalLead({ ...plan, period: "semaine derniere" }, "5 rendez-vous.", "x")).toContain("sur la semaine derniere");
+  });
   it("leaves any other sentence alone", () => {
     expect(naturalLead(plan, "Actifs : 12.", "x")).toBe("Actifs : 12.");
   });
