@@ -52,7 +52,15 @@ FAILED on error (one retry on 40001/40P01 only) · ambiguity policy · output (s
 - One appointment of a past window was answered « none »; now said unavailable (B2b). Picking it is B3a.
 - Past prescriptions are not read, only documents. Message drafts: always unavailable.
 - Medicine catalogue reads nothing without a search word.
-- To prove (B2c): « the last consultation » is the latest of the returned page of 20 only.
+- Settled (B2c): « the last consultation » is right — the gate sorts newest first (mig 186).
+
+## Proven by `scripts/checkpoint-alexa-reads.sql` (d958ddbf, owner role, counts equal to direct SQL)
+
+Consultations (all, open, closed, unsigned) · documents (issued, draft) · payments (rows, pending, collected, amounts,
+unpriced) · agenda (next year; past no-shows) · patients (active, sex missing, phone missing) · allergies of one patient.
+Assistant: refused on consultations, documents, finance; allowed on the agenda.
+**Not proven:** row-level scoping between practitioners; ordonnance and voided documents (no row); date-window
+consultation counts; patient filters beyond the two above; other patient sections; application and finance views; books.
 
 ## 3. Excluded on purpose
 
@@ -62,5 +70,5 @@ without a card, any unaudited read, anything that sends data off the machine.
 ## 4. Known semantic traps (settled by B3 with oracle tests)
 
 collected (`collected_at`) vs pending (`created_at`) · unpriced vs unpaid · two charge totals (232 000 vs
-230 167 DA; keep the finance-overview rule) · unsigned definition (8 162 vs 8 332) · agenda window ≤ 366 days ·
+230 167 DA; keep the finance-overview rule) · unsigned (settled by B2c: no definition gap) · agenda window ≤ 366 days ·
 cancelled hidden by default · hard-coded `+01:00` in `v2/period.ts` and `v2/execute.ts` → Africa/Algiers.

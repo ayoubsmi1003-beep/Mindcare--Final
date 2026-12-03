@@ -26,13 +26,13 @@ Specs: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | B1 | ready | TimeSpec replaces the free-text period | A4 | — | — |
 | B2a | done | Registry of what each v2 read really does | A4 | this session | f8d927d7 |
 | B2b | done | Unsupported instead of nearest read (Outcome type moved to B4) | B2a | this session | 1f7c64eb |
-| B2c | ready | Oracle proof per capability on mindcare; matrix statuses | B2b | — | — |
-| B3a | waiting | Appointments: next, previous, status, windows | B2, B1 | — | — |
-| B3b | waiting | Note content and sections | B2 | — | — |
-| B3c | waiting | Patient fields (phones, identity card, birth date) | B2 | — | — |
-| B3d | waiting | Documents versus prescriptions | B2 | — | — |
-| B3e | waiting | Finance axes and one charge rule | B2, B1 | — | — |
-| B3f | waiting | Settle the « unsigned » definition | B2 | — | — |
+| B2c | doing: list reads proven, the rest open | Oracle proof per capability on mindcare; matrix statuses | B2b | see matrix | d958ddbf |
+| B3a | ready | Appointments: next, previous, status, windows | B2, B1 | — | — |
+| B3b | ready | Note content and sections | B2 | — | — |
+| B3c | ready | Patient fields (phones, identity card, birth date) | B2 | — | — |
+| B3d | ready | Documents versus prescriptions | B2 | — | — |
+| B3e | ready | Finance axes and one charge rule | B2, B1 | — | — |
+| B3f | done | Settle the « unsigned » definition | B2 | this session | d958ddbf |
 | B4 | waiting | Verifier, response planner, filter read-back | B2 | — | — |
 | C1 | waiting: owner | Audited name lexicon gate | A0 | — | — |
 | C2 | waiting | Multi-key index, identity vs context scores | C1 | — | — |

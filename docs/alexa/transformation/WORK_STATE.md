@@ -65,6 +65,16 @@ is possible. 115 focused tests (then 47 after a typing fix) and the application 
 B2a wrongly called the notes section a gap; retracted. The nine-value Outcome type is **not** built (moved to B4).
 Not measured on the campaign.
 
+## WP-B2c (d958ddbf) — list reads proven against SQL
+`docker exec -i mc-p3 psql -v ON_ERROR_STOP=1 -U postgres -d <db> < scripts/checkpoint-alexa-reads.sql` (rolled back).
+`mindcare_eval`: 19 OK, 2 empty. `mindcare`: 11 OK, 10 empty (**it has no appointments, payments or allergies**, so it
+cannot score those families without synthetic rows). No difference on either. Security review: persistence safe; four
+overclaims fixed. It does not test row-level scoping. Coverage list: DOCTOR_WORKFLOW_MATRIX.
+**B3f settled:** draft notes = consultations with a draft = 8 160 on the eval copy; the old 8 332 matches the
+previously fixed dropped-status bug, not a definition gap (inferred, not re-run).
+Consequence: the reads checked return correct counts, so the failures in those families come from what is asked of them
+(which read, filters, period), not from the gate's counting.
+
 ## Environment (observed 2026-12-03)
 - Dev PC: i3-4150, 2 cores / 4 threads, 7.9 GB, Intel HD 4400, no usable NVIDIA GPU.
 - Doctor PC: i7 5th gen, 16 GB (owner). Core count and headroom **unmeasured**.
