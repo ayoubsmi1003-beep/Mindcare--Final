@@ -8,7 +8,7 @@
 //   node scripts/alexa-v2/eval/run.mjs --self-test
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -85,6 +85,8 @@ async function main(args) {
   if (cible === "dev" && (!/^http:\/\/127\.0\.0\.1:\d+$/.test(urlDev) || urlDev.endsWith(":3000"))) {
     throw new Error("--target dev : --url http://127.0.0.1:<port> d'un serveur lancé sur le clone (jamais le port 3000)");
   }
+  // --diag <fichier> : expériences de substitution (jamais un PASS). Par cas : { plan?, text?, appContext? }. Le plan est transmis au serveur par ALEXA_DIAG (clé = texte envoyé).
+  const diag = option("--diag", "") ? JSON.parse(readFileSync(option("--diag", ""), "utf8")) : {};
   const tous = set === "sealed" ? ouvrirScelle().tours : JSON.parse(readFileSync(FICHIERS.dev, "utf8"));
   // --ids : la conversation entière de chaque tour demandé, sinon le suivi n'aurait pas son début.
   const choisis = new Set(option("--ids", "").split(",").filter(Boolean));
@@ -100,10 +102,16 @@ async function main(args) {
   mkdirSync(SORTIE, { recursive: true });
 
   const dist = path.resolve(option("--dist", distParDefaut("v1")));
+  const fichierDiag = path.join(SORTIE, `diag-${label}.json`);
+  if (Object.keys(diag).length) {
+    const parTexte = {};
+    for (const t of tours) if (diag[t.id]?.plan) parTexte[diag[t.id].text ?? t.say] = diag[t.id].plan;
+    writeFileSync(fichierDiag, JSON.stringify(parTexte));
+  }
   let serveur = null, url = urlDev, cookie = "";
   const demarrer = async () => {
     if (cible === "harness") {
-      serveur = await demarrerServeurPaquet({ dist, db, priority, port: Number(option("--port", "3140")), variables: { ALEXA_ENGINE: moteur, ALEXA_TRACE: "1", ...(option("--meaning", "") ? { ALEXA_MEANING: option("--meaning", "") } : {}) } });
+      serveur = await demarrerServeurPaquet({ dist, db, priority, port: Number(option("--port", "3140")), variables: { ALEXA_ENGINE: moteur, ALEXA_TRACE: "1", ...(Object.keys(diag).length ? { ALEXA_DIAG: fichierDiag } : {}), ...(option("--meaning", "") ? { ALEXA_MEANING: option("--meaning", "") } : {}) } });
       url = serveur.url;
     }
     // La connexion pose un mot de passe neuf sur le CLONE : un serveur branché ailleurs la refuse.
@@ -125,7 +133,7 @@ async function main(args) {
         try { if (t.expect.oracle) verite = executerOracles([t], { base: db, instant, limite: 5000 }).resultats[t.id]; } catch { verite = { erreur: "relevé impossible" }; }
         try {
           conversationId ??= await nouvelleConversation(url, cookie);
-          const envoyer = () => envoyerTour(url, cookie, { text: t.say, conversationId, appContext: t.appContext });
+          const envoyer = () => envoyerTour(url, cookie, { text: diag[t.id]?.text ?? t.say, conversationId, appContext: { ...t.appContext, ...(diag[t.id]?.appContext ?? {}) } });
           let reponse = await envoyer();
           if (reponse.statut === 401) { cookie = await connecter(url, db); reponse = await envoyer(); }
           resultat = resumeReponse(reponse);
@@ -134,7 +142,7 @@ async function main(args) {
           resultat = { statut: 0, erreur: String(erreur.cause?.code ?? erreur.code ?? erreur.name), reponse: "", propositions: [], fin: null, evenements: [] };
         }
         appendFileSync(fichier, ecrireLigne({ id: t.id, set, moteur, dist: path.basename(path.dirname(dist)), cible, priority, instant, conversationId,
-          appContext: t.appContext, verite, ...resultat }, set));
+          appContext: t.appContext, verite, ...(diag[t.id] ? { diagnostic: Object.keys(diag[t.id]) } : {}), ...resultat }, set));
         console.log(`${++n}/${total} ${t.id} ${resultat.erreur ?? resultat.statut} ${resultat.delai ? "DÉLAI " : ""}${((resultat.ms ?? 0) / 1000).toFixed(1)} s`);
         if (resultat.erreur && !(await vivant())) {
           if (cible !== "harness") throw new Error("le serveur ne répond plus : le relancer puis --resume");

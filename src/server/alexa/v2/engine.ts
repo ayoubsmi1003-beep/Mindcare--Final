@@ -15,6 +15,7 @@ import { splitClauses } from "./clauses";
 import { alexaRecordCopy } from "@/i18n/alexa-records";
 import { patientConditionsGrounded } from "@/shared/alexa/request-contract";
 import { unsupportedFor } from "./capabilities";
+import { diagnosticPlan } from "./diagnostic";
 import { describeCondition, groundedModelFilters, linkEntities } from "./entities";
 import { chooseReading } from "./clarify";
 import { naturalLead } from "./phrase";
@@ -99,7 +100,10 @@ async function runOne(rawInput: TurnInput, deps: V2Dependencies, emit: (event: A
       listSize: memory.listIds.length, lastPlan: memory.lastPlan,
     };
     // The classifier reads the question in a fraction of a second; the local model is asked only when it is unsure.
-    const routed = picked ? { plan: planFor(picked, input.text, state, asOf).plan, sure: true } as const : await routePlan(input.text, state, asOf, deps.embed).catch(() => null);
+    // Diagnostic experiments only (harness with ALEXA_TRACE=1 and ALEXA_DIAG): a verified plan replaces the understanding stages. Never in a cabinet.
+    const injected = diagnosticPlan(input.text);
+    if (injected) trace["injected"] = true;
+    const routed = injected ? { plan: injected, sure: true } as const : picked ? { plan: planFor(picked, input.text, state, asOf).plan, sure: true } as const : await routePlan(input.text, state, asOf, deps.embed).catch(() => null);
     let plan = routed?.sure ? routed.plan : null;
     // Words no slot read may name a diagnosis or a drug of the cabinet: ask the data, never a list of expressions. What was linked is said.
     let linkedLabels: readonly string[] = [];

@@ -1,0 +1,17 @@
+c537fce4e8a28f28b4fe3f5b3f2e0c9b68466b376046f17d5c9e715d0bd67e28  tests/eval/alexa-v2-555/familles.dev.json
+7170cce3fb9247b31376f25fbfc4a0bc0dfa65cce508784c89f5e4ddfdd5e8d0  tests/eval/alexa-v2-555/familles.scellees.enc
+4e66d82b26c4b93777c0443e7e0f6dfc54e4465dc6d2dd1fd1736cc1d0459da6  tests/eval/alexa-v2-555/fragments-scelles.json
+c8944b394889a2294ee07d9647da29268b3cc5dd7deb9a45beaf0487292ca3d9  tests/eval/alexa-v2-555/recouvrements-anterieurs.json
+184e6a87429fe9d0ec57408368414a3c228270980b78752ae622635efb3af1ca  .eval-out/alexa-v2-555/note-r3c-v1m-dev.json
+1dbebb0f72b4a9f39fad37fe32d4f2626728159b6539c624e20e10f4b94ba854  .eval-out/alexa-v2-555/resultats-r3c-v1m-dev.jsonl
+beeaaef00c199fcef5ba73a8cf5387ea6c92a11f860cb4022682e738e0c2dcb5  .eval-out/alexa-v2-555/note-r3d-v2-dev.json
+cc2f7f8fda9991377cb7ab810d15ac414ec71571bde097608af127152a5f4e4d  .eval-out/alexa-v2-555/resultats-r3d-v2-dev.jsonl
+436afe9ff9337b86717271bd721531c4c9c277620112cade30b80738e879ed23  .eval-out/alexa-v2-555/note-r4-v2-dev.json
+292c3368a04504522d9fb3f6343e6011ab2ec6f7032b2aefb417cd7785974b55  .eval-out/alexa-v2-555/resultats-r4-v2-dev.jsonl
+bd587c422192e893130c96e063235589aac9ef65e6997526c94596175e874008  .eval-out/alexa-v2-555/note-r5-v2-dev.json
+12ea327617c28773875eb4cbde818039b962451843cf25303fc09742412bb67b  .eval-out/alexa-v2-555/resultats-r5-v2-dev.jsonl
+edf4da7b5cf25f665090d37548b5cef35675b6b222694f8b0187a0099f61921d  .eval-out/alexa-v2-555/note-r6-v2-dev.json
+0dd6618af7e8921dc4c8f32cab368bfb3aa24ce89c1621d30c96a79af95da804  .eval-out/alexa-v2-555/resultats-r6-v2-dev.jsonl
+40c4d85dfa630f955aaf266a43f62407ca48c62d1846f6a79b3ef49e01d5b049  .eval-out/alexa-v2-555/note-r7-v2-dev.json
+53af85255bc56477282e154d6ef4a0555c4f0a0f7dff84ca38edc62a6617e333  .eval-out/alexa-v2-555/resultats-r7-v2-dev.jsonl
+2824d0fd19c2a790d2778085b461ced03f9109919f8ad3b969f0542a3c9759f5  scripts/alexa-v2/eval/score.mjs

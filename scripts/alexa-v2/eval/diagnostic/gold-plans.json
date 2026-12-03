@@ -1,0 +1,22 @@
+{
+  "_note": "Verified plans for the substitution experiments, written from each case's SQL oracle (what is really asked), never from what the system answered. Keyed by case id. Diagnostic only: an injected turn is never a PASS.",
+  "pat-famille-chergui-3": { "intent": "patients", "subject": { "ref": "none" }, "output": "list", "query": "chergui" },
+  "pat-sexe-inconnu-5": { "intent": "patients", "subject": { "ref": "none" }, "output": "count", "filters": [{ "field": "sex", "op": "missing", "value": null }] },
+  "con-brouillons-2": { "intent": "consultations", "subject": { "ref": "none" }, "output": "count", "status": ["unsigned"] },
+  "con-mois-passe-4": { "intent": "consultations", "subject": { "ref": "none" }, "output": "count", "period": "le mois dernier" },
+  "age-absents-sem-2": { "intent": "agenda", "subject": { "ref": "none" }, "output": "list", "status": ["no_show"], "period": "la semaine passée" },
+  "age-jeudi-1": { "intent": "agenda", "subject": { "ref": "none" }, "output": "list", "period": "jeudi" },
+  "age-prochain-1": { "intent": "agenda", "subject": { "ref": "none" }, "output": "detail" },
+  "fin-jour-4": { "intent": "finance", "subject": { "ref": "none" }, "finance": "overview", "output": "totals", "period": "aujourd'hui" },
+  "fin-mois-1": { "intent": "finance", "subject": { "ref": "none" }, "finance": "overview", "output": "totals", "period": "ce mois-ci" },
+  "fin-semaine-nb-1": { "intent": "finance", "subject": { "ref": "none" }, "output": "count", "status": ["collected"], "period": "cette semaine" },
+  "fin-charges-2": { "intent": "finance", "subject": { "ref": "none" }, "finance": "composition", "period": "ce mois-ci" },
+  "doc-ordo-30j-1": { "intent": "documents", "subject": { "ref": "none" }, "output": "count", "kind": "ordonnance", "period": "les 30 derniers jours" },
+  "doc-emis-1": { "intent": "documents", "subject": { "ref": "none" }, "output": "list", "status": ["issued"], "period": "à ce jour" },
+  "pat-tel-aicha-2": { "intent": "patient", "subject": { "ref": "named", "name": "Aicha Heddadj" }, "section": "profile" },
+  "con-diag-telib-1": { "intent": "patient", "subject": { "ref": "named", "name": "Abdessalem Telib" }, "section": "diagnoses" },
+  "age-prochain-aicha-1": { "intent": "agenda", "subject": { "ref": "page" }, "output": "detail" },
+  "con-plan-brahim-1": { "intent": "patient", "subject": { "ref": "page" }, "section": "notes" },
+  "fin-du-belghit-1": { "intent": "finance", "subject": { "ref": "page" }, "output": "totals", "status": ["pending"] },
+  "doc-ghizlene-1": { "intent": "documents", "subject": { "ref": "page" }, "output": "list" }
+}
