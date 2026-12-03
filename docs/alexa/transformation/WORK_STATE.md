@@ -75,6 +75,14 @@ previously fixed dropped-status bug, not a definition gap (inferred, not re-run)
 Consequence: the reads checked return correct counts, so the failures in those families come from what is asked of them
 (which read, filters, period), not from the gate's counting.
 
+## WP-B1a (d7ad7df5) — dates read whole, or asked
+Probe with own phrases found confident wrong windows (« depuis lundi » → next Monday; « du 3 au 10 » → the 10th;
+« fin novembre » → the whole month; « depuis 3 mois » → no window at all). Fixed. 1 194 v2 tests pass (5 skipped),
+application type check passes. On the 357 dev turns 9 read differently, reviewed by eye. Not scored on the campaign.
+Known: « avant le week-end », « mi-novembre », « lundi en huit » are asked, not read.
+**To delete by hand** (temporary, blocked by the permission classifier): `tests/unit/zz-tmp-compare.test.ts` and
+`.eval-out/tmp-old/`. Both untracked.
+
 ## Environment (observed 2026-12-03)
 - Dev PC: i3-4150, 2 cores / 4 threads, 7.9 GB, Intel HD 4400, no usable NVIDIA GPU.
 - Doctor PC: i7 5th gen, 16 GB (owner). Core count and headroom **unmeasured**.

@@ -54,5 +54,5 @@ Found 2026-12-03 (WP-A1): `pnpm typecheck` fails in `tests/unit/alexa-v2-blind.t
 `contrat-workspace` charge tests (date) — from `../v2/PROGRESS.md`, baseline of 2026-11-30.
 
 ## 9. Next action
-**WP-B1 — structured TimeSpec** (ready; B3e also needs it). B3a–B3d and H1 are ready too. B2c is partly done (matrix
-lists what is unproven); A3 awaits its acceptance run.
+**WP-B3a — appointments: next, previous, status, windows** (ready). B3b–B3e, B1b and H1 are ready too. B1a is done;
+B2c is partly done; A3 awaits its acceptance run.

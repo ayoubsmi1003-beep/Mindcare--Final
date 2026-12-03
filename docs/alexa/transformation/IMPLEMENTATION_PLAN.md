@@ -283,6 +283,9 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 ## Phase B — Data correctness
 
 ### WP-B1
+**Split on 2026-12-04.**
+- **B1a** (done): ranges and limits are read whole or asked (`v2/period.ts`, `v2/slots.ts findPeriods`).
+- **B1b**: replace `Plan.period` text with a structured TimeSpec; grow the phrase table to ≥ 150; read stored `lastPlan` written in the old form.
 1. **ID:** B1
 2. **Objective:** TimeSpec replaces the free-text period
 3. **Root cause:** RC2

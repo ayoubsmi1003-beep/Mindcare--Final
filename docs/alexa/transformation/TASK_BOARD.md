@@ -23,7 +23,8 @@ Specs: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | H4 | waiting | Client re-attaches and never speaks a cancelled turn | H3 | — | — |
 | H5 | waiting | Scheduler lanes, one LLM slot, thread policy, RAM guard | H1 | — | — |
 | H6 | waiting | Stage telemetry and diagnostic report | H3 | — | — |
-| B1 | ready | TimeSpec replaces the free-text period | A4 | — | — |
+| B1a | done | Date ranges and limits read whole, or asked | A4 | this session | d7ad7df5 |
+| B1b | ready | Structured TimeSpec; phrase table ≥ 150 | B1a | — | — |
 | B2a | done | Registry of what each v2 read really does | A4 | this session | f8d927d7 |
 | B2b | done | Unsupported instead of nearest read (Outcome type moved to B4) | B2a | this session | 1f7c64eb |
 | B2c | doing: list reads proven, the rest open | Oracle proof per capability on mindcare; matrix statuses | B2b | see matrix | d958ddbf |
