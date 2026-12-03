@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { conditionSchema } from "@/shared/alexa/agent";
-import { linkEntities } from "@/server/alexa/v2/entities";
+import { describeCondition, groundedModelFilters, linkEntities } from "@/server/alexa/v2/entities";
 import type { Plan } from "@/shared/alexa/v2/plan";
 
 const signal = new AbortController().signal;
@@ -56,5 +56,22 @@ describe("alexa condition schema", () => {
     expect(conditionSchema.safeParse({ field: "diagnosis", op: "gt", value: "Trouble anxieux" }).success).toBe(false);
     expect(conditionSchema.safeParse({ field: "age", op: "gt", value: "abc" }).success).toBe(false);
     expect(conditionSchema.safeParse({ field: "sex", op: "eq", value: "F" }).success).toBe(true);
+  });
+});
+
+describe("alexa v2 conditions written by the model", () => {
+  const missingSex = { field: "sex", op: "missing", value: null } as const;
+  it("keeps an administrative gap whatever the wording, and says it back", () => {
+    expect(groundedModelFilters([missingSex], "combien de fiches où on a oublié de mettre homme ou femme")).toBe(true);
+    expect(describeCondition(missingSex)).toBe("sexe non renseigné");
+  });
+  it("keeps a number only when the question says it", () => {
+    const over = { field: "age", op: "gt", value: 60 } as const;
+    expect(groundedModelFilters([over], "les patients de plus de soixante ans")).toBe(true);
+    expect(groundedModelFilters([over], "les patients âgés")).toBe(false);
+  });
+  it("refuses money and clinical conditions the question does not mention", () => {
+    expect(groundedModelFilters([{ field: "outstanding_balance", op: "gt", value: 0 }], "la liste des patients de l'agenda")).toBe(false);
+    expect(groundedModelFilters([{ field: "outstanding_balance", op: "gt", value: 0 }], "les patients qui ont un impayé")).toBe(true);
   });
 });

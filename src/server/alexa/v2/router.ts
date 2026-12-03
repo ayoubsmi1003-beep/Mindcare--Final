@@ -4,7 +4,7 @@ import { vecteurRequeteSecondaireProduction } from "@/server/knowledge/vecteur-s
 import { isMedicationName } from "@/shared/alexa/medications";
 import { readFamily } from "@/shared/alexa/patient-question";
 import { asksForAChange, isClinicalKnowledgeQuestion } from "@/shared/alexa/request-contract";
-import { fold, nameIn, planFor, type SlotState } from "./slots";
+import { fold, nameIn, planFor, unreadOf, type SlotState } from "./slots";
 import weights from "./router-weights.json";
 
 /**
@@ -160,5 +160,5 @@ export async function routePlan(question: string, state: SlotState & { readonly 
   const route = await classify(question, embed);
   if (!route) return null;
   const { plan, unread } = planFor(route.label, question, state, asOf);
-  return { plan, sure: route.p >= CONFIDENT && !unread.length && route.label !== "unclear", label: route.label, alt: route.alt, p: route.p, unread };
+  return { plan, sure: route.p >= CONFIDENT && !unread.length && route.label !== "unclear", label: route.label, alt: route.alt, p: route.p, unread: unread.length || route.p >= CONFIDENT ? unread : unreadOf(question, asOf) };
 }

@@ -15,7 +15,7 @@ import { splitClauses } from "./clauses";
 import { alexaRecordCopy } from "@/i18n/alexa-records";
 import { patientConditionsGrounded } from "@/shared/alexa/request-contract";
 import { unsupportedFor } from "./capabilities";
-import { linkEntities } from "./entities";
+import { describeCondition, groundedModelFilters, linkEntities } from "./entities";
 import { chooseReading } from "./clarify";
 import { naturalLead } from "./phrase";
 import { planQuestion, type PlannerInfer } from "./planner";
@@ -104,6 +104,7 @@ async function runOne(rawInput: TurnInput, deps: V2Dependencies, emit: (event: A
     // Words no slot read may name a diagnosis or a drug of the cabinet: ask the data, never a list of expressions. What was linked is said.
     let linkedLabels: readonly string[] = [];
     let modelStatus: readonly string[] = [];
+    let modelFilters: NonNullable<Plan["filters"]> = [];
     if (!plan && routed && routed.unread?.length && (routed.plan.intent === "patients" || routed.plan.intent === "clarify" || routed.label === "unclear" || (routed.p ?? 1) < 0.5)) {
       const linked = await linkEntities(deps.db, routed.unread.join(" "), asOf, signal).catch(() => null);
       if (linked) {
@@ -118,10 +119,14 @@ async function runOne(rawInput: TurnInput, deps: V2Dependencies, emit: (event: A
       // plan what holds no patient data; any other turn it plans is asked again (the two closest readings), never answered.
       plan = await planQuestion(input.text, state, signal, deps.infer).catch((error: unknown) => { if (signal.aborted) throw error; return null; });
       const modelPlan = plan;
-      const agrees = !!modelPlan && !!routed && routed.plan.intent === modelPlan.intent && (modelPlan.subject.ref === "none" || modelPlan.subject.ref === "list") && patientConditionsGrounded(modelPlan.filters ?? [], input.text) && !modelPlan.anyOf?.length;
+      // The model says WHAT is asked (conditions, status, period, answer kind); WHO it is about stays what the classifier and the name linker found: the model never chooses a patient.
+      const mine = modelPlan && routed && routed.plan.intent === modelPlan.intent && !modelPlan.anyOf?.length ? { ...modelPlan, subject: routed.plan.subject } : null;
+      const agrees = !!mine && groundedModelFilters(mine.filters ?? [], input.text);
       trace["model"] = modelPlan ? { intent: modelPlan.intent, agrees, status: modelPlan.status } : null;
-      if (plan && !agrees && !SAFE_FOR_MODEL.has(plan.intent) && !(PRACTICE_READS.has(plan.intent) && plan.subject.ref === "none" && !plan.filters?.length)) plan = null;
+      if (mine && agrees) plan = mine;
+      else if (plan && !SAFE_FOR_MODEL.has(plan.intent) && !(PRACTICE_READS.has(plan.intent) && plan.subject.ref === "none" && !plan.filters?.length)) plan = null;
       modelStatus = plan?.status ?? [];
+      modelFilters = agrees ? mine!.filters ?? [] : [];
       if ((!plan || plan.intent === "clarify") && routed && "label" in routed && routed.label && routed.alt && routed.label !== "unclear") {
         trace["verdict"] = "two-readings";
         say(copy.chooseOne(copy.routeName[routed.label] ?? "", copy.routeName[routed.alt] ?? ""));
@@ -167,7 +172,7 @@ async function runOne(rawInput: TurnInput, deps: V2Dependencies, emit: (event: A
     if (execution.proposal) emit({ type: "proposal", ...execution.proposal });
     if (linkedLabels.length) say(copy.linked(linkedLabels));
     // A condition the model added is said, so the doctor can check it.
-    else if (modelStatus.length && !linkedLabels.length) say(copy.linked(modelStatus.map((s) => (alexaRecordCopy.fr.labels as Record<string, string>)[s] ?? s)));
+    else if (modelStatus.length || modelFilters.length) say(copy.linked([...modelFilters.map(describeCondition), ...modelStatus.map((s) => (alexaRecordCopy.fr.labels as Record<string, string>)[s] ?? s)]));
     sentences.forEach((text, index) => say(text, execution.kind, index === 0 ? execution.sources : []));
     const status: AgentTerminal = execution.proposal ? "needs_confirmation" : execution.status;
     done(status, {

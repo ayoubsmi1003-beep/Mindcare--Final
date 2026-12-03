@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { DbPort } from "@/services/db/port";
 import type { Plan } from "@/shared/alexa/v2/plan";
 import { gateReader, patientResult } from "../readers/gates";
+import { patientConditionsGrounded } from "@/shared/alexa/request-contract";
 import { fold } from "./slots";
 
 /**
@@ -20,6 +21,39 @@ type Condition = NonNullable<Plan["filters"]>[number];
 export interface Linked { readonly labels: readonly string[]; /** The plan fields to add to the plan that was read. */ readonly plan: (base: Plan) => Pick<Plan, "filters" | "anyOf" | "query"> }
 
 const clip = (text: string) => text.trim().slice(0, 80);
+
+const ADMINISTRATIVE = new Set(["phone", "identity_card", "birth_date", "sex", "administrative_incomplete"]);
+/**
+ * A condition the model wrote is kept only when the question can carry it: an administrative gap or a sex needs no special word (« oublié de mettre homme ou femme »);
+ * a number must be said in the question; money, diagnosis and treatment need their own words (patientConditionsGrounded). Whatever is kept is said back to the doctor.
+ */
+export function groundedModelFilters(filters: readonly Condition[], text: string): boolean {
+  const said = fold(text);
+  return filters.every((c) => {
+    if (ADMINISTRATIVE.has(c.field)) return true;
+    if (typeof c.value === "number" && ["age", "completed_consultations", "no_completed_days", "no_completed_months"].includes(c.field)) {
+      const words: Record<number, string> = { 1: "un", 2: "deux", 3: "trois", 4: "quatre", 5: "cinq", 6: "six", 12: "douze", 18: "dix-huit", 30: "trente", 60: "soixante" };
+      return new RegExp(`(?:^|[^0-9])${c.value}(?:[^0-9]|$)`, "u").test(said) || (words[c.value] ? said.includes(words[c.value]!) : false);
+    }
+    return patientConditionsGrounded([c], text);
+  });
+}
+
+/** A condition in plain French, for the doctor to check. */
+export function describeCondition(c: Condition): string {
+  const v = c.value;
+  if (c.field === "phone" && c.op === "missing") return "sans numéro de téléphone";
+  if (c.field === "identity_card" && c.op === "missing") return "sans carte d'identité";
+  if (c.field === "birth_date" && c.op === "missing") return "sans date de naissance";
+  if (c.field === "sex" && c.op === "missing") return "sexe non renseigné";
+  if (c.field === "sex" && c.op === "eq") return v === "F" ? "femmes" : "hommes";
+  if (c.field === "administrative_incomplete") return "dossier administratif incomplet";
+  if (c.field === "age" && typeof v === "number") return `âge ${c.op === "gt" ? "supérieur à" : c.op === "lt" ? "inférieur à" : c.op === "gte" ? "d'au moins" : c.op === "lte" ? "d'au plus" : "de"} ${v} ans`;
+  if (c.field === "outstanding_balance") return "solde impayé";
+  if (c.field === "completed_consultations" && typeof v === "number") return `${c.op === "eq" ? "exactement" : c.op === "gt" ? "plus de" : c.op === "gte" ? "au moins" : c.op === "lt" ? "moins de" : "au plus"} ${v} consultation${v > 1 ? "s" : ""}`;
+  if ((c.field === "no_completed_months" || c.field === "no_completed_days") && typeof v === "number") return `pas vus depuis ${v} ${c.field === "no_completed_months" ? "mois" : "jours"}`;
+  return String(v ?? c.field);
+}
 
 /** A word of the question that is a whole name word of at least one patient. */
 async function linkSurname(db: Pick<DbPort, "rpc">, words: readonly string[], asOf: string, signal: AbortSignal): Promise<string | null> {

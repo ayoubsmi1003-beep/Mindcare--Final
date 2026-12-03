@@ -132,6 +132,9 @@ function unreadWords(rest: string, periods: readonly string[], name?: string): s
     .filter((w) => w.length > 1 && !known(w) && !spoken.has(w));
 }
 
+/** The words of a question that none of the readers understood, whatever the route. */
+export const unreadOf = (question: string, asOf: string): string[] => unreadWords(fold(question), findPeriods(question, asOf), nameIn(question));
+
 export function planFor(label: RouteLabel, question: string, state: SlotState, asOf: string): Slots {
   const t = fold(question);
   const subject = subjectOf(t, question, label, state);
