@@ -28,7 +28,7 @@ Specs: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | B2a | done | Registry of what each v2 read really does | A4 | this session | f8d927d7 |
 | B2b | done | Unsupported instead of nearest read (Outcome type moved to B4) | B2a | this session | 1f7c64eb |
 | B2c | doing: list reads proven, the rest open | Oracle proof per capability on mindcare; matrix statuses | B2b | see matrix | d958ddbf |
-| B3a | ready | Appointments: next, previous, status, windows | B2, B1 | — | — |
+| B3a | doing: dev rerun pending | Appointments: next, previous, status, windows | B2, B1 | code committed | 6cd923ae |
 | B3b | ready | Note content and sections | B2 | — | — |
 | B3c | ready | Patient fields (phones, identity card, birth date) | B2 | — | — |
 | B3d | ready | Documents versus prescriptions | B2 | — | — |

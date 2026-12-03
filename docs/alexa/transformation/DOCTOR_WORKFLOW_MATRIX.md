@@ -49,7 +49,7 @@ FAILED on error (one retry on 40001/40P01 only) · ambiguity policy · output (s
 - **Retracted:** the notes section is not a gap. The history answer quotes note excerpts verbatim. (`query_alexa_note_sections` is still unused.)
 - Timeline asked → was answered with consultations; now said unavailable (B2b). `list_patient_timeline` is still unused.
 - Aftercare « brief » and « briefing » → was the radar list; now said unavailable (B2b).
-- One appointment of a past window was answered « none »; now said unavailable (B2b). Picking it is B3a.
+- One appointment of a past window was answered « none »; now said unavailable (B2b). B3a now picks the next, last or first appointment (unit-tested with a fake agenda; not proven on data).
 - Past prescriptions are not read, only documents. Message drafts: always unavailable.
 - Medicine catalogue reads nothing without a search word.
 - Settled (B2c): « the last consultation » is right — the gate sorts newest first (mig 186).

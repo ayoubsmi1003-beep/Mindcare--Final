@@ -83,6 +83,12 @@ Known: « avant le week-end », « mi-novembre », « lundi en huit » are asked
 **To delete by hand** (temporary, blocked by the permission classifier): `tests/unit/zz-tmp-compare.test.ts` and
 `.eval-out/tmp-old/`. Both untracked.
 
+## WP-B3a (6cd923ae) — next, last, first appointment
+« Un rendez-vous » always meant the next one. Now « dernier » reads the past year (or the stated period) and takes the
+latest, fetching the last page; « premier » takes the earliest of the window. 1 198 v2 tests and the application type
+check pass. **Acceptance not met yet:** the dev appointment cluster has not been rerun (needs a packaged v2 build).
+Limits: only voiced « dernier/précédent/premier »; « la fois d'avant » is not recognised; a past year at most.
+
 ## Environment (observed 2026-12-03)
 - Dev PC: i3-4150, 2 cores / 4 threads, 7.9 GB, Intel HD 4400, no usable NVIDIA GPU.
 - Doctor PC: i7 5th gen, 16 GB (owner). Core count and headroom **unmeasured**.
