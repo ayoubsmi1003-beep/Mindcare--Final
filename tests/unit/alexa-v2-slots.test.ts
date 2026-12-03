@@ -1,6 +1,6 @@
 // What the code reads from a question once its kind is known: names, dates, states, filters, and what it leaves unread.
 import { describe, expect, it } from "vitest";
-import { planFor } from "@/server/alexa/v2/slots";
+import { nameIn, planFor } from "@/server/alexa/v2/slots";
 
 const ASOF = "2026-12-02T09:00:00+01:00";
 const none = { listSize: 0, pagePatient: false, focusPatient: false };
@@ -34,6 +34,15 @@ describe("alexa v2 slots", () => {
     expect(plan("consultations", "la dernière consultation clôturée").plan).toMatchObject({ output: "detail" });
     expect(plan("appointments", "combien de rendez-vous demain").plan).toMatchObject({ output: "count" });
     expect(plan("finance", "quel est le montant total encaissé ce mois").plan).toMatchObject({ output: "totals" });
+  });
+  it("takes the fullest name of the sentence and not a title, an abbreviation or the capital that opens it", () => {
+    expect(nameIn("Veuillez me donner le portable de Mme Samia Ouaret.")).toBe("Samia Ouaret");
+    expect(nameIn("Tel Karim Haddad")).toBe("Karim Haddad");
+  });
+  it("does not drop a word no reader understood, on any list read", () => {
+    expect(plan("consultations", "Combien de comptes rendus restent à parapher ?").unread).toEqual(expect.arrayContaining(["parapher"]));
+    expect(plan("appointments", "combien de rendez-vous hier").unread).toEqual([]);
+    expect(plan("patients", "Combien de femmes actives avons-nous").unread).toEqual([]);
   });
   it("lists debtors, biggest first", () => {
     expect(plan("patients", "qui nous doit de l'argent").plan).toMatchObject({ sort: "outstanding_desc", filters: [{ field: "outstanding_balance", op: "gt", value: 0 }] });

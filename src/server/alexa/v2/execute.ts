@@ -125,6 +125,7 @@ async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
   if (domain !== "agenda" && (status?.length ?? 0) > 1) return ask(copy.oneStatus);
   const spec: Record<string, unknown> = { ...(patientId ? { patientId } : {}), offset: 0 };
   if (domain === "agenda") {
+    if (period && Date.parse(period.to) - Date.parse(period.from) > 366 * 86400000) return ask(copy.windowTooLong);
     // The gate needs a window: today for the practice, the year ahead for one patient's next appointment.
     if (!period) {
       const today = aujourdHuiCabinet(new Date(c.asOf));
@@ -230,9 +231,12 @@ async function application(plan: Plan, c: ExecuteContext): Promise<Execution> {
 async function finance(plan: Plan, c: ExecuteContext): Promise<Execution> {
   if (c.resolved.patientIds) return ask(copy.listNotHere);
   const { rpc } = gateReader(c.db), today = aujourdHuiCabinet(new Date(c.asOf));
-  const read = (period: Period | undefined) => readFinanceView("v2", plan.finance ?? "overview",
-    period ? civilDay(period.from) : `${today.slice(0, 7)}-01`, period ? lastDay(period) : today, 0, (name, args, signal) => rpc(name, args, signal), c.signal);
-  const main = await read(c.resolved.period), other = c.resolved.compare ? await read(c.resolved.compare) : null;
+  // The finance reader takes whole civil days as instants at midnight Algiers time, and at most a year (E4 trace: bare dates made every finance read fail as « malformed »).
+  const month: Period = { from: `${today.slice(0, 7)}-01T00:00:00+01:00`, to: `${ajouterJours(today, 1)}T00:00:00+01:00` };
+  const windows = [c.resolved.period ?? month, ...(c.resolved.compare ? [c.resolved.compare] : [])];
+  if (windows.some((w) => Date.parse(w.to) - Date.parse(w.from) > 366 * 86400000)) return ask(copy.windowTooLong);
+  const read = (period: Period) => readFinanceView("v2", plan.finance ?? "overview", period.from, period.to, 0, (name, args, signal) => rpc(name, args, signal), c.signal);
+  const main = await read(windows[0]!), other = windows[1] ? await read(windows[1]) : null;
   return say(main.text, { lines: other ? [other.text] : [], sources: [...main.evidence, ...(other?.evidence ?? [])] });
 }
 

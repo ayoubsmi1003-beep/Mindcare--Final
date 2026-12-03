@@ -76,6 +76,7 @@ const DOMAIN_CUES: readonly (readonly [RouteLabel, RegExp])[] = [
   ["documents", /\b(?:ordonnances?|certificats?|documents?|justificatifs?|attestations?|courriers?)\b/u],
   ["consultations", /\b(?:consultations?|seances?|notes?|signature|signe\w*|clotur\w*)\b/u],
   ["finance", /\b(?:chiffre d'affaires|recettes?|benefices?|charges?|bilan|tresorerie)\b/u],
+  ["patient_profile", /\b(?:tel|telephone|portable|coordonnees|adresse|naissance)\b/u],
 ];
 
 export interface Route { readonly label: RouteLabel; readonly p: number; readonly alt: RouteLabel }

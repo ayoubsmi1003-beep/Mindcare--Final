@@ -15,6 +15,17 @@ const noPatients = { total: 0, rows: [], metrics: {}, unknownAge: 0, revision: "
 const spec = () => JSON.parse(calls[0]!.args.p_spec as string) as Record<string, unknown>;
 
 describe("alexa v2 executor", () => {
+  it("reads the finance panels over whole civil days at midnight Algiers time, and refuses more than a year", async () => {
+    const pulse = { revenu_periode: 100, charges_periode: 40, resultat_net_periode: 60, nb_seances_periode: 3, panier_moyen: 33, impayes_total: 0, impayes_count: 0, revenu_aujourdhui: 0, revenu_semaine: 0, revenu_mois: 100, nb_charges_recurrentes: 0 };
+    const period = { from: "2026-11-01T00:00:00+01:00", to: "2026-12-01T00:00:00+01:00" };
+    const ctx = context({ du: "2026-11-01", au: "2026-11-30", pulse }, { ok: true, period });
+    const said = await executePlan({ intent: "finance", subject: { ref: "none" }, finance: "overview", output: "totals" }, ctx);
+    expect(said.status).toBe("completed");
+    expect(calls[0]!.args).toMatchObject({ p_period_start: "2026-11-01", p_period_end: "2026-11-30" });
+    const wide = await executePlan({ intent: "finance", subject: { ref: "none" }, finance: "overview" }, context({}, { ok: true, period: { from: "2000-01-01T00:00:00+01:00", to: "2026-12-02T00:00:00+01:00" } }));
+    expect(wide.status).toBe("needs_input");
+    expect(calls).toHaveLength(0);
+  });
   it("refuses a row that belongs to another patient than the resolved one", async () => {
     const row = { id: other, patientId: other, label: "x", at: asOf, status: "confirmed", amount: null };
     const plan: Plan = { intent: "agenda", subject: { ref: "focus" } };

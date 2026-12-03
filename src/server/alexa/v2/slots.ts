@@ -53,7 +53,7 @@ function ordinalOf(t: string): number | null {
   return index >= 0 ? index + 1 : Number.parseInt(word, 10) || null;
 }
 
-const NOT_NAMES = /^(?:alexa|bonjour|salut|merci|monsieur|madame|mademoiselle|mme|mr|docteur|patient|patiente|dossier|jusqu'\p{L}+)$/iu;
+const NOT_NAMES = /^(?:alexa|bonjour|salut|merci|monsieur|madame|mademoiselle|mme|mlle|mr|dr|docteur|patient|patiente|dossier|tel|tél|num|numero|numéro|portable|veuillez|jusqu'\p{L}+)$/iu;
 /** The capital that opens a sentence on a participle or a noun (« Délivrés », « Prescription ») is the sentence's own, not a surname. */
 const OPENING_WORD = /(?:é|ée|és|ées|ions?)$/iu;
 export function nameIn(question: string): string | undefined {
@@ -61,7 +61,8 @@ export function nameIn(question: string): string | undefined {
   const runs = unknownNameRuns(question)
     .map((run) => ({ ...run, words: run.words.filter((w) => !NOT_NAMES.test(w) && !(w === first && OPENING_WORD.test(w))) }))
     .filter((run) => run.words.length && (run.words.length >= 2 || run.upper));
-  return runs[0]?.words.join(" ");
+  // The fullest name in the sentence, not whatever capital comes first.
+  return [...runs].sort((a, b) => b.words.length - a.words.length)[0]?.words.join(" ");
 }
 
 function subjectOf(t: string, question: string, label: RouteLabel, state: SlotState): Plan["subject"] {
@@ -121,12 +122,14 @@ function patientFilters(t: string): { filters: Condition[]; rest: string; sort?:
 /** Words a patient list may contain without adding a condition. */
 const PLAIN = new Set(("pour a ai au aux avec avons avez as ce ces cet cette ceux celles c chez combien d dans de des donne donnez dis dit dites dossier dossiers du effectif elle elles en entre est et eux fais faire faut fiche fiches grand il ils j je l la le les leur leurs liste listes lister lesquels lesquelles m mes moi mon montre montrez nombre nos notre nous on ont ou par parmi patient patients patiente patientele malade malades personne personnes gens peux peut pouvez affiche afficher sors sortir quel quelle quels quelles qu que qui s sa se ses si son sont suivi suivis suivie suivies sur t te toi total tous tout toute toutes un une vous voir veux voudrais y ans an age ages plus moins gros grands abord aussi encore actuellement maintenant cabinet alexa plait stp svp il-y-a vu vus vue venu venus consulte consultes recu recus nouveau nouveaux nouvelles nouvelle cree crees ajoute ajoutes inscrit inscrits depuis pendant durant ce-mois mois semaine annee jour jours aujourd'hui actifs actif enregistre enregistres numero telephone parmi d'abord merci bonjour je-voudrais savoir recherche cherche trouve retrouve donc alors fait faites").split(" "));
 
+const KNOWN_EXTRA = new Set("rendez vous rdv agenda planning calendrier consultation consultations seance seances visite visites document documents ordonnance ordonnances certificat certificats justificatif justificatifs attestation attestations paiement paiements encaissement encaissements encaisse encaisses regle regles paye payes impaye impayes charge charges depense depenses recette recettes chiffre affaires facture factures montant montants somme tarif prix brouillon brouillons emis emises delivre delivres delivree delivrees annule annules annulee annulees manque manques manquee absent absents absente presente presentes confirme confirmes confirmee arrive arrives demande demandes termine termines terminee honore honores ouverte ouvertes ouvert cours cloture clotures cloturee signe signes signee signature signatures note notes aujourd hui demain hier apres avant prochain prochaine prochains dernier derniere derniers premier premiere semaine semaines mois annee ans jour jours matin soir midi heure heures liste lister montre montrer donne donner dis dites affiche afficher voir quel quelle quels quelles quand comment ou ni car mais donc puis ensuite deja encore deux trois quatre cinq six sept huit neuf dix entre depuis jusqu pendant durant vers chez avec sans sous sur dans par pour selon tout tous toute toutes autre autres meme memes aussi seulement juste uniquement plutot sinon ca cela ceci celui celle ceux celles ici voila voici svp stp plait merci bonjour salut alexa docteur veuillez pouvez peux peut pourriez pourrais voudrais souhaite souhaiterais besoin savoir indiquer communiquer preciser trouver retrouver chercher recherche regarde regarder verifie verifier compte compter calcule calculer total totale nombre combien quantite active actives".split(" "));
+const known = (w: string) => PLAIN.has(w) || KNOWN_EXTRA.has(w) || [w.replace(/(?:es|e|s|x)$/u, ""), w.replace(/(?:ees|ee|es|e|s)$/u, "")].some((stem) => stem.length > 2 && (PLAIN.has(stem) || KNOWN_EXTRA.has(stem)));
 function unreadWords(rest: string, periods: readonly string[], name?: string): string[] {
   let left = ` ${rest} `;
   for (const period of periods) left = left.replace(period, " ");
   const spoken = new Set(fold(name ?? "").split(" "));
   return left.split(/[^a-z0-9']+/u).map((w) => w.replace(/^(?:l|d|j|qu|s|n|c|m|t)'/u, ""))
-    .filter((w) => w.length > 1 && !PLAIN.has(w) && !spoken.has(w));
+    .filter((w) => w.length > 1 && !known(w) && !spoken.has(w));
 }
 
 export function planFor(label: RouteLabel, question: string, state: SlotState, asOf: string): Slots {
@@ -142,7 +145,8 @@ export function planFor(label: RouteLabel, question: string, state: SlotState, a
   const left = TIME_LEFT.exec(periods.reduce((s, p) => s.replace(p, " "), t));
   if (!when.period && left) when.period = left[0];
   const base = { subject, ...when };
-  const done = (plan: Plan, unread: readonly string[] = []): Slots => ({ plan, unread });
+  // A word none of the readers understood (« en attente de signature ») must not vanish: the question goes to the model or is asked again.
+  const done = (plan: Plan, unread?: readonly string[]): Slots => ({ plan, unread: unread ?? (["agenda", "consultations", "documents", "finance"].includes(plan.intent) ? unreadWords(t, periods, subject.name) : []) });
 
   const section = PATIENT_LABELS[label];
   if (section) return done({ ...base, intent: "patient", section });

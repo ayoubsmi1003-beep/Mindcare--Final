@@ -1,12 +1,15 @@
 import { z } from "zod";
 import type { DbPort } from "@/services/db/port";
 import type { Plan } from "@/shared/alexa/v2/plan";
-import { gateReader } from "../readers/gates";
+import { gateReader, patientResult } from "../readers/gates";
+import { fold } from "./slots";
 
 /**
- * Entity linking against the cabinet's own records: the words no slot could read are put to a read-only gate (app.alexa_link_entities, migration 239),
- * which answers with the diagnoses and drugs that exist in the active dossiers and look like them. No list of expressions lives in the code:
- * a new diagnosis in the data is linkable the day it is entered. The gate returns labels and counts, never a patient.
+ * Entity linking against the cabinet's own records. The words no slot could read are put to the audited gates:
+ *  - a surname: search_patients (the word must be a whole name word of a patient, not a fragment);
+ *  - a diagnosis or a drug: app.alexa_link_entities (migration 239), which answers with the diagnoses and drugs that exist in the active dossiers
+ *    and look like the phrase. A diagnosis or a drug nobody has in a dossier is never linked (« actives » must not become a drug).
+ * No list of expressions lives in the code: a new diagnosis in the data is linkable the day it is entered. The gates return labels and counts, never a patient.
  */
 const linkResult = z.object({
   diagnoses: z.array(z.object({ code: z.string().nullable(), label: z.string().min(2).max(300), patients: z.number().int().nonnegative() })).max(3),
@@ -14,29 +17,44 @@ const linkResult = z.object({
 }).strict();
 
 type Condition = NonNullable<Plan["filters"]>[number];
-export interface Linked { readonly labels: readonly string[]; /** The plan fields to add to the plan that was read. */ readonly plan: (base: Plan) => Pick<Plan, "filters" | "anyOf"> }
+export interface Linked { readonly labels: readonly string[]; /** The plan fields to add to the plan that was read. */ readonly plan: (base: Plan) => Pick<Plan, "filters" | "anyOf" | "query"> }
 
 const clip = (text: string) => text.trim().slice(0, 80);
+
+/** A word of the question that is a whole name word of at least one patient. */
+async function linkSurname(db: Pick<DbPort, "rpc">, words: readonly string[], asOf: string, signal: AbortSignal): Promise<string | null> {
+  for (const word of words.filter((w) => w.length >= 3).slice(0, 3)) {
+    const spec = { mode: "list", population: "all", query: word, sort: "name", limit: 20, offset: 0 };
+    const found = patientResult.parse(await gateReader(db).rpc("search_patients", { p_spec: JSON.stringify(spec), p_as_of: asOf }, signal));
+    const tokens = found.rows.flatMap((r) => fold(`${r.first_name} ${r.last_name}`).split(/[^a-z0-9]+/u));
+    if (tokens.includes(word)) return word;
+  }
+  return null;
+}
 
 export async function linkEntities(db: Pick<DbPort, "rpc">, phrase: string, asOf: string, signal: AbortSignal): Promise<Linked | null> {
   const text = phrase.trim().slice(0, 120);
   if (text.length < 3) return null;
-  const found = linkResult.parse(await gateReader(db).rpc("alexa_link_entities", { p_phrase: text, p_as_of: asOf }, signal));
-  if (!found.diagnoses.length && !found.medications.length) return null;
+  const surname = await linkSurname(db, fold(text).split(/[^a-z0-9]+/u), asOf, signal).catch(() => null);
+  const rest = surname ? fold(text).split(/[^a-z0-9]+/u).filter((w) => w !== surname).join(" ") : text;
+  const found = rest.trim().length >= 3 ? linkResult.parse(await gateReader(db).rpc("alexa_link_entities", { p_phrase: rest, p_as_of: asOf }, signal)) : { diagnoses: [], medications: [] };
+  // Something nobody has in a dossier is not a condition of the practice: it is a word that was not understood.
+  const diagnoses = found.diagnoses.filter((d) => d.patients > 0), medications = found.medications.filter((m) => m.patients > 0);
+  if (!surname && !diagnoses.length && !medications.length) return null;
   const mk = (field: "diagnosis" | "medication", value: string): Condition => ({ field, op: "eq", value: clip(value) });
-  const diagnoses = found.diagnoses.map((d) => mk("diagnosis", d.label)), medications = found.medications.map((m) => mk("medication", m.name));
+  const dConds = diagnoses.map((d) => mk("diagnosis", d.label)), mConds = medications.map((m) => mk("medication", m.name));
   // Both a diagnosis and a drug were named: both must hold. Several close readings of one kind: any of them.
-  const both = diagnoses.length > 0 && medications.length > 0;
-  const pickedDiagnoses = both ? diagnoses.slice(0, 1) : diagnoses, pickedMedications = both ? medications.slice(0, 1) : medications;
-  const all = [...pickedDiagnoses, ...pickedMedications];
-  const labels = all.map((c) => String(c.value));
+  const both = dConds.length > 0 && mConds.length > 0;
+  const all = [...(both ? dConds.slice(0, 1) : dConds), ...(both ? mConds.slice(0, 1) : mConds)];
+  const labels = [...(surname ? [surname] : []), ...all.map((c) => String(c.value))];
   return {
     labels,
     plan: (base) => {
-      const shared = base.filters ?? [];
-      if (all.length === 1 || both) return { filters: [...shared, ...all] };
+      const shared = base.filters ?? [], query = surname ? { query: surname } : {};
+      if (all.length === 0) return query;
+      if (all.length === 1 || both) return { ...query, filters: [...shared, ...all] };
       // Several readings of one kind: any of them (groups of at most 4 conditions, up to 4 groups).
-      return { anyOf: all.slice(0, 4).map((c) => [c, ...shared]) };
+      return { ...query, anyOf: all.slice(0, 4).map((c) => [c, ...shared]) };
     },
   };
 }
