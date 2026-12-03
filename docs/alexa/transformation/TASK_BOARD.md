@@ -1,0 +1,68 @@
+# Alexa — task board
+
+Status: `ready` · `doing` · `done` (tests passed, hash recorded) · `waiting` (dependency) · `waiting: owner` · `no-go` (experiment failed).
+A package becomes `ready` when everything it depends on is `done`. Write your files in « Holder » when you start.
+Specs: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+
+## First packages
+1. **A0** environment truth — ready now.
+2. Then in parallel: **A1** (provider id), **A2** (scorer), **H1** (measurements).
+3. Then: A3 → A4 → B2.
+
+| ID | Status | Objective | Depends on | Holder (session, files) | Commit |
+|---|---|---|---|---|---|
+| A0 | ready | Record the true environment; fix wrong figures | — | — | — |
+| A1 | waiting | Name the local provider after the real role, not MiniCPM | A0 | — | — |
+| A2 | waiting | Denominators fixed by the dataset | A0 | — | — |
+| A3 | waiting | Harness runs on `mindcare` and records the gate spec | A2 | — | — |
+| A4 | waiting | Gold plan for every scored dev turn | A2 | — | — |
+| A5 | waiting | Replay one turn; run substitution experiments | A3, A4 | — | — |
+| H1 | waiting | ◆ Measure memory and CPU; audit duplicate ONNX sessions | A0 | — | — |
+| H2 | waiting | Migration 240: turn jobs, events, gates, claim v-next | A0 | — | — |
+| H3 | waiting | Ordered runner, lease, heartbeat, events, cancel, re-attach | H2 | — | — |
+| H4 | waiting | Client re-attaches and never speaks a cancelled turn | H3 | — | — |
+| H5 | waiting | Scheduler lanes, one LLM slot, thread policy, RAM guard | H1 | — | — |
+| H6 | waiting | Stage telemetry and diagnostic report | H3 | — | — |
+| B1 | waiting | TimeSpec replaces the free-text period | A4 | — | — |
+| B2 | waiting | Capability registry, Outcome, matrix statuses proven | A4 | — | — |
+| B3a | waiting | Appointments: next, previous, status, windows | B2, B1 | — | — |
+| B3b | waiting | Note content and sections | B2 | — | — |
+| B3c | waiting | Patient fields (phones, identity card, birth date) | B2 | — | — |
+| B3d | waiting | Documents versus prescriptions | B2 | — | — |
+| B3e | waiting | Finance axes and one charge rule | B2, B1 | — | — |
+| B3f | waiting | Settle the « unsigned » definition | B2 | — | — |
+| B4 | waiting | Verifier, response planner, filter read-back | B2 | — | — |
+| C1 | waiting: owner | Audited name lexicon gate | A0 | — | — |
+| C2 | waiting | Multi-key index, identity vs context scores | C1 | — | — |
+| C3 | waiting | ◆ Calibrate thresholds on the written-name suite | C2 | — | — |
+| C4 | waiting: owner | Medication lexicon, mention parser, five operations | A0 | — | — |
+| C5 | waiting | Confusion-pair suite and ask policy | C4 | — | — |
+| D1 | waiting | Dialogue acts, referents, slot operations | B1, B2 | — | — |
+| D2 | waiting | State model and property tests | D1 | — | — |
+| D3 | waiting | One-slot repair and short commands | D1 | — | — |
+| D4 | waiting | Clause split and multi-intent | B2 | — | — |
+| D5 | waiting | Recalibrate router; capability cards; arbiter on disagreement | B2 | — | — |
+| E1 | waiting | ◆ Chunk lengths and retrieval baseline | A3 | — | — |
+| E2 | waiting | Query normaliser, evidence windows, window page, tables | E1 | — | — |
+| E3 | waiting | ◆ mmarco four-arm experiment | E2 | — | — |
+| E4 | waiting | Book follow-ups and insufficient evidence | E2, D1 | — | — |
+| E5 | waiting | Enable mmarco (only if E3 says go) | E3 go | — | — |
+| F1 | waiting | ◆ Synthetic speech suites; beam; noise suppression | G1 | — | — |
+| F2 | waiting | ◆ Does word probability predict errors? | F1 | — | — |
+| F3 | waiting | ◆ Hotword three-arm experiment | F1, C2 | — | — |
+| F4 | waiting | ◆ Encode once, decode with several prompts; N-best | F1 | — | — |
+| F5 | waiting | Two-pass transcription with SpeechEvidence | F2, F3, F4, C2, C4 | — | — |
+| G1 | waiting | Piper adapter behind VOICE_TTS | A0 | — | — |
+| G2 | waiting | Speech normaliser, prosody, 100-sentence benchmark, notices | G1 | — | — |
+| G3 | waiting | State machine audit and per-stage voice trace | H6 | — | — |
+| G4 | waiting | Barge-in, device recovery, wake false accept/reject | G3 | — | — |
+| G5 | waiting | Endpointing measurement | F1 | — | — |
+| G6 | waiting | Piper default; remove Kokoro from the package | G2 go | — | — |
+| G7 | waiting | Remove the retired live-voice path | G3 | — | — |
+| I1 | waiting | HC-1 hold-out, sealed | B2 | — | — |
+| I2 | waiting | Workflow scripts and component suites in the harness | B2, D2 | — | — |
+| I3 | waiting | Full dev rerun and taxonomy after each phase | end of each phase | — | — |
+| J1 | waiting | Gate run | all | — | — |
+| J2 | waiting: owner | Optional owner listening session | G2 | — | — |
+| J3 | waiting: owner | Flip the default engine (owner go only) | J1 passed + owner | — | — |
+| J4 | waiting: owner | Retire v1 and its request shapes (owner go only) | J3 + owner | — | — |
