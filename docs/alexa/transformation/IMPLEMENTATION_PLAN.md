@@ -40,7 +40,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Counts, last migration and hardware figures are written with the command that produced them.
 13. **Resources:** none
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-A0): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-A0): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-A1
@@ -61,7 +61,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** No `local-minicpm` written by new turns; old turns still replay.
 13. **Resources:** none
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-A1): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-A1): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-A2
@@ -83,7 +83,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Dev denominator is 342 for every run; both figures published.
 13. **Resources:** none
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-A2): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-A2): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-A3
@@ -105,7 +105,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** 100 % of dev turns traced; a forced slow turn completes; refusal without the flag.
 13. **Resources:** long runs in background
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-A3): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-A3): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-A4
@@ -125,7 +125,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Every scored dev turn has gold; stage table generated.
 13. **Resources:** none
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-A4): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-A4): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-A5
@@ -146,7 +146,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** One turn replays in < 5 min on the i3; four experiments reported.
 13. **Resources:** model runs are slow on the i3
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-A5): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-A5): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ## Phase H — Reliability
@@ -169,7 +169,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** A measured table replaces every estimate.
 13. **Resources:** 10 profiles, about a day on the i3
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-H1): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-H1): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-H2
@@ -191,7 +191,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Checkpoint green; another user cannot read a job or event.
 13. **Resources:** small tables
 14. **Rollback:** revert the code commit; the migration stays (never edit or drop an applied one); a correction is a new migration
-15. **Commit:** `chore(alexa-H2): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-H2): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-H3
@@ -214,7 +214,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Chaos list of RELIABILITY §6 passes: no loss, no duplicate, no stale.
 13. **Resources:** one heartbeat write per 10 s
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-H3): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-H3): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-H4
@@ -235,7 +235,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Disconnect and restart scenarios lose nothing.
 13. **Resources:** none
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-H4): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-H4): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-H5
@@ -256,7 +256,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** A fake background load cannot starve a voice turn.
 13. **Resources:** measured in H1
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-H5): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-H5): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-H6
@@ -277,7 +277,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** A failed turn names its stage; no name or drug in any log.
 13. **Resources:** low
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-H6): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-H6): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ## Phase B — Data correctness
@@ -300,7 +300,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** No phrase yields a window that ignores a word; model cannot emit a date.
 13. **Resources:** none
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `feat(alexa-B1): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-B1): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-B2
@@ -321,7 +321,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Every branch is registered; every R status has an oracle test.
 13. **Resources:** none
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `feat(alexa-B2): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-B2): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-B3a
@@ -341,7 +341,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** The appointment cluster of the dev set passes in a rerun.
 13. **Resources:** none
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `feat(alexa-B3a): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-B3a): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-B3b
@@ -360,7 +360,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Note cluster passes.
 13. **Resources:** none
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `feat(alexa-B3b): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-B3b): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-B3c
@@ -379,7 +379,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Field cluster passes; no schema error reaches the doctor.
 13. **Resources:** none
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `feat(alexa-B3c): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-B3c): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-B3d
@@ -399,7 +399,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Document cluster passes.
 13. **Resources:** none
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `feat(alexa-B3d): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-B3d): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-B3e
@@ -420,7 +420,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Finance cluster passes; one total per period.
 13. **Resources:** none
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `feat(alexa-B3e): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-B3e): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-B3f
@@ -439,7 +439,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Definition written; gate and truth agree.
 13. **Resources:** none
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `feat(alexa-B3f): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-B3f): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-B4
@@ -460,7 +460,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** S1 and S2 = 0 on dev.
 13. **Resources:** none
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `feat(alexa-B4): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-B4): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ## Phase C — Identity
@@ -483,7 +483,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Roles without patient access get nothing; audit row written.
 13. **Resources:** one read per revision
 14. **Rollback:** revert the code commit; the migration stays (never edit or drop an applied one); a correction is a new migration
-15. **Commit:** `feat(alexa-C1): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-C1): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-C2
@@ -504,7 +504,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Test families of §7 pass; no silent pick.
 13. **Resources:** index of about 1 600 names in memory
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `feat(alexa-C2): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-C2): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-C3
@@ -524,7 +524,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** 0 wrong auto-selections; recall and clarification rate reported.
 13. **Resources:** none
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `feat(alexa-C3): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-C3): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-C4
@@ -545,7 +545,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Nothing absent is filled in; operations never conflated.
 13. **Resources:** catalogue index in memory
 14. **Rollback:** revert the code commit; the migration stays (never edit or drop an applied one); a correction is a new migration
-15. **Commit:** `feat(alexa-C4): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-C4): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-C5
@@ -564,7 +564,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** High-risk confusion auto-resolved = 0.
 13. **Resources:** none
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `feat(alexa-C5): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-C5): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ## Phase D — Dialogue and understanding
@@ -587,7 +587,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** A→B→« son traitement » answers about B, page stays A.
 13. **Resources:** none
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-D1): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-D1): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-D2
@@ -606,7 +606,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** S8 = 0.
 13. **Resources:** none
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-D2): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-D2): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-D3
@@ -626,7 +626,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** No « deux lectures » when one slot is missing.
 13. **Resources:** none
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-D3): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-D3): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-D4
@@ -646,7 +646,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Unit table green.
 13. **Resources:** none
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-D4): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-D4): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-D5
@@ -667,7 +667,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Intent ≥ 85 % on blind, subject invented 0.
 13. **Resources:** arbiter 30 s per call on the i3
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-D5): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-D5): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ## Phase E — Books
@@ -689,7 +689,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Baseline table written.
 13. **Resources:** background
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-E1): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-E1): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-E2
@@ -710,7 +710,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Quote fidelity 100 %; page accuracy up on dev.
 13. **Resources:** a few ms
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-E2): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-E2): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-E3
@@ -729,7 +729,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Go only if MRR and R@1 improve on both, p95 ≤ 3 s.
 13. **Resources:** CPU heavy
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-E3): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-E3): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-E4
@@ -749,7 +749,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Follow-up book turns ≥ 50 %.
 13. **Resources:** none
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-E4): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-E4): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-E5
@@ -768,7 +768,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Same metrics as E3 in the product path.
 13. **Resources:** per E3
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-E5): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-E5): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ## Phase F — Speech to text
@@ -790,7 +790,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Table of WER, names, drugs, latency, CPU.
 13. **Resources:** background
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-F1): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-F1): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-F2
@@ -809,7 +809,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Decision written; use only if AUROC ≥ 0.75.
 13. **Resources:** measured
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-F2): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-F2): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-F3
@@ -829,7 +829,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Go only with a gain and insertion ≤ the « none » arm.
 13. **Resources:** measured
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-F3): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-F3): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-F4
@@ -849,7 +849,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Cost per span and gain reported; go/no-go.
 13. **Resources:** measured
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-F4): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-F4): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-F5
@@ -869,7 +869,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Names and drugs right up on F1 suite; inserted entities not up.
 13. **Resources:** +1–3 s on uncertain turns (hypothesis)
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-F5): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-F5): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ## Phase G — Voice and speech out
@@ -891,7 +891,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** 0 unmapped on 100 sentences; audio produced by the real worker.
 13. **Resources:** about 70 MB model
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-G1): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-G1): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-G2
@@ -911,7 +911,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Benchmark report; owner decides.
 13. **Resources:** none
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-G2): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-G2): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-G3
@@ -931,7 +931,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Cause of the 117 s written with timings.
 13. **Resources:** low
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-G3): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-G3): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-G4
@@ -952,7 +952,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** S6 = 0; recovery shown.
 13. **Resources:** low
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-G4): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-G4): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-G5
@@ -971,7 +971,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Report; no regression.
 13. **Resources:** none
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-G5): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-G5): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-G6
@@ -990,7 +990,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Package verified and smaller.
 13. **Resources:** disk
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-G6): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-G6): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-G7
@@ -1009,7 +1009,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** No reference left.
 13. **Resources:** none
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-G7): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-G7): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ## Phase I — Evaluation
@@ -1031,7 +1031,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Verifier passes; sentences nowhere in code.
 13. **Resources:** one session
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-I1): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-I1): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-I2
@@ -1050,7 +1050,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Runnable; reports separate metrics.
 13. **Resources:** none
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-I2): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-I2): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-I3
@@ -1069,7 +1069,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Figures with intervals in WORK_STATE.
 13. **Resources:** 8–10 h on the i3
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-I3): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-I3): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ## Phase J — Release
@@ -1090,7 +1090,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Report against S1–S8, Q1–Q5.
 13. **Resources:** long
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-J1): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-J1): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-J2
@@ -1109,7 +1109,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Notes recorded.
 13. **Resources:** none
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-J2): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-J2): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-J3
@@ -1128,7 +1128,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Installed build verified.
 13. **Resources:** 2.4 GB model in package
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-J3): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-J3): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-J4
@@ -1147,7 +1147,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 12. **Acceptance:** Build and tests green.
 13. **Resources:** none
 14. **Rollback:** `git revert` the package commit
-15. **Commit:** `chore(alexa-J4): …` — one package, one commit
+15. **Commit:** `<feat|fix|test|docs>(alexa-J4): …` — one package, one commit
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ## Cross-check: root cause → packages
