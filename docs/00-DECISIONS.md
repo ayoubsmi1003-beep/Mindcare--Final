@@ -1313,6 +1313,54 @@ Les deux ont le mot de passe `admin`. Le propriétaire lève, **pour ces deux co
 
 **Écarté.** Réparer les règles de v1 (chaque formulation exige une règle) ; texte-vers-SQL libre (contourne portes et RLS) ; planificateur 3–4B sur CPU (~30 s par question) ; API cloud.
 
+### ADR-046 — Alexa : enveloppe technique fixée
+**Date.** 2026-12-03. **Statut.** ACTIVE (décision du propriétaire). Détail : `docs/alexa/transformation/`.
+**Décision.** PC médecin : i7 5ᵉ gén., 16 Go. Transcription : faster-whisper small. Synthèse : Piper. Vecteurs : multilingual-e5-base. Réordonnanceur : mmarco-mMiniLMv2-L12-H384. Modèles de langage : ceux déjà présents, jamais au-delà de 4B. Base : `mindcare`, directement, sans clone ni sauvegarde. Local uniquement.
+**Conséquence.** Aucun problème n'est résolu en remplaçant l'un de ces composants.
+
+### ADR-047 — Alexa : un seul plan typé, temps structuré, aucune lecture « la plus proche »
+**Date.** 2026-12-03. **Statut.** ACTIVE. Détail : `TARGET_ARCHITECTURE.md` §3.1.
+**Décision.** Le `Plan` v2 est étendu ; `period` (texte libre) devient `TimeSpec`. Le modèle n'écrit ni date, ni SQL, ni identifiant. Tout plan exécutable désigne exactement une capacité, sinon « non pris en charge » ou une question.
+**Écarté.** Un quatrième format de requête ; garder la période en texte.
+
+### ADR-048 — Alexa : registre de capacités et issues typées
+**Date.** 2026-12-03. **Statut.** ACTIVE. Détail : `DOCTOR_WORKFLOW_MATRIX.md`.
+**Décision.** Chaque lecture déclare sa sémantique exacte. Issues : ANSWERED, EMPTY, NOT_RECORDED, NOT_FOUND, AMBIGUOUS, UNSUPPORTED, BLOCKED, FAILED, RETRYING. Rien n'est « pris en charge » sans test d'oracle.
+
+### ADR-049 — Alexa : rôles des modèles, un seul emplacement LLM, ressources mesurées
+**Date.** 2026-12-03. **Statut.** ACTIVE. Détail : `TARGET_ARCHITECTURE.md` §4, `RESOURCE_SCHEDULER.md`. Remplace, dans ADR-045, le planificateur « ~1B » (Qwen3-0.6B).
+**Décision.** Qwen3-4B arbitre seulement en cas de désaccord ou de mots non lus ; il ne choisit jamais le patient et n'écrit aucun fait. Les autres modèles n'ont aucun rôle sans banc d'essai. La politique mémoire et fils vient de mesures, pas de tailles de fichiers.
+
+### ADR-050 — Alexa : transcription en deux passes, contexte seulement sur preuve
+**Date.** 2026-12-03. **Statut.** ACTIVE. Détail : `TRANSCRIPTION_INTELLIGENCE.md`.
+**Décision.** Passe 1 sans contexte (ce qui a été entendu, jamais écrasé). Passe 2 sur les seuls segments douteux. Les `hotwords` restent désactivés tant que l'expérience F3 n'a pas montré un gain sans insertion d'entité non prononcée.
+**Écarté.** Injecter les noms de l'agenda dans chaque transcription (le texte d'amorce peut être recopié).
+
+### ADR-051 — Alexa : identité patient et médicaments
+**Date.** 2026-12-03. **Statut.** ACTIVE. Détail : `ENTITY_RESOLUTION.md`, `MEDICATION_INTELLIGENCE.md`.
+**Décision.** Le score d'identité et le score de contexte sont séparés : le contexte ne crée jamais une correspondance. Aucune donnée clinique ou financière ne sert à identifier. Reconnaître un médicament, lire ce qui est consigné, lire l'historique, préparer et confirmer sont cinq opérations distinctes.
+
+### ADR-052 — Alexa : référents de conversation et tours ordonnés
+**Date.** 2026-12-03. **Statut.** ACTIVE. Détail : `CONVERSATION_MEMORY.md`.
+**Décision.** Patient de l'écran et patient évoqué restent distincts. Les tours d'une conversation s'exécutent dans l'ordre ; seul un arrêt, une correction ou un remplacement explicite annule le tour en cours.
+**Écarté.** « Tout nouveau tour remplace le précédent » (détruit la dépendance d'une relance).
+
+### ADR-053 — Alexa : livres, preuve d'abord
+**Date.** 2026-12-03. **Statut.** ACTIVE. Détail : `RAG_QUALITY_ARCHITECTURE.md`.
+**Décision.** Passage exact par défaut et seul mode livré ; page issue d'un repère, sinon non annoncée. Le réordonnanceur n'est activé que si l'expérience E3 améliore MRR et R@1.
+
+### ADR-054 — Alexa : Piper avec son propre phonétiseur
+**Date.** 2026-12-03. **Statut.** ACTIVE. Détail : `VOICE_ARCHITECTURE.md`.
+**Décision.** Piper remplace Kokoro après le seuil G2. Adaptateur dédié (aucun filtre du vocabulaire Kokoro), zéro phonème non mappé sur le jeu de 100 phrases, normalisation française avant synthèse.
+
+### ADR-055 — Alexa : tours durables
+**Date.** 2026-12-03. **Statut.** ACTIVE (migration 240 approuvée). Détail : `RELIABILITY_AND_RECOVERY.md`.
+**Décision.** File ordonnée, bail et battement de cœur, journal d'événements, reprise par `clientTurnId`. « Interrompu » signifie bail expiré, plus « âge de 7 minutes ».
+
+### ADR-056 — Alexa : évaluation et seuils
+**Date.** 2026-12-03. **Statut.** ACTIVE. Détail : `EVALUATION_STRATEGY.md`, `ACCEPTANCE_GATES.md`.
+**Décision.** Dénominateurs fixés par le jeu de données, jeux de contrôle scellés, intervalles de confiance. Les seuils de sûreté sont séparés des cibles de qualité et aucune note ne les compense.
+
 ---
 
 ## M08 HUMAN DECISION GATE — Taylor 2021 (ouvert, en attente de décisions humaines)

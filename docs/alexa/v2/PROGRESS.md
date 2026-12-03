@@ -1,3 +1,5 @@
+> **Remplacé le 2026-12-03** par [`../transformation/`](../transformation/AGENT_HANDOFF.md). Conservé comme historique ; ne plus exécuter.
+
 # Alexa v2: progress
 
 The loop reads PLAN.md §0 and this file first. Take only the first unchecked task.

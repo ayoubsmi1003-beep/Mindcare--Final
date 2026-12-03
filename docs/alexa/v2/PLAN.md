@@ -1,3 +1,5 @@
+> **Remplacé le 2026-12-03** par [`../transformation/`](../transformation/AGENT_HANDOFF.md). Conservé comme historique ; ne plus exécuter.
+
 # Alexa v2: the decisive rework (plan for a Sonnet 5.5 loop)
 
 Written 2026-11-30 by Opus 5.5 (plan mode, read-only). Executor: Claude Sonnet 5.5 in `/loop`.

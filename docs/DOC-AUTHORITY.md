@@ -32,6 +32,8 @@ v2 — 2026-08-09 · réécrit à l'ouverture de la phase v1
    SESSION-CONTRACTS.md           ← comment ouvrir chaque session
    MODULE-MAP.md                  ← où vit chaque module
    SESSION-PROTOCOL.md            ← discipline de session
+   alexa/transformation/         ← TOUT ce qui concerne Alexa (2026-12-03) : entrée AGENT_HANDOFF.md ;
+                                     remplace alexa/v2/PLAN.md et PROGRESS.md
 6. STATE.md                       ← l'état réel. Périssable, jamais normatif.
 ```
 

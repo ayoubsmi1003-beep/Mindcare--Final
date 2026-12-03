@@ -4,6 +4,11 @@
 > Les décisions gelées vivent dans `docs/00-DECISIONS.md`. La vérité exécutable :
 > `supabase/migrations/` + tests. Rien ici n'est dupliqué : ce fichier pointe.
 
+## 0. Travail sur Alexa
+
+Lire d'abord `docs/alexa/transformation/AGENT_HANDOFF.md`, puis `WORK_STATE.md` et `TASK_BOARD.md`.
+Prendre un seul paquet de travail ; ne pas refaire l'enquête déjà écrite.
+
 ## 1. Identité
 
 Logiciel de gestion d'un cabinet de psychiatrie (Alger), loi 18-07. Monolithe
