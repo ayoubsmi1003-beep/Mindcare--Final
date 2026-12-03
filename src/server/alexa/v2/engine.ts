@@ -12,6 +12,7 @@ import { asksForTheRest, compose } from "./answer";
 import { executePlan, type Execution } from "./execute";
 import { emptyMemory, nextMemory, readMemory } from "./memory";
 import { splitClauses } from "./clauses";
+import { recordingGates, type GateCall } from "./trace-gates";
 import { alexaRecordCopy } from "@/i18n/alexa-records";
 import { patientConditionsGrounded } from "@/shared/alexa/request-contract";
 import { unsupportedFor } from "./capabilities";
@@ -60,7 +61,10 @@ export async function runAlexaV2(rawInput: TurnInput, deps: V2Dependencies, emit
 }
 
 /** One question: plan, resolve, execute, say. Returns the memory the route stores with the answer. */
-async function runOne(rawInput: TurnInput, deps: V2Dependencies, emit: (event: AlexaEvent) => void, signal: AbortSignal, carried?: Memory): Promise<Memory> {
+async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: AlexaEvent) => void, signal: AbortSignal, carried?: Memory): Promise<Memory> {
+  // Harness only: each read is noted with its masked spec.
+  const gates: GateCall[] = [];
+  const deps = process.env["ALEXA_TRACE"] === "1" ? { ...given, db: recordingGates(given.db, gates), knowledge: recordingGates(given.knowledge, gates) } : given;
   const asOf = deps.asOf ?? new Date().toISOString();
   const stored = carried ? null : await deps.knowledge.rpc<unknown>("get_alexa_conversation_memory", { p_conversation_id: rawInput.conversationId });
   // A question asked back lasts one turn: it is answered now or forgotten.
@@ -69,7 +73,7 @@ async function runOne(rawInput: TurnInput, deps: V2Dependencies, emit: (event: A
   // Evaluation harness only: which stage said what. Plans are reduced to their shape (no names, no query text).
   const trace: Record<string, unknown> = { q: rawInput.text };
   const shape = (p: Plan) => ({ ...p, subject: { ref: p.subject.ref }, query: p.query ? "[text]" : undefined, book: p.book ? "[text]" : undefined, action: p.action ? { name: p.action.name } : undefined });
-  const done = (status: AgentTerminal, extra: Partial<Extract<AlexaEvent, { type: "done" }>> = {}) => (process.env["ALEXA_TRACE"] === "1" ? emit({ type: "trace", data: { ...trace, status } }) : undefined, emit({
+  const done = (status: AgentTerminal, extra: Partial<Extract<AlexaEvent, { type: "done" }>> = {}) => (process.env["ALEXA_TRACE"] === "1" ? emit({ type: "trace", data: { ...trace, gates, status } }) : undefined, emit({
     type: "done", patientId: null, patientScope: "preserve", sourceRevision: null, coverage: null,
     limited: status !== "completed" && status !== "needs_confirmation", status, speechAllowed: true, ...extra,
   }));

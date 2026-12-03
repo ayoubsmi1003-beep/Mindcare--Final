@@ -133,7 +133,9 @@ async function main(args) {
         try { if (t.expect.oracle) verite = executerOracles([t], { base: db, instant, limite: 5000 }).resultats[t.id]; } catch { verite = { erreur: "relevé impossible" }; }
         try {
           conversationId ??= await nouvelleConversation(url, cookie);
-          const envoyer = () => envoyerTour(url, cookie, { text: diag[t.id]?.text ?? t.say, conversationId, appContext: { ...t.appContext, ...(diag[t.id]?.appContext ?? {}) } });
+          const envoyer = () => envoyerTour(url, cookie, { text: diag[t.id]?.text ?? t.say, conversationId, appContext: { ...t.appContext, ...(diag[t.id]?.appContext ?? {}) },
+            // The server owns the turn limit (1 h for v2): a slow answer is measured, not cut. shortcut: heartbeat liveness comes with WP-H3.
+            delaiMs: 3_660_000 });
           let reponse = await envoyer();
           if (reponse.statut === 401) { cookie = await connecter(url, db); reponse = await envoyer(); }
           resultat = resumeReponse(reponse);
@@ -141,7 +143,7 @@ async function main(args) {
           // Le code seul : un message d'erreur pourrait recopier la question scellée.
           resultat = { statut: 0, erreur: String(erreur.cause?.code ?? erreur.code ?? erreur.name), reponse: "", propositions: [], fin: null, evenements: [] };
         }
-        appendFileSync(fichier, ecrireLigne({ id: t.id, set, moteur, dist: path.basename(path.dirname(dist)), cible, priority, instant, conversationId,
+        appendFileSync(fichier, ecrireLigne({ id: t.id, set, moteur, base: db, dist: path.basename(path.dirname(dist)), cible, priority, instant, conversationId,
           appContext: t.appContext, verite, ...(diag[t.id] ? { diagnostic: Object.keys(diag[t.id]) } : {}), ...resultat }, set));
         console.log(`${++n}/${total} ${t.id} ${resultat.erreur ?? resultat.statut} ${resultat.delai ? "DÉLAI " : ""}${((resultat.ms ?? 0) / 1000).toFixed(1)} s`);
         if (resultat.erreur && !(await vivant())) {

@@ -4,6 +4,7 @@
 //   node tests/eval/alexa-v2-555/oracles.mjs [--check] [fichier.json]
 // Résultats (privés) : .eval-out/alexa-v2-555/oracles.private.json ; empreintes : manifest.json (commité).
 import { execFileSync } from "node:child_process";
+import { baseAutorisee } from "../../../scripts/alexa-v2/base-autorisee.mjs";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -15,7 +16,7 @@ export const LIVRES = {
 };
 
 export function psql(script, base) {
-  if (!/^mindcare_eval(_[a-z0-9]+)?$/.test(base)) throw new Error(`base refusée : ${base}`);
+  if (!baseAutorisee(base)) throw new Error(`base refusée : ${base}`);
   return execFileSync("docker", ["exec", "-i", "-e", "PGOPTIONS=-c default_transaction_read_only=on", "mc-p3", "psql", "-U", "postgres", "-d", base, "-At"],
     { input: script, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"] });
 }

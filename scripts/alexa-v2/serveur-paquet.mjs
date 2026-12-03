@@ -17,8 +17,9 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import { baseAutorisee } from "./base-autorisee.mjs";
+
 const RACINE = fileURLToPath(new URL("../../", import.meta.url));
-const BASE_AUTORISEE = /^mindcare_eval(_[a-z0-9]+)?$/;
 const COMPTE = "owner.dev@invalid.local";
 const SYSTEME = ["SystemRoot", "SystemDrive", "WINDIR", "PATH", "PATHEXT", "COMSPEC", "TEMP", "TMP", "USERPROFILE", "LOCALAPPDATA",
   "APPDATA", "ProgramData", "ProgramFiles", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE", "USERNAME", "USERDOMAIN"];
@@ -48,7 +49,7 @@ export function preparerDist(source, cible) {
 }
 
 export function urlClone(db) {
-  if (!BASE_AUTORISEE.test(db)) throw new Error(`base refusée : ${db}`);
+  if (!baseAutorisee(db)) throw new Error(`base refusée : ${db}`);
   let url;
   try { url = new URL(process.env.MINDCARE_DATABASE_URL); } catch { throw new Error("MINDCARE_DATABASE_URL absente : lancer avec node --env-file=.env"); }
   if (!["127.0.0.1", "localhost"].includes(url.hostname) || url.port !== "55441" || url.username !== "mindcare_app") {
@@ -109,9 +110,15 @@ export async function demarrerServeurPaquet({ dist = distParDefaut(), db = "mind
   throw new Error(`le serveur n'a pas répondu (journal : ${journal})`);
 }
 
-/** Mot de passe neuf, posé sur le CLONE seulement, gardé en mémoire : aucun secret à lire ni à écrire. */
+/** Sur un CLONE : mot de passe neuf, gardé en mémoire. Sur `mindcare` : jamais changé, il est fourni par MINDCARE_EVAL_PASSWORD. */
 export async function connecter(url, db = "mindcare_eval") {
-  if (!BASE_AUTORISEE.test(db)) throw new Error(`base refusée : ${db}`);
+  if (!baseAutorisee(db)) throw new Error(`base refusée : ${db}`);
+  const motDePasse = db === "mindcare" ? process.env.MINDCARE_EVAL_PASSWORD : poserMotDePasse(db);
+  if (!motDePasse) throw new Error("base mindcare : mettre le mot de passe du compte de développement dans MINDCARE_EVAL_PASSWORD");
+  return ouvrirSession(url, motDePasse);
+}
+
+function poserMotDePasse(db) {
   const motDePasse = randomBytes(18).toString("base64url");
   let maj;
   try {
@@ -119,6 +126,10 @@ export async function connecter(url, db = "mindcare_eval") {
       input: `UPDATE auth.users SET encrypted_password = crypt('${motDePasse}', gen_salt('bf')) WHERE email = '${COMPTE}';\n`, encoding: "utf8", stdio: "pipe" });
   } catch { throw new Error("mise à jour du compte d'évaluation impossible"); } // l'erreur de psql recopierait le mot de passe
   if (!maj.includes("UPDATE 1")) throw new Error("compte d'évaluation introuvable sur le clone");
+  return motDePasse;
+}
+
+async function ouvrirSession(url, motDePasse) {
   const reponse = await fetch(`${url}/api/auth/sign-in`, { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email: COMPTE, password: motDePasse }), signal: AbortSignal.timeout(60_000) });
   const cookie = reponse.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
