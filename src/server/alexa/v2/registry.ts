@@ -14,6 +14,8 @@ export interface Capability {
   readonly subject: "practice" | "patient" | "either";
   readonly limits?: string;
   readonly gap?: string;
+  /** The branch would answer another question: it is said instead (engine). A key of `alexaV2Copy.notReadable`. */
+  readonly instead?: "timeline" | "aftercare";
 }
 
 type Section = NonNullable<Plan["section"]>;
@@ -29,8 +31,8 @@ export const SECTIONS: Readonly<Record<Section, Capability>> = {
   scales: one(context, "scale results"),
   current: one(context, "the consultation in progress"),
   history: one(context, "past consultations", { period: "optional" }),
-  notes: one(context, "past consultations", { period: "optional", gap: "note content is asked, consultation history is answered (query_alexa_note_sections is not called)" }),
-  timeline: one(context, "past consultations", { gap: "the timeline is asked, consultation history is answered (list_patient_timeline is not called)" }),
+  notes: one(context, "past consultations with verbatim note excerpts", { period: "optional" }),
+  timeline: one(context, "past consultations", { gap: "only consultations are read (list_patient_timeline is not called)", instead: "timeline" }),
   profile: one("get_patient", "phone, identity and administrative fields"),
   medication_timeline: one("list_patient_medication_timeline", "medication timeline", { limits: "21 entries" }),
   case_summary_status: one("get_alexa_case_summary", "state of the saved case summary"),
@@ -41,7 +43,7 @@ export const SECTIONS: Readonly<Record<Section, Capability>> = {
 };
 
 const practice = (gate: string | null, answers: string, extra: Partial<Capability> = {}): Capability => ({ gate, answers, period: "no", subject: "practice", ...extra });
-const radar = (gap?: string) => practice("list_aftercare_radar", "who needs follow-up, 14 days", gap ? { gap } : {});
+const radar = (gap?: string) => practice("list_aftercare_radar", "who needs follow-up, 14 days", gap ? { gap, instead: "aftercare" } : {});
 
 export const VIEWS: Readonly<Record<View, Capability>> = {
   cabinet: practice("get_my_cabinet", "cabinet details"),
@@ -61,7 +63,7 @@ export const VIEWS: Readonly<Record<View, Capability>> = {
 
 export const LISTS = {
   patients: practice("search_patients", "patient list, count or fixed metrics", { period: "optional", subject: "either", limits: "20 rows a page; « among them » up to 100 ids; no period with OR groups or metrics" }),
-  agenda: practice("query_alexa_records", "appointments", { period: "optional", subject: "either", limits: "window ≤ 366 days; today by default; next year for one patient; no filters", gap: "a past appointment cannot be asked with « detail »: only appointments from now are kept" }),
+  agenda: practice("query_alexa_records", "appointments", { period: "optional", subject: "either", limits: "window ≤ 366 days; today by default; next year for one patient; no filters", gap: "one past appointment cannot be picked: said so (execute.ts)" }),
   consultations: practice("query_alexa_records", "consultations", { period: "optional", subject: "either", limits: "one status", gap: "« the last one » is the latest of the returned page only (to prove in B2c)" }),
   documents: practice("query_alexa_records", "issued and draft documents", { period: "optional", subject: "either", limits: "one status; kind and text filters", gap: "past prescriptions are not read, only documents" }),
   payments: practice("query_alexa_records", "payment rows and totals", { period: "optional", subject: "either", limits: "one status" }),

@@ -129,6 +129,8 @@ async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
   if (c.resolved.compare || plan.filters?.length || plan.anyOf || plan.query && domain !== "documents") return ask(copy.cannotCombine);
   if (domain !== "agenda" && (status?.length ?? 0) > 1) return ask(copy.oneStatus);
   const spec: Record<string, unknown> = { ...(patientId ? { patientId } : {}), offset: 0 };
+  // « Detail » picks the next appointment: on a window already over it would answer « none ».
+  if (domain === "agenda" && plan.output === "detail" && period && Date.parse(period.to) <= Date.parse(c.asOf)) return say(copy.cannotRead(...copy.notReadable.pastAppointment));
   if (domain === "agenda") {
     if (period && Date.parse(period.to) - Date.parse(period.from) > 366 * 86400000) return ask(copy.windowTooLong);
     // The gate needs a window: today for the practice, the year ahead for one patient's next appointment.

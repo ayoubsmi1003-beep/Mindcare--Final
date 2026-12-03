@@ -16,6 +16,7 @@ import { recordingGates, type GateCall } from "./trace-gates";
 import { alexaRecordCopy } from "@/i18n/alexa-records";
 import { patientConditionsGrounded } from "@/shared/alexa/request-contract";
 import { unsupportedFor } from "./capabilities";
+import { capabilityFor } from "./registry";
 import { diagnosticPlan } from "./diagnostic";
 import { describeCondition, groundedModelFilters, linkEntities } from "./entities";
 import { chooseReading } from "./clarify";
@@ -158,6 +159,14 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
     if (gap) {
       trace["verdict"] = `unsupported:${gap.attribute}`;
       say(copy.cannotFilter(gap.attribute, gap.alternative));
+      done("completed", { outcome: "capability_unavailable" });
+      return memory;
+    }
+    // A read that would answer another question is not made.
+    const instead = capabilityFor(plan, false).instead;
+    if (instead) {
+      trace["verdict"] = `unsupported:${instead}`;
+      say(copy.cannotRead(...copy.notReadable[instead]));
       done("completed", { outcome: "capability_unavailable" });
       return memory;
     }

@@ -23,6 +23,18 @@ describe("alexa v2 registry", () => {
   it("has one entry for every patient section", () => {
     expect([...SECTION_NAMES].sort()).toEqual(Object.keys(SECTIONS).sort());
   });
+  it("marks only the reads that would answer another question", () => {
+    const marked = [...Object.entries(SECTIONS), ...Object.entries(VIEWS)].filter(([, c]) => c.instead).map(([name]) => name);
+    expect(marked).toEqual(["timeline", "aftercare_brief", "aftercare_briefing"]);
+  });
+  it("does not answer « none » for one appointment of a window already over", async () => {
+    const calls: string[] = [];
+    const db = { rpc: async (name: string) => { calls.push(name); return { data: null, error: null }; } };
+    const said = await executePlan({ intent: "agenda", subject: { ref: "none" }, output: "detail" }, { db, asOf: "2026-12-03T09:00:00.000Z",
+      signal: new AbortController().signal, memory: { listIds: [] }, resolved: { ok: true, period: { from: "2026-11-23T00:00:00+01:00", to: "2026-11-30T00:00:00+01:00" } } } as unknown as ExecuteContext);
+    expect(said.lead).toContain("rendez-vous passé");
+    expect(calls).toEqual([]);
+  });
   it.each(Object.keys(SECTIONS))("section %s reads the gate the registry names", async (section) => {
     const plan = { intent: "patient", subject: { ref: "page" }, section } as Plan;
     expect(await firstGate(plan, true)).toBe(capabilityFor(plan, true).gate);

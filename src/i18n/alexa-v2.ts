@@ -12,6 +12,13 @@ export const alexaV2Copy = {
   emptyRecord: "Rien n’est encore enregistré dans ce dossier.",
   noMore: "Je vous ai tout dit.",
   rephrase: "Je n’ai pas compris. Pouvez-vous le redire autrement ?",
+  /** A request whose only read would answer something else (registry `instead`). */
+  cannotRead: (what: string, instead: string) => `Je ne sais pas encore ${what}. ${instead}`,
+  notReadable: {
+    timeline: ["lire la chronologie complète d'un dossier", "Je peux donner l'historique des consultations."] as [string, string],
+    aftercare: ["préparer ce point de suivi", "Je peux donner la liste des patients à suivre."] as [string, string],
+    pastAppointment: ["retrouver un rendez-vous passé précis", "Je peux donner la liste des rendez-vous de la période."] as [string, string],
+  },
   /** A request the audited reads cannot filter on: said plainly, with what is possible, instead of answering with the nearest read. */
   cannotFilter: (attribute: string, alternative: string) => `Je ne sais pas encore filtrer ou compter selon ${attribute}. ${alternative}`,
   windowTooLong: "Je ne lis cette partie que sur un an au plus. Quelle période voulez-vous ?",

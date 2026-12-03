@@ -80,3 +80,12 @@ describe("alexa v2 engine", () => {
     expect(route).toContain("runAlexa(resumeCursor?");
   });
 });
+
+describe("alexa v2 engine: no nearest read", () => {
+  it("says a follow-up briefing is not available instead of reading the radar", async () => {
+    const result = await turn("zorg plouf essai", null, '{"intent":"app","subject":{"ref":"none"},"view":"aftercare_briefing"}', null);
+    expect(result.said).toHaveLength(1);
+    expect(result.said[0]).toContain("liste des patients à suivre");
+    expect(result.events.at(-1)).toMatchObject({ type: "done", status: "completed", outcome: "capability_unavailable" });
+  });
+});
