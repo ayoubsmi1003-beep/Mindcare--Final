@@ -54,6 +54,11 @@ Reading: « execution » is the largest single stage (reads, values); understand
 clarification, subject, time, output, no plan) are 149. This measures plan shape only: a window read wrongly, or a
 wrong filter, counts as « execution ».
 
+## WP-B2a (f8d927d7) — capability registry
+`v2/registry.ts`: one entry per patient section, application view and list read, with gate, limits and `gap`. 36 tests
+pass; they call the executor with a fake database and compare the first gate. Application type check passes. **Not yet
+used by the engine** (B2b). Only the finance « overview » mode is gate-checked; other finance modes are not.
+
 ## Environment (observed 2026-12-03)
 - Dev PC: i3-4150, 2 cores / 4 threads, 7.9 GB, Intel HD 4400, no usable NVIDIA GPU.
 - Doctor PC: i7 5th gen, 16 GB (owner). Core count and headroom **unmeasured**.

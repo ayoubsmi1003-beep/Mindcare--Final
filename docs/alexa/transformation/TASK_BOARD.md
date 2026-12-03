@@ -24,7 +24,9 @@ Specs: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | H5 | waiting | Scheduler lanes, one LLM slot, thread policy, RAM guard | H1 | — | — |
 | H6 | waiting | Stage telemetry and diagnostic report | H3 | — | — |
 | B1 | ready | TimeSpec replaces the free-text period | A4 | — | — |
-| B2 | ready | Capability registry, Outcome, matrix statuses proven | A4 | — | — |
+| B2a | done | Registry of what each v2 read really does | A4 | this session | f8d927d7 |
+| B2b | ready | Outcome type; unsupported instead of nearest read | B2a | — | — |
+| B2c | waiting | Oracle proof per capability on mindcare; matrix statuses | B2b | — | — |
 | B3a | waiting | Appointments: next, previous, status, windows | B2, B1 | — | — |
 | B3b | waiting | Note content and sections | B2 | — | — |
 | B3c | waiting | Patient fields (phones, identity card, birth date) | B2 | — | — |

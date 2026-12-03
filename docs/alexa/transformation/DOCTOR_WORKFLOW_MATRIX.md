@@ -44,6 +44,16 @@ FAILED on error (one retry on 40001/40P01 only) · ambiguity policy · output (s
 | Books | passage, criteria, drug information, compare passages, follow-up, page | `search_knowledge_lexical` (123), `search_knowledge_vector_v2_768` (191) | R/G | topic | insufficient evidence |
 | Any | repeat, shorter, more, why this answer | memory, provenance | new | — | — |
 
+## Gaps confirmed in the v2 code (B2a, `v2/registry.ts`; source reading, not yet a database proof)
+
+- Note content asked → consultation history answered; `query_alexa_note_sections` is never called.
+- Timeline asked → consultation history answered; `list_patient_timeline` is never called.
+- Aftercare « brief » and « briefing » → the radar list.
+- A previous appointment cannot be asked (« detail » keeps appointments from now only).
+- Past prescriptions are not read, only documents. Message drafts: always unavailable.
+- Medicine catalogue reads nothing without a search word.
+- To prove (B2c): « the last consultation » is the latest of the returned page of 20 only.
+
 ## 3. Excluded on purpose
 
 Diagnosis suggestion, free-form clinical advice, dose recommendation not quoted from an approved book, any write
