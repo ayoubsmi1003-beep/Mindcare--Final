@@ -32,12 +32,34 @@ export function findPeriods(text: string, asOf: string): string[] {
     .split(" ").filter(Boolean);
   const found: string[] = [];
   for (let i = 0; i < words.length;) {
-    let size = Math.min(6, words.length - i);
+    let size = Math.min(8, words.length - i);
     while (size > 0 && !resolvePeriod(words.slice(i, i + size).join(" "), asOf)) size--;
     if (size) { found.push(words.slice(i, i + size).join(" ")); i += size; } else i++;
   }
-  return found;
+  const said = words.join(" ");
+  // « Pas revus depuis 60 jours » is a condition on the patient, read by the filters, not a window.
+  let kept = NOT_SEEN.test(said) ? found.filter((p) => !p.startsWith("depuis ")) : found;
+  // Beside another window « au total » asks for a sum, not for a window.
+  if (kept.length > 1) kept = kept.filter((p) => p !== "au total");
+  // « Jeudi … cette semaine », said apart, is one day.
+  const day = kept.find((p) => /^(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$/u.test(p));
+  const week = kept.find((p) => /semaine/u.test(p));
+  if (day && week && kept.length === 2) {
+    const joined = `${day} de ${/en cours|courante/u.test(week) ? "cette semaine" : week}`;
+    if (resolvePeriod(joined, asOf)) return [joined];
+  }
+  // A time expression read only in part would answer another window: it is handed on unread, so the doctor is asked.
+  const rest = kept.reduce((text, period) => text.replace(period, "|"), said);
+  if (!NOT_SEEN.test(said) && PARTLY_READ.test(rest)) return [UNREAD_PERIOD];
+  if (kept.length > 1 && !COMPARES.test(said)) return [UNREAD_PERIOD];
+  return kept;
 }
+export const UNREAD_PERIOD = "periode non comprise";
+const NOT_SEEN = /\b(?:pas|plus|jamais|sans)\b.*\bdepuis\b|\bdepuis\b.*\b(?:pas|plus|jamais)\b/u;
+const COMPARES = /\b(?:rapport|compar\w*|contre|versus|vs|qu'en|que)\b|\bou (?:en|le|la)\b/u;
+const WHEN_WORD = "(?:\\||\\d+|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|semaines?|mois|jours?|annee)";
+/** A limit word next to a time word (or to a window already read, « | ») that no reading took. */
+const PARTLY_READ = new RegExp(`\\b(?:depuis|entre|jusqu'?a?u?|d'ici|a partir d[eu']?|sauf|hors|fin|debut|mi|avant|apres|semaine du|premiere? semaine de|derniere semaine de)[ -](?:(?:le |la |l'|les |de |d')?)${WHEN_WORD}|\\| en (?:huit|quinze)\\b|\\bdans \\d+ (?:jours?|semaines?|mois)`, "u");
 /** A time word left over means a period was said that nothing read. */
 const TIME_LEFT = /\b(?:avant|entre|jusqu\w*|week[- ]?end|trimestre|semestre|quinzaine|fin|debut|matinee|vacances|ramadan|aid)\b/u;
 

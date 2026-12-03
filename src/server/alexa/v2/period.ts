@@ -21,7 +21,7 @@ const month = (year: number, index: number): Period => {
 /** The period words the planner copied from the question. Null when unsure: the caller asks. */
 export function resolvePeriod(phrase: string, asOf: string): Period | null {
   const t = phrase.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[’']/gu, "'").replace(/[.,?!]/gu, "").trim()
-    .replace(/^(?:pour|pendant|durant|sur|en|au cours de|dans)\s+/u, "");
+    .replace(/^(?:pour|pendant|durant|sur|en|au cours de|dans(?! (?:\d{1,3}|[a-z]+) (?:jours?|semaines?|mois)$))\s+/u, "");
   const today = aujourdHuiCabinet(new Date(asOf));
   const year = Number(today.slice(0, 4)), monthIndex = Number(today.slice(5, 7)) - 1;
   const weekday = new Date(`${today}T12:00:00Z`).getUTCDay();
@@ -71,6 +71,60 @@ export function resolvePeriod(phrase: string, asOf: string): Period | null {
     const span = n * (rolling[3] === "jours" ? 1 : rolling[3] === "semaines" ? 7 : 30);
     return rolling[2]!.startsWith("dernier") || rolling[2]!.startsWith("derniere")
       ? days(ajouterJours(today, 1 - span), today) : days(today, ajouterJours(today, span - 1));
+  }
+
+  // « Dans trois jours » is one day; « dans deux semaines » the whole week.
+  const inside = /^dans (\d{1,3}|[a-z]+) (jours?|semaines?|mois)$/u.exec(t);
+  if (inside) {
+    const n = Number(inside[1]) || NUMBERS[inside[1]!];
+    if (!n || n > 400) return null;
+    return inside[2]!.startsWith("jour") ? day(n) : inside[2]!.startsWith("semaine") ? week(n) : month(year, monthIndex + n);
+  }
+  // The Algerian week-end is Friday and Saturday.
+  const weekend = /^(?:ce week[- ]?end|le week[- ]?end(?: (prochain|dernier|passe))?)$/u.exec(t);
+  if (weekend && t !== "le week-end" && t !== "le weekend") {
+    const offset = weekend[1] === "prochain" ? 1 : weekend[1] ? -1 : 0;
+    return days(ajouterJours(weekStart, 7 * offset + 5), ajouterJours(weekStart, 7 * offset + 6));
+  }
+  const part = /^(?:ce|le) (trimestre|semestre)(?:-ci| en cours| (dernier|passe|precedent|prochain))?$/u.exec(t);
+  if (part) {
+    const size = part[1] === "trimestre" ? 3 : 6, offset = part[2] === "prochain" ? 1 : part[2] ? -1 : 0;
+    if (t.startsWith("le ") && !/(?:en cours|dernier|passe|precedent|prochain)$/u.test(t)) return null;
+    const first = (Math.floor(monthIndex / size) + offset) * size;
+    return { from: month(year, first).from, to: month(year, first + size - 1).to };
+  }
+  const ofWeek = new RegExp(`^(${DAYS.join("|")}) (?:de )?(la semaine (?:derniere|passee|precedente|prochaine|suivante)|cette semaine)$`, "u").exec(t);
+  if (ofWeek) {
+    const around = resolvePeriod(ofWeek[2]!, asOf);
+    if (!around) return null;
+    const date = ajouterJours(around.from.slice(0, 10), DAYS.indexOf(ofWeek[1]!));
+    return days(date, date);
+  }
+  // Two ends: « du 3 au 10 novembre », « entre lundi et vendredi », « de lundi à jeudi ».
+  // « De lundi et jeudi » is two days, not a stretch: « et » closes a range only after « entre ».
+  const between = /^entre (.+?) et (.+)$/u.exec(t) ?? /^(?:du|de) (.+?) (?:au|a|jusqu'au|jusqu'a) (.+)$/u.exec(t);
+  if (between) {
+    let [, head, tail] = between as unknown as [string, string, string];
+    tail = tail.replace(/^le /u, "");
+    const monthName = new RegExp(`(${MONTHS.join("|")})(?: 20\\d{2})?$`, "u").exec(tail)?.[0];
+    head = head.replace(/^le /u, "");
+    if (/^(?:\d{1,2}|1er|premier)$/u.test(head) && monthName) head = `${head} ${monthName}`;
+    const weekdays = DAYS.includes(head) && DAYS.includes(tail);
+    // A stretch of weekdays is the one of the current week.
+    const first = weekdays ? day(DAYS.indexOf(head) - weekday) : resolvePeriod(head, asOf);
+    const last = weekdays ? day(DAYS.indexOf(tail) - weekday) : resolvePeriod(tail, asOf);
+    return first && last && first.from < last.to ? { from: first.from, to: last.to } : null;
+  }
+  // From a moment up to today.
+  const lately = /^depuis (\d{1,3}|[a-z]+) (jours|semaines|mois)$/u.exec(t);
+  if (lately) return resolvePeriod(`les ${lately[1]} derniers ${lately[2]}`, asOf);
+  const pastDay = new RegExp(`^(?:depuis|a partir de) (${DAYS.join("|")})(?: dernier)?$`, "u").exec(t);
+  if (pastDay) return days(ajouterJours(today, -((weekday - DAYS.indexOf(pastDay[1]!) + 7) % 7)), today);
+  // From today up to a coming moment.
+  const until = new RegExp(`^(?:jusqu'a|jusqu'au|d'ici) ((?:${DAYS.join("|")})(?: prochain)?|demain|la fin (?:de la semaine|du mois))$`, "u").exec(t);
+  if (until) {
+    const end = until[1] === "la fin de la semaine" ? week(0) : until[1] === "la fin du mois" ? month(year, monthIndex) : resolvePeriod(until[1]!, asOf);
+    return end ? { from: iso(today), to: end.to } : null;
   }
 
   const since = /^depuis (?:le (?:debut|premier|1er) (?:de |d')?)?(.+)$/u.exec(t);
