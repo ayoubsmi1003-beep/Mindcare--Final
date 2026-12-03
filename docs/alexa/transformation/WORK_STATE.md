@@ -14,6 +14,13 @@ Updated 2026-12-03.
 | v2 r7 (Qwen3-4B) | 97 (28.4 %), follow-ups 7/63, wrong patient 12, invented 41, book page 24/60 |
 | v2 r8 | stopped at 4/357 (two turns hit the 600 s harness limit) |
 
+## WP-A2 (030e416f) — scorer denominator
+An answer the scorer cannot read is now a failure (`non-verifiable`); only turns without truth are hand-graded.
+18 scorer tests pass. Recounted from the saved verdicts: r3, r3b, r3c-v1m, r3d, r4–r7 are all **unchanged** over 342
+(r7 97/342, 95 % 23.8–33.4; r3c-v1m 100/342, 24.7–34.3). The v1 baseline (103/342; sealed 48/189) cannot be recounted:
+its per-turn results were deleted (`../v2/PROGRESS.md`, handoff note). A failed truth query (`verite-indisponible`)
+still leaves a turn unscored: check the count of scored turns in every report.
+
 ## Environment (observed 2026-12-03)
 - Dev PC: i3-4150, 2 cores / 4 threads, 7.9 GB, Intel HD 4400, no usable NVIDIA GPU.
 - Doctor PC: i7 5th gen, 16 GB (owner). Core count and headroom **unmeasured**.
