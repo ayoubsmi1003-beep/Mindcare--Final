@@ -306,7 +306,7 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 ### WP-B2
 **Split on 2026-12-04** (same fields as below):
 - **B2a** (done): `src/server/alexa/v2/registry.ts` states what each branch of `execute.ts` does; test `alexa-v2-registry` compares the first gate called. A new executor branch must get an entry.
-- **B2b**: Outcome type returned by the executor; use the registry to answer « unsupported » where it names a `gap` (no nearest read); French phrasing in `src/i18n`. Files: `v2/{execute,registry,validate,engine}.ts`, `src/i18n`. Tests: `alexa-v2-execute alexa-v2-engine alexa-v2-registry`. Acceptance: no entry with a `gap` is answered by another read; each Outcome has a test.
+- **B2b** (done): reads marked `instead` in the registry, and one past appointment, are said unavailable. **The full Outcome type moved to B4**, where the answer verifier consumes it. Original scope: Outcome type; unsupported where a `gap` exists. Files: `v2/{execute,registry,validate,engine}.ts`, `src/i18n`. Tests: `alexa-v2-execute alexa-v2-engine alexa-v2-registry`. Acceptance: no entry with a `gap` is answered by another read; each Outcome has a test.
 - **B2c** (after B2b): read-only oracle test per capability on `mindcare`; update the statuses of DOCTOR_WORKFLOW_MATRIX; settle the « latest of the returned page » question. Security review. B3 waits for B2c.
 1. **ID:** B2
 2. **Objective:** Capability registry, Outcome, matrix statuses proven

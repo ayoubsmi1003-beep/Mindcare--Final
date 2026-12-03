@@ -54,5 +54,5 @@ Found 2026-12-03 (WP-A1): `pnpm typecheck` fails in `tests/unit/alexa-v2-blind.t
 `contrat-workspace` charge tests (date) — from `../v2/PROGRESS.md`, baseline of 2026-11-30.
 
 ## 9. Next action
-**WP-B2b — Outcome type; « unsupported » instead of the nearest read** (IMPLEMENTATION_PLAN, under WP-B2). B1 and H1
-are also ready. A0–A2, A4 and B2a are done; A3 awaits its acceptance run.
+**WP-B2c — read-only oracle proof per capability on `mindcare`; matrix statuses** (IMPLEMENTATION_PLAN, under WP-B2;
+security review). B1 and H1 are also ready. A0–A2, A4, B2a, B2b are done; A3 awaits its acceptance run.

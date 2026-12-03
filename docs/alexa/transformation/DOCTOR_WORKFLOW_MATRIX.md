@@ -46,10 +46,10 @@ FAILED on error (one retry on 40001/40P01 only) · ambiguity policy · output (s
 
 ## Gaps confirmed in the v2 code (B2a, `v2/registry.ts`; source reading, not yet a database proof)
 
-- Note content asked → consultation history answered; `query_alexa_note_sections` is never called.
-- Timeline asked → consultation history answered; `list_patient_timeline` is never called.
-- Aftercare « brief » and « briefing » → the radar list.
-- A previous appointment cannot be asked (« detail » keeps appointments from now only).
+- **Retracted:** the notes section is not a gap. The history answer quotes note excerpts verbatim. (`query_alexa_note_sections` is still unused.)
+- Timeline asked → was answered with consultations; now said unavailable (B2b). `list_patient_timeline` is still unused.
+- Aftercare « brief » and « briefing » → was the radar list; now said unavailable (B2b).
+- One appointment of a past window was answered « none »; now said unavailable (B2b). Picking it is B3a.
 - Past prescriptions are not read, only documents. Message drafts: always unavailable.
 - Medicine catalogue reads nothing without a search word.
 - To prove (B2c): « the last consultation » is the latest of the returned page of 20 only.

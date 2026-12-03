@@ -59,6 +59,12 @@ wrong filter, counts as « execution ».
 pass; they call the executor with a fake database and compare the first gate. Application type check passes. **Not yet
 used by the engine** (B2b). Only the finance « overview » mode is gate-checked; other finance modes are not.
 
+## WP-B2b (1f7c64eb) — no nearest read
+Timeline, aftercare brief/briefing and « one appointment » of a past window now get « Je ne sais pas encore … » plus what
+is possible. 115 focused tests (then 47 after a typing fix) and the application type check pass. v2 only; v1 unchanged.
+B2a wrongly called the notes section a gap; retracted. The nine-value Outcome type is **not** built (moved to B4).
+Not measured on the campaign.
+
 ## Environment (observed 2026-12-03)
 - Dev PC: i3-4150, 2 cores / 4 threads, 7.9 GB, Intel HD 4400, no usable NVIDIA GPU.
 - Doctor PC: i7 5th gen, 16 GB (owner). Core count and headroom **unmeasured**.
