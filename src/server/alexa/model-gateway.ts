@@ -28,7 +28,7 @@ export function qualifyAlexaModels(options: { readonly timeoutMs?: number; reado
   return options.provider === "gemini-free" ? preparerGeminiGratuit(options) : options.provider === "groq-free" ? preparerGroqGratuit(options) : preparerPoolModelesGratuits(options);
 }
 export function getAlexaModelPolicy() {
-  return { primary: ALEXA_DIRECT_MODEL, provider: "local-minicpm", family: "authenticated-loopback", variant: "local", maxAttempts: 1,
+  return { primary: ALEXA_DIRECT_MODEL, provider: "local-llm", family: "authenticated-loopback", variant: "local", maxAttempts: 1,
     cloudFallback: false, qualification: "synthetic-local-routing-and-answers", persistentReferenceConfigured: typeof process.env.ALEXA_HMAC_KEY === "string"
       && Buffer.byteLength(process.env.ALEXA_HMAC_KEY, "utf8") >= 32 } as const;
 }

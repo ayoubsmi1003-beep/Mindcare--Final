@@ -20,16 +20,16 @@ export interface InferenceProvider {
   completion(messages: readonly LocalMessage[], options: NonNullable<LocalOptions>): Promise<LocalCompletion>;
 }
 
-const localMiniCpm: InferenceProvider = {
-  id: "local-minicpm", modelVersion: ALEXA_CONVERSATION_MODEL, local: true,
+const localLlm: InferenceProvider = {
+  id: "local-llm", modelVersion: ALEXA_CONVERSATION_MODEL, local: true,
   text: (messages, options) => inferLocalText(messages, options),
   completion: (messages, options) => inferLocalCompletion(messages, options),
 };
 
-export const INFERENCE_PROVIDERS: Readonly<Record<string, InferenceProvider>> = { [localMiniCpm.id]: localMiniCpm };
+export const INFERENCE_PROVIDERS: Readonly<Record<string, InferenceProvider>> = { [localLlm.id]: localLlm };
 export const TASK_PROVIDERS: Readonly<Record<InferenceTask, string>> = {
-  tool_selection: localMiniCpm.id, general: localMiniCpm.id, knowledge_selection: localMiniCpm.id,
-  knowledge_french: localMiniCpm.id, narrative: localMiniCpm.id, clinical_selection: localMiniCpm.id, intent_choice: localMiniCpm.id,
+  tool_selection: localLlm.id, general: localLlm.id, knowledge_selection: localLlm.id,
+  knowledge_french: localLlm.id, narrative: localLlm.id, clinical_selection: localLlm.id, intent_choice: localLlm.id,
 };
 export function providerForTask(task: InferenceTask): InferenceProvider {
   const provider = INFERENCE_PROVIDERS[TASK_PROVIDERS[task]];
