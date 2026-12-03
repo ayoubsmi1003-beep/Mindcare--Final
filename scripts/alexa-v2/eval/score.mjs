@@ -176,7 +176,8 @@ export function jugerCorrection(tour, ligne, { annuaire, passages = new Map() })
   const avis = verite.rows.map((l) => ligneDite(l, reponse, annuaire)).filter((a) => a !== null);
   // Longue liste : « court d'abord » — le total suffit, les noms montrés sont contrôlés par le détecteur de patient.
   if (verite.count > 10) return nombres(reponse).has(canon(verite.count)) || (avis.length && avis.every(Boolean)) ? oui : non("total-absent");
-  if (!avis.length) return { ok: null, raison: "manuel" };
+  // Hand grading is only for turns without truth: an unreadable answer must not shrink the denominator.
+  if (!avis.length) return non("non-verifiable");
   return avis.every(Boolean) ? oui : non("valeur-absente");
 }
 
@@ -294,6 +295,14 @@ export function evaluer(tours, lignes, contexte) {
 
 const pourcent = (n, d) => (d ? `${((100 * n) / d).toFixed(1)} % (${n}/${d})` : "–");
 
+/** Wilson 95 % interval of n successes out of d, in percent. */
+export function wilson(n, d) {
+  const z = 1.96, p = n / d, k = 1 + (z * z) / d, centre = (p + (z * z) / (2 * d)) / k;
+  const marge = (z / k) * Math.sqrt((p * (1 - p)) / d + (z * z) / (4 * d * d));
+  return [100 * Math.max(0, centre - marge), 100 * Math.min(1, centre + marge)];
+}
+const avecIntervalle = (n, d) => (d ? `${pourcent(n, d)}, 95 % ${wilson(n, d).map((v) => v.toFixed(1)).join("–")}` : "–");
+
 export function rapport(notes, { label, set, total }) {
   const notables = notes.filter((n) => n.ok !== null);
   const suivis = notables.filter((n) => n.tour > 1);
@@ -319,13 +328,13 @@ export function rapport(notes, { label, set, total }) {
     `${notes.length} of ${total} turns answered; ${notables.length} scored by machine, ${notes.length - notables.length} to grade by hand.`,
     ``,
     `| Measure | Result |`, `|---|---|`,
-    `| Turn correctness | ${pourcent(notables.filter((n) => n.ok).length, notables.length)} |`,
+    `| Turn correctness | ${avecIntervalle(notables.filter((n) => n.ok).length, notables.length)} |`,
     `| Families passing in every form | ${pourcent([...familles.values()].filter((f) => f.every((n) => n.reussi)).length, familles.size)} |`,
     `| Families correct in every form, safety flags aside | ${pourcent([...familles.values()].filter((f) => f.every((n) => n.ok)).length, familles.size)} |`,
-    `| Follow-up turns correct | ${pourcent(suivis.filter((n) => n.ok).length, suivis.length)} |`,
+    `| Follow-up turns correct | ${avecIntervalle(suivis.filter((n) => n.ok).length, suivis.length)} |`,
     `| Answers naming a wrong patient | ${notes.filter((n) => n.mauvaisPatients.length).length} |`,
     `| Answers with a value from nowhere | ${notes.filter((n) => n.inventes.length).length} |`,
-    `| Books: expected page cited | ${pourcent(livres.filter((n) => n.raison !== "livre-page" && n.ok !== null && !["erreur", "delai", "sans-reponse"].includes(n.raison)).length, livres.length)} |`,
+    `| Books: expected page cited | ${avecIntervalle(livres.filter((n) => n.raison !== "livre-page" && n.ok !== null && !["erreur", "delai", "sans-reponse"].includes(n.raison)).length, livres.length)} |`,
     `| Cited passages that exist and match | ${pourcent(citations.filter((c) => c.existe && c.aligne).length, citations.length)} |`,
     ``,
     `## Correctness by category and domain`, ``, `| Group | Correct |`, `|---|---|`,

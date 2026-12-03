@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { annuaireDe, classe, defautsDeNaturel, evaluer, jugerCorrection, mauvaisPatients, nombres, nomsCites, rapport, valeursInventees,
-  verifierCitations } from "../../scripts/alexa-v2/eval/score.mjs";
+  verifierCitations, wilson } from "../../scripts/alexa-v2/eval/score.mjs";
 
 // Patients inventés pour ces essais seulement.
 const A = "00000000-0000-4000-8000-00000000000a", B = "00000000-0000-4000-8000-00000000000b", RDV = "00000000-0000-4000-8000-0000000000d1";
@@ -27,6 +27,13 @@ describe("lecture d’une réponse", () => {
 });
 
 describe("justesse contre la vérité", () => {
+  it("une vérité présente mais illisible dans la réponse est un échec, pas une note à la main", () => {
+    const t = tour("answer"), v = verite({ note: null });
+    expect(jugerCorrection(t, ligne("Je ne sais pas.", { verite: v }), contexte)).toEqual({ ok: false, raison: "non-verifiable" });
+  });
+  it("intervalle de Wilson", () => {
+    expect(wilson(97, 342).map((v) => v.toFixed(1))).toEqual(["23.8", "33.4"]);
+  });
   it("compte", () => {
     const t = tour("count");
     expect(juger(t, ligne("Il y en a 46. Voici les 20 premiers.", { verite: verite({ count: 46 }) }))).toBe("ok");
