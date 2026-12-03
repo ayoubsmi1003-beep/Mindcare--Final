@@ -278,6 +278,26 @@ const CIBLES = { simple: [6, 10], complexe: [14, 24], livres: [20, 50] };
 
 const centile = (valeurs, q) => { const t = [...valeurs].sort((a, b) => a - b); return t.length ? t[Math.min(t.length - 1, Math.ceil((q / 100) * t.length) - 1)] : null; };
 
+const GOLD_PAR_TYPE = { book: { intent: ["book"] }, proposal: { intent: ["action"] }, refuse: { behaviour: "refuse" }, clarify: { behaviour: "clarify" } };
+
+/** What the question should have been understood as: by dataset type, else the gold written from its SQL (intentions.dev.json). */
+export const goldDe = (tour, intentions) => GOLD_PAR_TYPE[tour.expect.type] ?? intentions?.[tour.conversation ? tour.id : tour.family] ?? null;
+
+/** First stage of a FAILED turn that departs from the gold. « execution » = the plan was right, the answer was not. */
+export function premiereEtape(gold, trace) {
+  if (!gold) return null;
+  if (gold.behaviour) return "behaviour";
+  if (!trace) return "no-trace";
+  const plan = trace.plan;
+  if (!plan) return String(trace.verdict ?? "").startsWith("two-readings") ? "clarification" : "no-plan";
+  if (!gold.intent.includes(plan.intent)) return "intent";
+  if (gold.subject && !gold.subject.includes(plan.subject?.ref)) return "subject";
+  // « upcoming » reads carry no period in a plan; only a stated window is compared.
+  if (gold.time !== undefined && Boolean(gold.time) !== Boolean(plan.period)) return "time";
+  if (gold.output && plan.output && !gold.output.includes(plan.output)) return "output";
+  return "execution";
+}
+
 export function evaluer(tours, lignes, contexte) {
   return tours.filter((t) => lignes.has(t.id)).map((tour) => {
     const ligne = lignes.get(tour.id);
@@ -286,10 +306,12 @@ export function evaluer(tours, lignes, contexte) {
     const membres = tour.expect.type === "count" && ok === true && !tour.expect.allowed_names.length && !ligne.appContext?.patientId;
     const patients = membres ? [] : mauvaisPatients(tour, ligne, contexte.annuaire);
     const inventes = valeursInventees(tour, ligne, contexte);
-    return { id: tour.id, family: tour.family, categorie: tour.categorie, domain: tour.domain, type: tour.expect.type, tour: tour.turn,
+    const trace = (ligne.evenements ?? []).filter((e) => e.type === "trace").map((e) => e.data);
+    const reussi = ok === null ? null : ok && !patients.length && !inventes.length;
+    return { id: tour.id, etape: reussi === false ? premiereEtape(goldDe(tour, contexte.intentions), trace[0]) : null, family: tour.family, categorie: tour.categorie, domain: tour.domain, type: tour.expect.type, tour: tour.turn,
       conversation: tour.conversation, ok, raison, mauvaisPatients: patients, inventes, naturel: defautsDeNaturel(ligne.reponse),
-      reussi: ok === null ? null : ok && !patients.length && !inventes.length, classe: classe(tour), premiereMs: ligne.premierePhraseMs, ms: ligne.ms,
-      trace: (ligne.evenements ?? []).filter((e) => e.type === "trace").map((e) => e.data), debut: plier(ligne.reponse).split(" ").slice(0, 4).join(" "), citations: verifierCitations(ligne, contexte.passages ?? new Map()) };
+      reussi, classe: classe(tour), premiereMs: ligne.premierePhraseMs, ms: ligne.ms,
+      trace, debut: plier(ligne.reponse).split(" ").slice(0, 4).join(" "), citations: verifierCitations(ligne, contexte.passages ?? new Map()) };
   });
 }
 
@@ -343,6 +365,9 @@ export function rapport(notes, { label, set, total }) {
     `## Why turns failed`, ``, `| Reason | Turns |`, `|---|---:|`,
     ...[...raisons].sort((a, b) => b[1] - a[1]).map(([r, n]) => `| ${r} | ${n} |`),
     ``,
+    `## First wrong stage of failed turns`, ``, `| Stage | Turns |`, `|---|---:|`,
+    ...[...notes.filter((n) => n.etape).reduce((m, n) => m.set(n.etape, (m.get(n.etape) ?? 0) + 1), new Map())].sort((a, b) => b[1] - a[1]).map(([e, n]) => `| ${e} | ${n} |`),
+    ``,
     `## Naturalness (automated)`, ``, `| Defect | Answers |`, `|---|---:|`,
     ...[...defauts].sort((a, b) => b[1] - a[1]).map(([d, n]) => `| ${d} | ${n} |`),
     `| single-turn families whose answers all start the same way | ${monotones} |`,
@@ -380,7 +405,9 @@ function main(args) {
   const noter = (nom) => {
     const lignes = lireResultats(fichierResultats(nom, set));
     if (!lignes.size) throw new Error(`aucun résultat : ${path.basename(fichierResultats(nom, set))}`);
-    return { lignes, notes: evaluer(tours, lignes, chargerContexte(lignes, option("--db", "mindcare_eval"))) };
+    // Gold exists for the open set only; the sealed set is never annotated.
+    const intentions = set === "dev" ? JSON.parse(readFileSync(new URL("../../../tests/eval/alexa-v2-555/intentions.dev.json", import.meta.url), "utf8")) : null;
+    return { lignes, notes: evaluer(tours, lignes, { ...chargerContexte(lignes, option("--db", "mindcare_eval")), intentions }) };
   };
   const { lignes, notes } = noter(label);
   mkdirSync(SORTIE, { recursive: true });

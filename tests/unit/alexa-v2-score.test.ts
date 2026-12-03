@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 
 import { annuaireDe, classe, defautsDeNaturel, evaluer, jugerCorrection, mauvaisPatients, nombres, nomsCites, rapport, valeursInventees,
-  verifierCitations, wilson } from "../../scripts/alexa-v2/eval/score.mjs";
+  verifierCitations, wilson, goldDe, premiereEtape } from "../../scripts/alexa-v2/eval/score.mjs";
 
 // Patients inventés pour ces essais seulement.
 const A = "00000000-0000-4000-8000-00000000000a", B = "00000000-0000-4000-8000-00000000000b", RDV = "00000000-0000-4000-8000-0000000000d1";
@@ -154,5 +155,26 @@ describe("naturel et rapport", () => {
     const texte = rapport(notes, { label: "essai", set: "sealed", total: 1 });
     expect(texte).toContain("essai (0/1) — t: nombre-absent");
     expect(texte).not.toContain("Il y en a");
+  });
+});
+
+describe("compréhension attendue", () => {
+  const lire = (nom: string) => JSON.parse(readFileSync(`tests/eval/alexa-v2-555/${nom}`, "utf8"));
+  it("chaque tour noté de l’ensemble ouvert a sa compréhension attendue", () => {
+    const tours = lire("familles.dev.json"), intentions = lire("intentions.dev.json");
+    const notes = tours.filter((t: { expect: { type: string; oracle?: string } }) => t.expect.oracle || ["book", "proposal", "refuse", "clarify"].includes(t.expect.type));
+    expect(notes.length).toBe(342);
+    expect(notes.filter((t: never) => !goldDe(t, intentions)).map((t: { id: string }) => t.id)).toEqual([]);
+  });
+  it("nomme la première étape fausse", () => {
+    const gold = { intent: ["agenda"], subject: ["none"], output: ["count"], time: "tomorrow" };
+    const plan = { intent: "agenda", subject: { ref: "none" }, output: "count", period: "demain" };
+    expect(premiereEtape(gold, undefined)).toBe("no-trace");
+    expect(premiereEtape(gold, { verdict: "two-readings" })).toBe("clarification");
+    expect(premiereEtape(gold, { plan: { ...plan, intent: "finance" } })).toBe("intent");
+    expect(premiereEtape(gold, { plan: { ...plan, subject: { ref: "page" } } })).toBe("subject");
+    expect(premiereEtape(gold, { plan: { ...plan, period: undefined } })).toBe("time");
+    expect(premiereEtape(gold, { plan: { ...plan, output: "list" } })).toBe("output");
+    expect(premiereEtape(gold, { plan })).toBe("execution");
   });
 });

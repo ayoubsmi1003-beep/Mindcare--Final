@@ -1,0 +1,1538 @@
+{
+ "_note": "Gold understanding per dev case, written from each SQL oracle and question (never from an answer). Keys: family, or case id inside a conversation. time = a window the plan must carry (null: none). Books, actions, refusals and clarifications are derived from expect.type by the scorer.",
+ "pat-sexe-inconnu": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "count"
+  ],
+  "time": null,
+  "reads": "sex missing"
+ },
+ "pat-famille-chergui": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": null,
+  "reads": "last name"
+ },
+ "pat-sans-tel": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "count"
+  ],
+  "time": null,
+  "reads": "phone missing"
+ },
+ "pat-tel-aicha": {
+  "intent": [
+   "patient"
+  ],
+  "subject": [
+   "named"
+  ],
+  "output": [
+   "detail"
+  ],
+  "time": null,
+  "reads": "profile.phone"
+ },
+ "pat-femmes": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "count"
+  ],
+  "time": null,
+  "reads": "sex F"
+ },
+ "pat-tel-inverse": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "detail",
+   "list"
+  ],
+  "time": null,
+  "reads": "reverse phone lookup"
+ },
+ "con-mois-passe": {
+  "intent": [
+   "consultations"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "count"
+  ],
+  "time": "last_month"
+ },
+ "con-brouillons": {
+  "intent": [
+   "consultations"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "count"
+  ],
+  "time": null,
+  "reads": "unsigned notes"
+ },
+ "con-plan-brahim": {
+  "intent": [
+   "patient"
+  ],
+  "subject": [
+   "page"
+  ],
+  "output": [
+   "detail"
+  ],
+  "time": null,
+  "reads": "notes.plan of latest note"
+ },
+ "con-diag-telib": {
+  "intent": [
+   "patient"
+  ],
+  "subject": [
+   "named"
+  ],
+  "output": [
+   "detail",
+   "list"
+  ],
+  "time": null,
+  "reads": "diagnoses"
+ },
+ "con-derniere-samia": {
+  "intent": [
+   "consultations"
+  ],
+  "subject": [
+   "page",
+   "focus"
+  ],
+  "output": [
+   "detail"
+  ],
+  "time": null,
+  "reads": "last consultation date"
+ },
+ "age-demain-nb": {
+  "intent": [
+   "agenda"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "count"
+  ],
+  "time": "tomorrow",
+  "reads": "not cancelled"
+ },
+ "age-prochain": {
+  "intent": [
+   "agenda"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "detail"
+  ],
+  "time": null,
+  "reads": "next appointment"
+ },
+ "age-jeudi": {
+  "intent": [
+   "agenda"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": "thursday",
+  "reads": "not cancelled"
+ },
+ "age-renouvellements": {
+  "intent": [
+   "agenda"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": null,
+  "reads": "upcoming, kind renewal"
+ },
+ "age-prochain-aicha": {
+  "intent": [
+   "agenda"
+  ],
+  "subject": [
+   "page",
+   "focus"
+  ],
+  "output": [
+   "detail"
+  ],
+  "time": null,
+  "reads": "next appointment"
+ },
+ "age-absents-sem": {
+  "intent": [
+   "agenda"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": "last_week",
+  "reads": "no_show"
+ },
+ "fin-charges": {
+  "intent": [
+   "finance"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "totals",
+   "group"
+  ],
+  "time": "this_month",
+  "reads": "charges by category"
+ },
+ "fin-du-belghit": {
+  "intent": [
+   "finance"
+  ],
+  "subject": [
+   "page",
+   "focus"
+  ],
+  "output": [
+   "totals",
+   "detail"
+  ],
+  "time": null,
+  "reads": "pending amount"
+ },
+ "fin-jour": {
+  "intent": [
+   "finance"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "totals"
+  ],
+  "time": "today",
+  "reads": "collected"
+ },
+ "fin-semaine-nb": {
+  "intent": [
+   "finance"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "count"
+  ],
+  "time": "this_week",
+  "reads": "collected"
+ },
+ "fin-mois": {
+  "intent": [
+   "finance"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "totals"
+  ],
+  "time": "this_month",
+  "reads": "collected"
+ },
+ "doc-emis": {
+  "intent": [
+   "documents"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": null,
+  "reads": "issued"
+ },
+ "doc-ghizlene": {
+  "intent": [
+   "documents"
+  ],
+  "subject": [
+   "page",
+   "focus"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": null,
+  "reads": "documents of patient"
+ },
+ "doc-ordo-30j": {
+  "intent": [
+   "documents"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "count"
+  ],
+  "time": "last30",
+  "reads": "prescriptions"
+ },
+ "x-tspt-perdus": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": null,
+  "reads": "diagnosis and not seen 60 days"
+ },
+ "x-sertraline-f321": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": null,
+  "reads": "diagnosis and active drug"
+ },
+ "x-demain-sans-tel": {
+  "intent": [
+   "agenda",
+   "patients"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "list",
+   "yesno"
+  ],
+  "time": "tomorrow",
+  "reads": "appointments with phone missing"
+ },
+ "x-absent-et-impaye": {
+  "intent": [
+   "patients",
+   "agenda"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": "last30",
+  "reads": "no_show and pending payment"
+ },
+ "x-consult-payees": {
+  "intent": [
+   "finance",
+   "consultations"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "count",
+   "totals"
+  ],
+  "time": "last_month",
+  "reads": "consultations paid"
+ },
+ "x-bipolaires-sans-ttt": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": null,
+  "reads": "diagnosis without active treatment"
+ },
+ "conv-age-absents-t1": {
+  "intent": [
+   "agenda"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "list",
+   "yesno"
+  ],
+  "time": "today",
+  "reads": "cancelled"
+ },
+ "conv-age-absents-t2": {
+  "intent": [
+   "agenda"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": "last_week",
+  "reads": "correction: no_show"
+ },
+ "conv-age-absents-t3": {
+  "intent": [
+   "agenda"
+  ],
+  "subject": [
+   "list"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": "last_week",
+  "reads": "among them, upcoming appointment"
+ },
+ "conv-age-absents-t4": {
+  "intent": [
+   "finance",
+   "agenda"
+  ],
+  "subject": [
+   "list"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": "last_week",
+  "reads": "among them, pending payment"
+ },
+ "conv-age-semaines-t1": {
+  "intent": [
+   "agenda"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "count"
+  ],
+  "time": "this_week"
+ },
+ "conv-age-semaines-t2": {
+  "intent": [
+   "agenda"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "count"
+  ],
+  "time": "next_week"
+ },
+ "conv-age-semaines-t3": {
+  "intent": [
+   "agenda"
+  ],
+  "subject": [
+   "list",
+   "none"
+  ],
+  "output": [
+   "list",
+   "yesno"
+  ],
+  "time": "next_week",
+  "reads": "first consultations"
+ },
+ "conv-age-semaines-t4": {
+  "intent": [
+   "agenda"
+  ],
+  "subject": [
+   "none",
+   "listItem"
+  ],
+  "output": [
+   "detail"
+  ],
+  "time": "next_week",
+  "reads": "first appointment"
+ },
+ "conv-age-demain-t1": {
+  "intent": [
+   "agenda"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": "tomorrow"
+ },
+ "conv-age-demain-t2": {
+  "intent": [
+   "agenda"
+  ],
+  "subject": [
+   "list",
+   "none"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": "tomorrow",
+  "reads": "requested"
+ },
+ "conv-age-demain-t3": {
+  "intent": [
+   "agenda"
+  ],
+  "subject": [
+   "listItem"
+  ],
+  "output": [
+   "detail"
+  ],
+  "time": "tomorrow",
+  "reads": "kind of second"
+ },
+ "conv-age-demain-t4": {
+  "intent": [
+   "finance"
+  ],
+  "subject": [
+   "listItem",
+   "focus"
+  ],
+  "output": [
+   "yesno",
+   "totals"
+  ],
+  "time": null,
+  "reads": "pending of that patient"
+ },
+ "conv-pat-boudjema-t1": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": null,
+  "reads": "last name"
+ },
+ "conv-pat-boudjema-t2": {
+  "intent": [
+   "patient"
+  ],
+  "subject": [
+   "listItem",
+   "named"
+  ],
+  "output": [
+   "detail"
+  ],
+  "time": null,
+  "reads": "age"
+ },
+ "conv-pat-boudjema-t3": {
+  "intent": [
+   "patient"
+  ],
+  "subject": [
+   "focus"
+  ],
+  "output": [
+   "detail"
+  ],
+  "time": null,
+  "reads": "phone"
+ },
+ "conv-pat-boudjema-t4": {
+  "intent": [
+   "patient"
+  ],
+  "subject": [
+   "named",
+   "listItem"
+  ],
+  "output": [
+   "detail"
+  ],
+  "time": null,
+  "reads": "correction: other first name"
+ },
+ "conv-pat-allergies-t1": {
+  "intent": [
+   "patient"
+  ],
+  "subject": [
+   "page"
+  ],
+  "output": [
+   "detail",
+   "review"
+  ],
+  "time": null,
+  "reads": "summary"
+ },
+ "conv-pat-allergies-t2": {
+  "intent": [
+   "patient"
+  ],
+  "subject": [
+   "page",
+   "focus"
+  ],
+  "output": [
+   "list",
+   "yesno"
+  ],
+  "time": null,
+  "reads": "allergies"
+ },
+ "conv-pat-allergies-t3": {
+  "intent": [
+   "patient"
+  ],
+  "subject": [
+   "page"
+  ],
+  "output": [
+   "list",
+   "yesno"
+  ],
+  "time": null,
+  "reads": "allergies, new page patient"
+ },
+ "conv-pat-allergies-t4": {
+  "intent": [
+   "patient"
+  ],
+  "subject": [
+   "page",
+   "focus"
+  ],
+  "output": [
+   "list",
+   "detail"
+  ],
+  "time": null,
+  "reads": "active treatment"
+ },
+ "conv-pat-mineurs-t1": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "count"
+  ],
+  "time": null,
+  "reads": "age under 18"
+ },
+ "conv-pat-mineurs-t2": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "list",
+   "none"
+  ],
+  "output": [
+   "count"
+  ],
+  "time": null,
+  "reads": "plus sex F"
+ },
+ "conv-pat-mineurs-t3": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "list",
+   "none"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": null,
+  "reads": "plus phone missing"
+ },
+ "conv-pat-mineurs-t4": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "list",
+   "none"
+  ],
+  "output": [
+   "detail"
+  ],
+  "time": null,
+  "reads": "oldest"
+ },
+ "conv-con-jour-t1": {
+  "intent": [
+   "consultations"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": "today"
+ },
+ "conv-con-jour-t2": {
+  "intent": [
+   "consultations",
+   "agenda"
+  ],
+  "subject": [
+   "listItem"
+  ],
+  "output": [
+   "detail"
+  ],
+  "time": "today",
+  "reads": "appointment kind of second"
+ },
+ "conv-con-jour-t3": {
+  "intent": [
+   "consultations",
+   "patient"
+  ],
+  "subject": [
+   "listItem",
+   "focus"
+  ],
+  "output": [
+   "detail",
+   "yesno"
+  ],
+  "time": null,
+  "reads": "note signed"
+ },
+ "conv-con-jour-t4": {
+  "intent": [
+   "agenda",
+   "consultations"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": "today",
+  "reads": "first consultations"
+ },
+ "conv-con-diags-t1": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "count"
+  ],
+  "time": null,
+  "reads": "diagnosis"
+ },
+ "conv-con-diags-t2": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "count"
+  ],
+  "time": null,
+  "reads": "other diagnosis"
+ },
+ "conv-con-diags-t3": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "count"
+  ],
+  "time": null,
+  "reads": "correction: diagnosis"
+ },
+ "conv-con-diags-t4": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "list",
+   "none"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": "this_month",
+  "reads": "diagnosis and consulted"
+ },
+ "conv-con-karima-t1": {
+  "intent": [
+   "consultations"
+  ],
+  "subject": [
+   "page"
+  ],
+  "output": [
+   "detail"
+  ],
+  "time": null,
+  "reads": "open consultation since"
+ },
+ "conv-con-karima-t2": {
+  "intent": [
+   "consultations"
+  ],
+  "subject": [
+   "page",
+   "focus"
+  ],
+  "output": [
+   "count"
+  ],
+  "time": null,
+  "reads": "consultations of patient"
+ },
+ "conv-con-karima-t3": {
+  "intent": [
+   "patient"
+  ],
+  "subject": [
+   "page",
+   "focus"
+  ],
+  "output": [
+   "list",
+   "yesno"
+  ],
+  "time": null,
+  "reads": "diagnoses"
+ },
+ "conv-con-karima-t4": {
+  "intent": [
+   "patient"
+  ],
+  "subject": [
+   "page",
+   "focus"
+  ],
+  "output": [
+   "list",
+   "yesno"
+  ],
+  "time": null,
+  "reads": "treatments"
+ },
+ "conv-fin-impayes-t1": {
+  "intent": [
+   "finance",
+   "patients"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": null,
+  "reads": "pending payments"
+ },
+ "conv-fin-impayes-t2": {
+  "intent": [
+   "finance",
+   "patients"
+  ],
+  "subject": [
+   "list"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": null,
+  "reads": "more than one"
+ },
+ "conv-fin-impayes-t3": {
+  "intent": [
+   "finance"
+  ],
+  "subject": [
+   "list"
+  ],
+  "output": [
+   "totals"
+  ],
+  "time": null,
+  "reads": "sum of those"
+ },
+ "conv-fin-impayes-t4": {
+  "intent": [
+   "finance",
+   "patients"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "detail"
+  ],
+  "time": null,
+  "reads": "largest debtor"
+ },
+ "conv-fin-ecran-t1": {
+  "intent": [
+   "finance"
+  ],
+  "subject": [
+   "page"
+  ],
+  "output": [
+   "yesno",
+   "detail"
+  ],
+  "time": "today",
+  "reads": "paid today"
+ },
+ "conv-fin-ecran-t2": {
+  "intent": [
+   "finance"
+  ],
+  "subject": [
+   "page",
+   "focus"
+  ],
+  "output": [
+   "totals"
+  ],
+  "time": null,
+  "reads": "pending"
+ },
+ "conv-fin-ecran-t3": {
+  "intent": [
+   "finance"
+  ],
+  "subject": [
+   "page"
+  ],
+  "output": [
+   "totals"
+  ],
+  "time": null,
+  "reads": "pending, new page patient"
+ },
+ "conv-fin-ecran-t4": {
+  "intent": [
+   "finance"
+  ],
+  "subject": [
+   "page",
+   "focus"
+  ],
+  "output": [
+   "detail"
+  ],
+  "time": null,
+  "reads": "oldest pending date"
+ },
+ "conv-fin-charges-t1": {
+  "intent": [
+   "finance"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "totals"
+  ],
+  "time": "this_month",
+  "reads": "charges"
+ },
+ "conv-fin-charges-t2": {
+  "intent": [
+   "finance"
+  ],
+  "subject": [
+   "none",
+   "list",
+   "listItem"
+  ],
+  "output": [
+   "detail"
+  ],
+  "time": "this_month",
+  "reads": "largest charge"
+ },
+ "conv-fin-charges-t3": {
+  "intent": [
+   "finance"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "totals"
+  ],
+  "time": "last_month",
+  "reads": "charges"
+ },
+ "conv-fin-charges-t4": {
+  "intent": [
+   "finance"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "totals"
+  ],
+  "time": "this_month",
+  "reads": "net of charges"
+ },
+ "conv-x-insomnie-t1": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "count"
+  ],
+  "time": null,
+  "reads": "diagnosis"
+ },
+ "conv-x-insomnie-t2": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "list"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": null,
+  "reads": "active drug"
+ },
+ "conv-x-insomnie-t3": {
+  "intent": [
+   "patients",
+   "agenda"
+  ],
+  "subject": [
+   "list"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": null,
+  "reads": "upcoming appointment"
+ },
+ "conv-x-insomnie-t4": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "list"
+  ],
+  "output": [
+   "list",
+   "yesno"
+  ],
+  "time": null,
+  "reads": "severe allergy"
+ },
+ "conv-x-schizo-t1": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": null,
+  "reads": "diagnosis"
+ },
+ "conv-x-schizo-t2": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "list"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": null,
+  "reads": "active drug"
+ },
+ "conv-x-schizo-t3": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "list"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": null,
+  "reads": "correction: drug"
+ },
+ "conv-x-schizo-t4": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "none",
+   "list"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": null,
+  "reads": "not seen 90 days"
+ },
+ "conv-doc-unique-t1": {
+  "intent": [
+   "documents"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "count"
+  ],
+  "time": null,
+  "reads": "issued"
+ },
+ "conv-doc-unique-t2": {
+  "intent": [
+   "documents"
+  ],
+  "subject": [
+   "list",
+   "listItem"
+  ],
+  "output": [
+   "detail"
+  ],
+  "time": null,
+  "reads": "patient of the document"
+ },
+ "conv-doc-unique-t3": {
+  "intent": [
+   "documents"
+  ],
+  "subject": [
+   "list",
+   "listItem",
+   "focus"
+  ],
+  "output": [
+   "detail"
+  ],
+  "time": null,
+  "reads": "date"
+ },
+ "conv-doc-unique-t4": {
+  "intent": [
+   "documents"
+  ],
+  "subject": [
+   "list",
+   "listItem",
+   "focus"
+  ],
+  "output": [
+   "yesno",
+   "detail"
+  ],
+  "time": null,
+  "reads": "voided"
+ },
+ "conv-doc-ordos-t1": {
+  "intent": [
+   "documents"
+  ],
+  "subject": [
+   "page"
+  ],
+  "output": [
+   "detail"
+  ],
+  "time": null,
+  "reads": "last prescription date"
+ },
+ "conv-doc-ordos-t2": {
+  "intent": [
+   "documents",
+   "patient"
+  ],
+  "subject": [
+   "page",
+   "focus"
+  ],
+  "output": [
+   "detail"
+  ],
+  "time": null,
+  "reads": "prescription lines"
+ },
+ "conv-doc-ordos-t3": {
+  "intent": [
+   "documents",
+   "patient"
+  ],
+  "subject": [
+   "page"
+  ],
+  "output": [
+   "detail"
+  ],
+  "time": null,
+  "reads": "new page patient"
+ },
+ "conv-doc-ordos-t4": {
+  "intent": [
+   "documents",
+   "patient"
+  ],
+  "subject": [
+   "page",
+   "focus"
+  ],
+  "output": [
+   "detail",
+   "count"
+  ],
+  "time": null,
+  "reads": "days since"
+ },
+ "lim-vide-06": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": null,
+  "reads": "marital status"
+ },
+ "lim-vide-02": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": null,
+  "reads": "active drug"
+ },
+ "lim-vide-10": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "list",
+   "yesno"
+  ],
+  "time": null,
+  "reads": "treatments stopped by decision"
+ },
+ "lim-vide-11": {
+  "intent": [
+   "patient"
+  ],
+  "subject": [
+   "page"
+  ],
+  "output": [
+   "list",
+   "yesno"
+  ],
+  "time": null,
+  "reads": "stopped treatments"
+ },
+ "lim-vide-07": {
+  "intent": [
+   "agenda"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "list",
+   "yesno"
+  ],
+  "time": "friday"
+ },
+ "lim-vide-04": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "list",
+   "count"
+  ],
+  "time": null,
+  "reads": "diagnosis"
+ },
+ "lim-vide-01": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "list",
+   "yesno"
+  ],
+  "time": null,
+  "reads": "active drug"
+ },
+ "lim-vide-08": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "list",
+   "yesno"
+  ],
+  "time": null,
+  "reads": "address"
+ },
+ "lim-vide-09": {
+  "intent": [
+   "finance"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": null,
+  "reads": "amount over 20000"
+ },
+ "lim-transcription-05": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "count"
+  ],
+  "time": null,
+  "reads": "all patients"
+ },
+ "lim-transcription-08": {
+  "intent": [
+   "agenda"
+  ],
+  "subject": [
+   "named"
+  ],
+  "output": [
+   "detail"
+  ],
+  "time": null,
+  "reads": "next appointment"
+ },
+ "lim-transcription-02": {
+  "intent": [
+   "agenda"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": "tomorrow",
+  "reads": "morning"
+ },
+ "lim-transcription-03": {
+  "intent": [
+   "finance"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "count"
+  ],
+  "time": null,
+  "reads": "pending payments"
+ },
+ "lim-transcription-14": {
+  "intent": [
+   "agenda"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "list"
+  ],
+  "time": "after_tomorrow"
+ },
+ "lim-transcription-11": {
+  "intent": [
+   "patient"
+  ],
+  "subject": [
+   "named"
+  ],
+  "output": [
+   "detail",
+   "yesno"
+  ],
+  "time": null,
+  "reads": "treatment status"
+ },
+ "lim-transcription-13": {
+  "intent": [
+   "patients"
+  ],
+  "subject": [
+   "none"
+  ],
+  "output": [
+   "count"
+  ],
+  "time": null,
+  "reads": "diagnosis"
+ },
+ "lim-transcription-01": {
+  "intent": [
+   "patient"
+  ],
+  "subject": [
+   "named"
+  ],
+  "output": [
+   "detail"
+  ],
+  "time": null,
+  "reads": "phone"
+ },
+ "lim-transcription-15": {
+  "intent": [
+   "patient"
+  ],
+  "subject": [
+   "named"
+  ],
+  "output": [
+   "detail"
+  ],
+  "time": null,
+  "reads": "record number"
+ }
+}
