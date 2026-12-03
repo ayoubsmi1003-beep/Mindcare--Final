@@ -8,7 +8,7 @@ Today: 28–30 % of dev turns right; gate 80 %.
 ## 2. Read, in this order, and nothing else
 `CLAUDE.md` → `docs/DOC-AUTHORITY.md` §1–2 → this file → [WORK_STATE.md](WORK_STATE.md) → [TASK_BOARD.md](TASK_BOARD.md)
 → your package in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) → only the design section it names.
-Never open `docs/archive/`. `docs/alexa/v2/PLAN.md` is superseded. Do not redo the investigation.
+`docs/alexa/v2/PROGRESS.md` is opened only where this file or your package names it. Never open `docs/archive/`. `docs/alexa/v2/PLAN.md` is superseded. Do not redo the investigation.
 
 ## 3. Where
 Repository worktree `E:\MindCare\alexa-v8-final\.claude\worktrees\alexa-v2-plan-next-8682d9`,
@@ -22,6 +22,7 @@ local LLMs only, none above 4B · local-first, no patient data leaves the machin
 ## 5. Database
 Container `mc-p3`, `127.0.0.1:55441`, database `mindcare` (synthetic data, **no backup exists**).
 Read-only check (PowerShell):
+Start Docker Desktop first and wait until it is running.
 ```powershell
 docker start mc-p3
 ```
@@ -42,9 +43,9 @@ reading the sealed set · changing a historical result or expectation · push, m
 1. Read WORK_STATE and TASK_BOARD; take the first `ready` package whose files nobody holds.
 2. Write your name/session and files into TASK_BOARD (one writer per file set; parallel work only in separate worktrees).
 3. Implement only that package. A package too big for a session is split (`B3a`, …), not stretched.
-4. `pnpm typecheck` and the package's tests. `pnpm build` only if it says so.
+4. `pnpm typecheck` and the package's tests (a package without code, like A0, needs neither). `pnpm build` only if it says so.
 5. Inspect the diff. Commit: `<feat|fix|test|docs>(alexa-<ID>): …`.
-6. Update TASK_BOARD (status, hash), WORK_STATE (evidence, numbers), this file §9. Commit those too.
+6. Update TASK_BOARD (status, hash), WORK_STATE (evidence, numbers), this file §9. Commit those in a second commit, `docs(alexa-<ID>): handoff`. First check `git branch --show-current` shows the branch of §3.
 Stop and ask after the same check fails three times, or on any item of §6.
 
 ## 8. Known test failures that are not yours
@@ -53,5 +54,5 @@ Stop and ask after the same check fails three times, or on any item of §6.
 
 ## 9. Next action
 **WP-A0 — environment truth** (no code): the two commands of §5, then `cmd /c scripts\alexa-v2\rapport-materiel.cmd`,
-record everything in WORK_STATE, fix the two figures in `../v2/PROGRESS.md`, commit `docs(alexa-A0): environment truth`.
+record everything in WORK_STATE, correct two figures in `../v2/PROGRESS.md` (r7 is 97/342 = 28.4 %, not 97/357 = 27.2 %; the v2 model pinned in `model-policy.ts` is Qwen3-4B, not Qwen3.5-2B), commit `docs(alexa-A0): environment truth`.
 Then WP-A1.
