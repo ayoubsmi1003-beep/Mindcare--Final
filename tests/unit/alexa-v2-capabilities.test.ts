@@ -15,6 +15,10 @@ describe("alexa v2 what the reads cannot do", () => {
     expect(unsupportedFor(records, "les consultations sous sertraline")?.attribute).toBe("le traitement");
     expect(unsupportedFor(list, "les patients les plus réguliers")?.attribute).toBe("la fréquence des visites");
   });
+  it("says plainly that no read finds a patient from a phone number", () => {
+    expect(unsupportedFor({ intent: "patient", subject: { ref: "none" }, section: "profile" }, "Qui est le patient du 0555123456 ?")?.attribute).toContain("numéro de téléphone");
+    expect(unsupportedFor({ intent: "patient", subject: { ref: "named", name: "Samia Ouaret" }, section: "profile" }, "le 0555123456 est bien à Samia Ouaret ?")).toBeNull();
+  });
   it("names what is possible", () => {
     expect(unsupportedFor(list, "les patients mariés")?.alternative).toContain("le sexe");
   });

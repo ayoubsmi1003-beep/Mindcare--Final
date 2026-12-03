@@ -27,6 +27,9 @@ describe("alexa v2 time grammar", () => {
   ];
   it.each(cases)("%s", (phrase, expected) => { expect(resolvePeriod(phrase, ASOF)).toEqual(expected); });
 
+  it("reads a typo of the unit mois before dernier, passé, précédent", () => {
+    expect(findPeriods("Les paiements du moi passé", ASOF)).toEqual(["mois passe"]);
+  });
   it("never turns a leftover word into a period", () => {
     for (const phrase of ["mois", "semaine", "ce jour", "jour", "fin decembre", "en ce moment", "bientot"]) expect(resolvePeriod(phrase, ASOF)).toBeNull();
     // « le mois d'avant » is read whole, never as the word « mois ».

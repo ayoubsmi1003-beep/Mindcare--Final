@@ -44,6 +44,11 @@ describe("alexa v2 slots", () => {
     expect(plan("appointments", "combien de rendez-vous hier").unread).toEqual([]);
     expect(plan("patients", "Combien de femmes actives avons-nous").unread).toEqual([]);
   });
+  it("does not take the capital that opens a sentence for a surname", () => {
+    expect(nameIn("Vendredi matin, il me reste qui à voir ?")).toBeUndefined();
+    expect(nameIn("Contrôles de traitement à prévoir.")).toBeUndefined();
+    expect(nameIn("Les ordonnances de Samia Ouaret")).toBe("Samia Ouaret");
+  });
   it("lists debtors, biggest first", () => {
     expect(plan("patients", "qui nous doit de l'argent").plan).toMatchObject({ sort: "outstanding_desc", filters: [{ field: "outstanding_balance", op: "gt", value: 0 }] });
   });

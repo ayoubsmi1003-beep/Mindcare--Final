@@ -27,7 +27,7 @@ const digits = (t: string) => t.replace(/\bsoixante[- ]dix\b/gu, "70").replace(/
 
 /** The longest stretches of words the period reader understands, in the order they are said. */
 export function findPeriods(text: string, asOf: string): string[] {
-  const words = fold(text).replace(/[?!.,;:«»()]/gu, " ")
+  const words = fold(text).replace(/[?!.,;:«»()]/gu, " ").replace(/\b(?:moi|mios|mois[sz]) (?=derniers?\b|passe\b|precedent\b|prochain\b|d'avant\b)/gu, "mois ")
     .replace(/\bce (?:matin|soir)\b|\bcet(?:te)? apres[- ]midi\b/gu, "aujourd'hui").replace(/\b(demain|hier) (?:matin|soir|apres[- ]midi)\b/gu, "$1")
     .split(" ").filter(Boolean);
   const found: string[] = [];
@@ -61,6 +61,9 @@ export function nameIn(question: string): string | undefined {
   const runs = unknownNameRuns(question)
     .map((run) => ({ ...run, words: run.words.filter((w) => !NOT_NAMES.test(w) && !(w === first && OPENING_WORD.test(w))) }))
     .filter((run) => run.words.length && (run.words.length >= 2 || run.upper));
+  // A lone capital that opens a longer sentence (« Jeudi… », « Renouvellements… ») is the sentence's own capital, not a surname; a real surname is linked by the data (entities.ts).
+  const lone = runs.length === 1 && runs[0]!.words.length === 1 && runs[0]!.words[0] === first && question.trim().split(/\s+/u).length >= 3;
+  if (lone) return undefined;
   // The fullest name in the sentence, not whatever capital comes first.
   return [...runs].sort((a, b) => b.words.length - a.words.length)[0]?.words.join(" ");
 }

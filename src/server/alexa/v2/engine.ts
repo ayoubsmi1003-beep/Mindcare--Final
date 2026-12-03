@@ -120,7 +120,7 @@ async function runOne(rawInput: TurnInput, deps: V2Dependencies, emit: (event: A
       plan = await planQuestion(input.text, state, signal, deps.infer).catch((error: unknown) => { if (signal.aborted) throw error; return null; });
       const modelPlan = plan;
       // The model says WHAT is asked (conditions, status, period, answer kind); WHO it is about stays what the classifier and the name linker found: the model never chooses a patient.
-      const mine = modelPlan && routed && routed.plan.intent === modelPlan.intent && !modelPlan.anyOf?.length ? { ...modelPlan, subject: routed.plan.subject } : null;
+      const mine = modelPlan && routed && routed.plan.intent === modelPlan.intent && !modelPlan.anyOf?.length ? { ...modelPlan, subject: routed.plan.subject, period: routed.plan.period, compare: routed.plan.compare } : null;
       const agrees = !!mine && groundedModelFilters(mine.filters ?? [], input.text);
       trace["model"] = modelPlan ? { intent: modelPlan.intent, agrees, status: modelPlan.status } : null;
       if (mine && agrees) plan = mine;

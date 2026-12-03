@@ -36,6 +36,18 @@ Done so far: validator, domain-cue prior, follow-up deltas, natural wording, cla
 | Qwen3.5-2B (lmstudio Q4_K_M) | 8 / 12 | 19 / 63 (30 %) | 43 / 63 (68 %) | 2 of 63 | 32 s / 203 s | 1.4 GB | 0.55 GB of 8.05 GB |
 Qwen3.5-2B first printed only « GGGG » with the unsloth quantisation of the same name on runtime b11429 (no flag changed it); the lmstudio-community file works. Owner choice 2026-12-03: Qwen3.5-2B is the main model. Measured reading: as a free planner it is clearly weaker than Qwen3-4B and than the classifier, and the 8 GB PC runs with about 0.5 GB free while it works, so it is kept for the roles where a model adds value (optional arbiter on uncertain meaning, phrasing), not as the sole reader of the question. Nothing in production changed (v1 keeps MiniCPM; ALEXA_ENGINE stays off).
 
+### Round 4 dev exams on the real clone, with stage traces (2026-12-03)
+Clone of `mindcare` (1,558 patients, 8,143 consultations, 15,645 drugs, 48,760 book passages, migration 239) enriched with 196 diagnoses and 238 active treatments. Engine v2 on Qwen3-4B (test copy only, not packaged). Scored against the clone's SQL truth. v1 baseline 30.1 %.
+| Run | What changed | Correct | Two readings asked | Asked back (patient/period) | Wrong-patient | Invented |
+|---|---|---|---|---|---|---|
+| r4 | first run after migration 239 | 92 / 357 (25.8 %) | 61 | 47 | 20 | 41 |
+| r5 | finance instants, names, unread-word guard | 84 (23.5 %) | 82 | 61 | 11 | 38 |
+| r6 | + entity linking limits, book follow-up routing | 89 (24.9 %) | 76 | 60 | 6 | 41 |
+| r7 | + model supplies WHAT not WHO, grounded conditions said back | 97 (27.2 %) | 54 | 62 | 12 | 41 |
+Groups in r7: single questions 70 / 240, multi-turn follow-ups 7 / 63, books 20 / 45 singles and 1 / 15 follow-ups (r4), garbled speech 0 / 9.
+Confirmed root causes (from traces and SQL, not guessed): finance reads crashed on bare dates (readFinanceView needs midnight-Algiers instants); an unrecognised status word (« en attente de signature ») dropped the filter and counted every consultation (8,336 for 8,160); name extraction took the sentence-opening capital; the gate's name search matches fragments (« Benchergui » for « Chergui »); my own blanket ban on model plans turned clear questions into « two readings »; book follow-ups with a pronoun were routed to patient reads; book retrieval cites a far passage in 8 of 25 single misses, the right section but wrong page in 11, and no page in 6.
+r8 (name-capital, typo of « mois », reverse phone lookup said as unsupported, WHEN read by the grammar not the model) is the next exam. Still open: book retrieval relevance and sentence-level quoting, garbled speech, « plan de la dernière note », visit-frequency grouping. v2 stays OFF by default; nothing packaged or installed.
+
 ## Next
 T6 (voice), then T7. T4.11 and T4.12 are not done; v2 stays off by default.
 
