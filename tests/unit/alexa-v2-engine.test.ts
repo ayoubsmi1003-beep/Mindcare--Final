@@ -27,7 +27,7 @@ describe("alexa v2 engine", () => {
     expect(result.said.join(" ")).toMatch(/aucun rendez-vous/iu);
     expect(result.events.at(-1)).toMatchObject({ type: "done", status: "completed" });
     expect(result.memory.lastPlan?.period).toBe("demain");
-  });
+  }, 180_000); // the first turn loads the e5 model: slow on a loaded PC
   it("emits a stage trace only for the evaluation harness, with plans reduced to their shape", async () => {
     const empty = { total: 0, rows: [], totals: {}, complete: true, offset: 0 };
     const plan = '{"intent":"patient","subject":{"ref":"named","name":"Nadir Belkacemi"},"section":"summary"}';
