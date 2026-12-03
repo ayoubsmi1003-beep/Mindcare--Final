@@ -10,6 +10,8 @@ import csv, collections, json, re, sys
 label = sys.argv[1]
 D = '.eval-out/alexa-v2-555/'
 note = json.load(open(D + f'note-{label}-dev.json', encoding='utf-8'))
+UNSCORED = [i for i in note if i['ok'] is None]  # judged by hand: NOT SCORED, neither PASS nor FAIL
+note = [i for i in note if i['ok'] is not None]
 spec = {f['id']: f for f in json.load(open('tests/eval/alexa-v2-555/familles.dev.json', encoding='utf-8'))}
 res = {}
 for l in open(D + f'resultats-{label}-dev.jsonl', encoding='utf-8'):
