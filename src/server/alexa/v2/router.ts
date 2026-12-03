@@ -1,7 +1,7 @@
 import { routeExamples, type RouteLabel } from "@/i18n/alexa-routes";
 import type { Plan } from "@/shared/alexa/v2/plan";
 import { vecteurRequeteSecondaireProduction } from "@/server/knowledge/vecteur-secondaire-production";
-import { mentionsMedication } from "@/shared/alexa/medications";
+import { isMedicationName } from "@/shared/alexa/medications";
 import { readFamily } from "@/shared/alexa/patient-question";
 import { asksForAChange, isClinicalKnowledgeQuestion } from "@/shared/alexa/request-contract";
 import { fold, nameIn, planFor, type SlotState } from "./slots";
@@ -119,14 +119,18 @@ const CONNECTOR = /^(?:et|mais|puis|alors|pareil|meme chose|seulement|juste|uniq
 /** « et demain ? », « seulement les femmes », « juste le nombre »: the previous question with only what is newly said. */
 function followUp(question: string, state: SlotState, last: Plan, asOf: string): Plan | null {
   const t = fold(question), words = t.split(" ").length;
+  // In a book conversation, what does not start a subject of its own adds an aspect to the topic (« et chez l'adolescent, que préconise-t-il ? », « et on le garde combien de temps ? »):
+  // a pronoun there refers to the topic, not to a patient. A new drug, a domain of the practice or a patient name starts something else.
+  if (last.intent === "book") {
+    const before = fold(last.book?.question_fr ?? "");
+    const newDrug = (t.match(/[a-z]+/gu) ?? []).some((w) => isMedicationName(w) && !before.includes(w));
+    const ownDomain = OWN_QUESTION.test(t.replace(/\blivres?\b/gu, " "));
+    if (words > 16 || newDrug || ownDomain || nameIn(question)) return null;
+    return { intent: "book", subject: { ref: "none" }, book: { question_fr: question.slice(0, 500), terms_en: [], follow_up: true } };
+  }
   if (words > 9 || last.intent === "action" || last.intent === "clarify") return null;
   // A connector opens a follow-up; so does a short phrase that names no domain of its own.
   if (!CONNECTOR.test(t) && (words > 6 || OWN_QUESTION.test(t) || /^(?:combien|quel|quels|quelle|quelles|qui|liste|montre|donne|affiche)\b/u.test(t))) return null;
-  // A book conversation: a short phrase adds an aspect to the topic (« et chez l'enfant ? »); one with a drug or a clinical subject of its own is a new question.
-  if (last.intent === "book") {
-    if (!CONNECTOR.test(t) && (mentionsMedication(question) || isClinicalKnowledgeQuestion(question))) return null;
-    return { intent: "book", subject: { ref: "none" }, book: { question_fr: question.slice(0, 500), terms_en: [], follow_up: true } };
-  }
   const label: RouteLabel = last.intent === "agenda" ? "appointments" : last.intent === "patients" ? "patients" : last.intent === "consultations" ? "consultations"
     : last.intent === "documents" ? "documents" : last.intent === "finance" ? (last.finance ? "finance" : "payments") : "unclear";
   const said = label === "unclear" ? null : planFor(label, question, state, asOf);

@@ -30,6 +30,11 @@ describe("alexa v2 follow-ups", () => {
     const book: Plan = { intent: "book", subject: { ref: "none" }, book: { question_fr: "Conduite à tenir devant un sevrage en benzodiazépines", terms_en: [] } };
     expect((await ask("et chez la personne âgée ?", book))?.plan).toMatchObject({ intent: "book", book: { question_fr: "et chez la personne âgée ?", follow_up: true } });
     await expect(ask("les effets secondaires de la clozapine", book)).rejects.toThrow("embedding");
+    // A pronoun in a book conversation refers to the topic, not to a patient.
+    expect((await ask("Chez les adolescents, qu'est-ce qu'il préconise ?", book))?.plan).toMatchObject({ intent: "book", book: { follow_up: true } });
+    expect((await ask("Et il faut le prendre combien de temps ?", book))?.plan).toMatchObject({ intent: "book", book: { follow_up: true } });
+    // A practice question or a patient name leaves the book conversation.
+    await expect(ask("combien de rendez-vous demain ?", book)).rejects.toThrow("embedding");
   });
   it("does not take a question of its own for a follow-up", async () => {
     // These name their own domain or ask afresh: the classifier decides (it throws here, so the call must reach it).
