@@ -5,7 +5,7 @@ Updated 2026-12-03.
 ## Done
 - v2 work through `e4876088` (see ROOT_CAUSE_AUDIT §2). Engine v2 exists, off by default; v1 is what a cabinet runs.
 - Transformation documents and ADR-046…056 (this directory, `docs/00-DECISIONS.md`).
-- **No source code, migration or database change** has been made by the transformation yet.
+- WP-A0 environment truth. WP-A1 provider id `local-llm` (1bc5d1e6): 24 tests pass, 1 skipped. No migration or database change yet.
 
 ## Measured (historical)
 | Run | Open dev (342) |

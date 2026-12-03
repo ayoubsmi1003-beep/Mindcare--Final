@@ -12,7 +12,7 @@ Specs: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | ID | Status | Objective | Depends on | Holder (session, files) | Commit |
 |---|---|---|---|---|---|
 | A0 | done | Record the true environment; fix wrong figures | — | this session | 57ca412a |
-| A1 | ready | Name the local provider after the real role, not MiniCPM | A0 | — | — |
+| A1 | done | Name the local provider after the real role, not MiniCPM | A0 | this session | 1bc5d1e6 |
 | A2 | ready | Denominators fixed by the dataset | A0 | — | — |
 | A3 | waiting | Harness runs on `mindcare` and records the gate spec | A2 | — | — |
 | A4 | waiting | Gold plan for every scored dev turn | A2 | — | — |

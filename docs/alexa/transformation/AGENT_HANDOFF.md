@@ -49,9 +49,10 @@ reading the sealed set · changing a historical result or expectation · push, m
 Stop and ask after the same check fails three times, or on any item of §6.
 
 ## 8. Known test failures that are not yours
+Found 2026-12-03 (WP-A1): `pnpm typecheck` fails in `tests/unit/alexa-v2-blind.test.ts` (7 « possibly null » errors); the first half (application code) passes.
 `knowledge-stahl-chunker` (asset absent) · `alexa-v8-adversarial-manifest` (line endings) ·
 `contrat-workspace` charge tests (date) — from `../v2/PROGRESS.md`, baseline of 2026-11-30.
 
 ## 9. Next action
-**WP-A1 — rename the local provider id** (spec in IMPLEMENTATION_PLAN). A2 (scorer) and H1 (measurements) are also
-ready and touch other files. WP-A0 is done; its figures are in WORK_STATE.
+**WP-A2 — scorer denominators** (spec in IMPLEMENTATION_PLAN). H1 (measurements) is also
+ready and touches other files. A0 and A1 are done. Dependencies are installed in this worktree (`pnpm install --offline`).
