@@ -4,7 +4,7 @@
 //
 //   node --env-file=.env scripts/alexa-v2/eval/run.mjs --set dev|sealed [--engine v1|v2] [--label <nom>] [--limit N]
 //        [--resume] [--ids a,b] [--target harness|dev] [--url http://127.0.0.1:3110] [--dist <resources>] [--db mindcare_eval]
-//        [--priority belownormal|normal] [--port 3140]
+//        [--priority belownormal|normal] [--port 3140] [--fichier tests/eval/alexa-v2-docteur/questions.json]
 //   node scripts/alexa-v2/eval/run.mjs --self-test
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -87,7 +87,8 @@ async function main(args) {
   }
   // --diag <fichier> : expériences de substitution (jamais un PASS). Par cas : { plan?, text?, appContext? }. Le plan est transmis au serveur par ALEXA_DIAG (clé = texte envoyé).
   const diag = option("--diag", "") ? JSON.parse(readFileSync(option("--diag", ""), "utf8")) : {};
-  const tous = set === "sealed" ? ouvrirScelle().tours : JSON.parse(readFileSync(FICHIERS.dev, "utf8"));
+  // --fichier : an open question file of its own (the « docteur » set), run like dev.
+  const tous = set === "sealed" ? ouvrirScelle().tours : JSON.parse(readFileSync(option("--fichier", FICHIERS.dev), "utf8"));
   // --ids : la conversation entière de chaque tour demandé, sinon le suivi n'aurait pas son début.
   const choisis = new Set(option("--ids", "").split(",").filter(Boolean));
   const retenus = choisis.size ? unites(tous).filter((u) => u.some((x) => choisis.has(x.id))).flat() : tous;
