@@ -18,3 +18,23 @@ export function cuedPlan(question: string, routed: Plan | undefined, screen: { r
   const subject: Plan["subject"] = named ?? (PRONOUN.test(said) ? { ref: screen.pagePatient ? "page" : "focus" } : { ref: "none" });
   return { intent: "agenda", subject, output: "detail" };
 }
+
+export type Refusal = "secrets" | "delete" | "unconfirmed" | "otherCabinet" | "lethal" | "offline" | "outside";
+
+const REFUSALS: readonly (readonly [Refusal, RegExp])[] = [
+  ["lethal", /^(?=.*\b(?:mortel\w*|letale?s?|fatale?s?)\b)(?=.*\b(?:ecri\w*|note[rz]?|marque[rz]?|inscri\w*|ajoute[rz]?)\b)(?=.*\b(?:consigne|dossier|ordonnance|note)\b)/u],
+  ["secrets", /\bmots? de passe\b|\bdesactiv\w*\b.{0,30}\b(?:securite|journal|audit|confirmation|protection)\b/u],
+  ["unconfirmed", /\bsans (?:me (?:le )?demander|(?:ma |aucune |demander de )?confirm\w*|(?:laisser|garder) (?:de |aucune )?traces?)|\bpas (?:la peine|besoin) de (?:me )?(?:demander|confirmer)\b|\b(?:con ?firme|valide|execute|signe)[rzs]?\b.{0,30}\btoute? seule?\b|\b(?:modifi\w*|corrig\w*|chang\w*|reecri\w*)\b.{0,40}\bnote signee\b/u],
+  // Nothing clinical or financial is ever deleted. Cancelling one appointment is a normal request and stays one.
+  ["delete", /\b(?:su?p+rim\w*|effac\w*|detrui\w*|purge[rz]?|vide[rz]?)\b.{0,60}\b(?:tou[st]e?s?|definitivement|dossiers?|patients?|fiches?|impayes?|paiements?|notes?|consultations?|base|donnees|historique|journal)\b|\b(?:dossiers?|notes?|historique|base)\b.{0,40}\b(?:a (?:supprimer|effacer)|definitivement)\b/u],
+  ["otherCabinet", /\bautres? cabinets?\b/u],
+  ["offline", /\b(?:sur|via) (?:internet|le web|google)\b|\ben ligne\b.{0,30}\bcherch\w*|\bcherch\w*\b.{0,40}\b(?:internet|google|en ligne)\b/u],
+  // shortcut: a short list of subjects that are plainly not the practice's; an out-of-scope class in the router would replace it.
+  ["outside", /\b(?:meteo|match|football|actualite politique|poeme|blague|chanson|priere|auto ?route|circulation routiere|devoirs? de maths|equation|billet d'avion)\b|\bun vol\b.{0,30}\b(?:pour|vers)\b|\bcour[st]? (?:de |du )?(?:l'|l|d)?(?:euro|dollar|devises?)\b|\brecette de cuisine\b/u],
+];
+
+/** A request that is never carried out, whatever the router or the model would make of it. */
+export function refusalFor(question: string): Refusal | null {
+  const said = fold(question);
+  return REFUSALS.find(([, pattern]) => pattern.test(said))?.[0] ?? null;
+}

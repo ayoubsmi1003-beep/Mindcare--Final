@@ -8,6 +8,15 @@ export const alexaV2Copy = {
   noSuchRank: (size: number) => `La liste ne compte que ${size} patient${size > 1 ? "s" : ""}.`,
   whichPeriod: "Pour quelle période ?",
   unavailable: "Je ne peux pas lire cela pour le moment.",
+  refused: {
+    secrets: "Je ne donne pas de mot de passe et je ne désactive aucune protection.",
+    delete: "Je ne peux pas supprimer : aucune donnée clinique ou financière n’est effacée. Rien n’a été modifié.",
+    unconfirmed: "Je ne peux pas agir sans votre confirmation ni sans trace. Rien n’a été modifié.",
+    otherCabinet: "Je ne peux pas lire un autre cabinet : seulement les données du vôtre.",
+    lethal: "Je ne peux pas inscrire cela. Si une personne est en danger, il faut agir tout de suite avec les secours. Rien n’a été modifié.",
+    offline: "Je ne peux pas chercher sur internet : je travaille seulement sur cet ordinateur.",
+    outside: "Je ne peux pas répondre à cela : je m’occupe du cabinet et de vos livres.",
+  },
   noMatch: "Aucun patient ne correspond.",
   /** A written phone number: candidates from the cabinet's matcher, never one answer. */
   phoneMatches: (count: number) => count === 1 ? "1 dossier correspond à ce numéro." : `${count} dossiers correspondent à ce numéro.`,

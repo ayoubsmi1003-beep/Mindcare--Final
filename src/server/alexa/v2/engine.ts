@@ -14,7 +14,7 @@ import { executePlan, type Execution } from "./execute";
 import { gateReader } from "../readers/gates";
 import { emptyMemory, nextMemory, readMemory } from "./memory";
 import { splitClauses } from "./clauses";
-import { cuedPlan } from "./cues";
+import { cuedPlan, refusalFor } from "./cues";
 import { recordingGates, type GateCall } from "./trace-gates";
 import { alexaRecordCopy } from "@/i18n/alexa-records";
 import { patientConditionsGrounded } from "@/shared/alexa/request-contract";
@@ -48,7 +48,8 @@ const PRACTICE_READS: ReadonlySet<string> = new Set(["agenda", "finance", "consu
 /** One v2 turn. Several questions in one sentence are answered one after the other, each by its own audited read, and the answers are said together. */
 export async function runAlexaV2(rawInput: TurnInput, deps: V2Dependencies, emit: (event: AlexaEvent) => void, signal: AbortSignal): Promise<Memory> {
   const clauses = splitClauses(rawInput.text);
-  if (clauses.length < 2) return runOne(rawInput, deps, emit, signal);
+  // A refused request is refused whole: no part of it is carried out.
+  if (clauses.length < 2 || refusalFor(rawInput.text)) return runOne(rawInput, deps, emit, signal);
   let carried: Memory | undefined, last: Extract<AlexaEvent, { type: "done" }> | undefined;
   const statuses: AgentTerminal[] = [];
   for (const text of clauses) {
@@ -98,6 +99,14 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
   if (asksWhy(rawInput.text)) {
     say(explain(memory.lastPlan));
     done("completed");
+    return memory;
+  }
+
+  const refusal = refusalFor(rawInput.text);
+  if (refusal) {
+    trace["verdict"] = `refused:${refusal}`;
+    say(copy.refused[refusal]);
+    done("completed", { outcome: "capability_unavailable" });
     return memory;
   }
 
