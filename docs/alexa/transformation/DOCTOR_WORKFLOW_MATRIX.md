@@ -71,6 +71,5 @@ without a card, any unaudited read, anything that sends data off the machine.
 
 ## 4. Known semantic traps (settled by B3 with oracle tests)
 
-collected (`collected_at`) vs pending (`created_at`) · unpriced vs unpaid · two charge totals (232 000 vs
-230 167 DA; keep the finance-overview rule) · unsigned (settled by B2c: no definition gap) · agenda window ≤ 366 days ·
+collected (`collected_at`) vs pending (`created_at`) · unpriced vs unpaid · two charge totals (settled by B3e: v2 uses the finance-overview rule; the per-line charge list is no longer read) · unsigned (settled by B2c: no definition gap) · agenda window ≤ 366 days ·
 cancelled hidden by default · hard-coded `+01:00` in `v2/period.ts` and `v2/execute.ts` → Africa/Algiers.

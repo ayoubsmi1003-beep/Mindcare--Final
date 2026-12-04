@@ -163,6 +163,11 @@ node --env-file=E:MindCarealexa-v8-final.env scripts/alexa-v2/eval/run.mjs --set
 Then: `node scripts/alexa-v2/eval/score.mjs --set dev --label b3-modele --db mindcare_eval_1204`. `.env` is under a
 Claude deny rule, so an agent does not run this itself.
 
+## WP-B3e (e4ab49d9) — finance
+Charges are answered by the overview composition (prorated), so one total per period; the per-line charge list is no
+longer read by v2. A payment window says which date it used. « Consultations non payées » asks pending or unpriced.
+72 focused tests and the application type check pass. Acceptance not met (no finance rerun).
+
 ## Environment (observed 2026-12-03)
 - Dev PC: i3-4150, 2 cores / 4 threads, 7.9 GB, Intel HD 4400, no usable NVIDIA GPU.
 - Doctor PC: i7 5th gen, 16 GB (owner). Core count and headroom **unmeasured**.
