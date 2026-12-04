@@ -81,13 +81,25 @@ Probe with own phrases found confident wrong windows (« depuis lundi » → nex
 application type check passes. On the 357 dev turns 9 read differently, reviewed by eye. Not scored on the campaign.
 Known: « avant le week-end », « mi-novembre », « lundi en huit » are asked, not read.
 **To delete by hand** (temporary, blocked by the permission classifier): `tests/unit/zz-tmp-compare.test.ts` and
-`.eval-out/tmp-old/`. Both untracked.
+`.eval-out/tmp-old/`. Both untracked; the same two were removed by the B3c session before B3c1.
 
 ## WP-B3a (6cd923ae) — next, last, first appointment
 « Un rendez-vous » always meant the next one. Now « dernier » reads the past year (or the stated period) and takes the
 latest, fetching the last page; « premier » takes the earliest of the window. 1 198 v2 tests and the application type
 check pass. **Acceptance not met yet:** the dev appointment cluster has not been rerun (needs a packaged v2 build).
 Limits: only voiced « dernier/précédent/premier »; « la fois d'avant » is not recognised; a past year at most.
+
+## WP-B3c1 (b79962a6) — administrative fields read from the words; name pages ≤ 20
+`v2/slots.ts` reads the administrative field a question names (phone, secondary phone, address, birth date, age, sex, marital status,
+identity card, issuer, record number, emergency contact, notes, status, name) and turns a patient read filed under `summary` into a
+`profile` read when such a field is named; a broad « informations administratives » reads every field. `profileAnswer` accepts these
+deterministic fields (v1 still uses its own phrasing table). « Tel Aicha Heddadj » is therefore answered with the phone, never with the
+case story; an absent phone says « aucun numéro de téléphone n'est renseigné ».
+`readPatientNames` now pages the gate in chunks of 20 instead of sending the whole id list, which the gate refuses (`22023`).
+1 204 v2 tests pass (5 skipped) after this package; a fresh baseline before it was 1 196 (the 1 198 recorded for B3a was stale by two tests).
+Application type check passes. ESLint reports only pre-existing findings in `engine.ts` and `alexa-v2.ts`, none introduced here.
+**Acceptance not met yet:** the dev field cluster has not been rerun (needs a packaged v2 build). Follow-up forms (« et son téléphone ? »,
+« le Mohamed parmi eux, quel âge ? ») belong to D1/D3, not here.
 
 ## Environment (observed 2026-12-03)
 - Dev PC: i3-4150, 2 cores / 4 threads, 7.9 GB, Intel HD 4400, no usable NVIDIA GPU.
