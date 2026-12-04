@@ -21,7 +21,8 @@ const whenOf = (period: string | undefined) => {
   if (!p) return "";
   const unit = UNIT.exec(p)?.[1]?.toLowerCase();
   if (unit) return ` sur ${unit === "annee" ? "l'" : unit === "semaine" ? "la " : "le "}${p}`;
-  return ` ${PREPOSITION.test(p) ? "" : "pour "}${p}`;
+  // « à ce jour » carries its own preposition.
+  return ` ${PREPOSITION.test(p) || /^[aà] /iu.test(p) ? "" : "pour "}${p}`;
 };
 
 export function naturalLead(plan: Plan, lead: string, seed: string): string {

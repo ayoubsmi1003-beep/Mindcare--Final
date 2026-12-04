@@ -31,6 +31,9 @@ describe("alexa v2 natural wording", () => {
     expect(naturalLead({ ...plan, period: "mois precedent" }, "123 consultations.", "x")).toContain("sur le mois precedent");
     expect(naturalLead({ ...plan, period: "semaine derniere" }, "5 rendez-vous.", "x")).toContain("sur la semaine derniere");
   });
+  it("adds no « pour » before « à »", () => {
+    expect(naturalLead({ ...plan, period: "à ce jour" }, "5 rendez-vous.", "x")).toContain("rendez-vous à ce jour");
+  });
   it("leaves any other sentence alone", () => {
     expect(naturalLead(plan, "Actifs : 12.", "x")).toBe("Actifs : 12.");
   });
