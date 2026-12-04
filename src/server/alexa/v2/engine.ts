@@ -13,6 +13,7 @@ import type { Memory as TurnMemory } from "./resolve";
 import { executePlan, type Execution } from "./execute";
 import { emptyMemory, nextMemory, readMemory } from "./memory";
 import { splitClauses } from "./clauses";
+import { cuedPlan } from "./cues";
 import { recordingGates, type GateCall } from "./trace-gates";
 import { alexaRecordCopy } from "@/i18n/alexa-records";
 import { patientConditionsGrounded } from "@/shared/alexa/request-contract";
@@ -129,7 +130,8 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
     const injected = diagnosticPlan(input.text);
     if (injected) trace["injected"] = true;
     const routed = injected ? { plan: injected, sure: true } as const : picked ? { plan: planFor(picked, input.text, state, asOf).plan, sure: true } as const : await routePlan(input.text, state, asOf, deps.embed).catch(() => null);
-    let plan = routed?.sure ? routed.plan : null;
+    const cued = injected || picked ? null : cuedPlan(input.text, routed?.plan, { pagePatient: !!pagePatientId });
+    let plan = cued ?? (routed?.sure ? routed.plan : null);
     // Words no slot read may name a diagnosis or a drug of the cabinet: ask the data, never a list of expressions. What was linked is said.
     let linkedLabels: readonly string[] = [];
     let modelStatus: readonly string[] = [];
@@ -141,7 +143,7 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
         plan = { ...listBase, ...linked.plan(listBase) }; linkedLabels = linked.labels;
       }
     }
-    trace["route"] = { source: picked ? "pending-choice" : routed?.sure ? (routed.p === undefined ? "follow-up" : "classifier") : routed ? "unsure" : "no-classifier", ...(routed && "label" in routed ? { label: routed.label, alt: routed.alt, p: routed.p } : {}) };
+    trace["route"] = { source: cued ? "cue" : picked ? "pending-choice" : routed?.sure ? (routed.p === undefined ? "follow-up" : "classifier") : routed ? "unsure" : "no-classifier", ...(routed && "label" in routed ? { label: routed.label, alt: routed.alt, p: routed.p } : {}) };
     if (!plan) {
       // The local model is only a second opinion; without it, or when it does not know, the two closest readings are offered.
       // E1 exam: the model's plans for patient, record and finance turns gave 43 wrong-patient and 65 invented answers. It may only
