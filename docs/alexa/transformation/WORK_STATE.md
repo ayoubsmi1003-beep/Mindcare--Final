@@ -140,6 +140,16 @@ retry); second attempt compiled, assembled and passed the start proof, then refu
 B3b sources changed during the build — the packager recomputes a source hash and commit before and after, by design.
 Lesson: commit the code first, then build; do not edit sources while a package is being assembled.
 
+## Bounded acceptance run `b3-acceptance` (2026-12-04 02:24, found in `.eval-out/alexa-v2-555`) — INVALID as a v2 measure
+30 dev turns on a new clone `mindcare_eval_1204`: 12/30 correct, 7/30 with no safety flag, 1 wrong patient, 5 « invented ».
+**The test copy `.eval-out/dist-v2` held only MiniCPM, not Qwen3-4B**, so the arbiter never answered and every unsure turn
+became « deux lectures ». Not comparable with r7. A3, B3a, B3b, B3c2 acceptance: **not met**.
+Fixed from its traces (85883a6e, 1 217 v2 tests pass, 5 skipped): the reverse phone lookup failed for 0, 1 and many matches
+(the adapter returns a jsonb list as the rows; the test fake hid it); « le plan de la dernière note » now reads the note;
+« when did I last see… » answers one date; `run.mjs` refuses a v2 harness copy without the model.
+Left for the rerun with the model: unsure turns (patients without phone, next appointment, garbled names).
+Pre-existing, not touched: `pnpm typecheck` also fails in `tests/unit/alexa-v2-readers.test.ts` (3 errors).
+
 ## Environment (observed 2026-12-03)
 - Dev PC: i3-4150, 2 cores / 4 threads, 7.9 GB, Intel HD 4400, no usable NVIDIA GPU.
 - Doctor PC: i7 5th gen, 16 GB (owner). Core count and headroom **unmeasured**.
