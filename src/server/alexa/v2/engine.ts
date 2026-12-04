@@ -11,6 +11,7 @@ import { localModelFailureCode } from "../local-model-protocol";
 import { asksForTheRest, asksWhy, compose, saidAs } from "./answer";
 import type { Memory as TurnMemory } from "./resolve";
 import { executePlan, type Execution } from "./execute";
+import { gateReader } from "../readers/gates";
 import { emptyMemory, nextMemory, readMemory } from "./memory";
 import { splitClauses } from "./clauses";
 import { cuedPlan } from "./cues";
@@ -219,14 +220,17 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
     if (linkedLabels.length) say(copy.linked(linkedLabels));
     // A condition the model added is said, so the doctor can check it.
     else if (modelStatus.length || modelFilters.length) say(copy.linked([...modelFilters.map(describeCondition), ...modelStatus.map((s) => (alexaRecordCopy.fr.labels as Record<string, string>)[s] ?? s)]));
-    sentences.forEach((text, index) => say(text, execution.kind, index === 0 ? execution.sources : []));
+    // Answering about someone who is not on screen: their name is said first.
+    const other = plan.subject.ref === "focus" && pagePatientId && resolved.patientId && resolved.patientId !== pagePatientId
+      ? (await gateReader(deps.db).readPatientNames([resolved.patientId], asOf, signal).catch(() => null))?.names.get(resolved.patientId) : undefined;
+    sentences.forEach((text, index) => say(index === 0 && other ? `${other} : ${text}` : text, execution.kind, index === 0 ? execution.sources : []));
     const status: AgentTerminal = execution.proposal ? "needs_confirmation" : execution.status;
     done(status, {
       patientId: execution.patientId ?? null, patientScope: execution.patientId ? "replace" : "preserve",
       porteIdentite: plan.intent !== "book" && plan.intent !== "general",
       ...(execution.navigation ? { navigation: execution.navigation } : {}),
     });
-    const next = nextMemory(memory, { patientId: execution.patientId, listIds: execution.listIds?.length ? execution.listIds : undefined, listSpec: execution.listSpec, listComplete: execution.listComplete, plan, bookTopic: execution.bookTopic });
+    const next = nextMemory(memory, { patientId: execution.patientId, listIds: execution.listIds?.length ? execution.listIds : undefined, listSpec: execution.listSpec, listComplete: execution.listComplete, plan, bookTopic: execution.bookTopic, page: pagePatientId });
     return { ...next, rest: rest.slice(0, 100), restPage: rawInput.appContext.patientId ?? "" };
   } catch (error) {
     if (signal.aborted) { done("cancelled"); return memory; }

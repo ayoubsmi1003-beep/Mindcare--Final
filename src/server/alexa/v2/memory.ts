@@ -6,6 +6,7 @@ import type { Memory } from "./resolve";
 export const LIST_LIMIT = 500;
 const memorySchema = z.object({
   focusPatientId: z.uuid().optional(),
+  focusPage: z.string().max(36).optional(),
   listIds: z.array(z.union([z.uuid(), z.literal("")])).max(LIST_LIMIT),
   listComplete: z.boolean().optional(),
   listSpec: z.object({
@@ -33,13 +34,15 @@ export function nextMemory(previous: Memory, turn: {
   readonly patientId?: string | undefined; readonly listIds?: readonly string[] | undefined;
   readonly plan?: Memory["lastPlan"]; readonly bookTopic?: string | undefined;
   readonly listSpec?: Memory["listSpec"]; readonly listComplete?: boolean | undefined;
+  readonly page?: string | undefined;
 }): Memory {
   // A new list replaces its conditions with it.
   const list = turn.listIds ? { listSpec: turn.listSpec, listComplete: turn.listComplete } : previous;
   const bookTopic = turn.bookTopic ?? previous.bookTopic;
   const focusPatientId = turn.patientId ?? previous.focusPatientId;
+  const focusPage = turn.patientId ? turn.page ?? "" : previous.focusPage;
   return {
-    ...(focusPatientId ? { focusPatientId } : {}),
+    ...(focusPatientId ? { focusPatientId, ...(focusPage !== undefined ? { focusPage } : {}) } : {}),
     listIds: (turn.listIds ?? previous.listIds).slice(0, LIST_LIMIT),
     ...(list.listSpec ? { listSpec: list.listSpec } : {}),
     ...(list.listComplete !== undefined ? { listComplete: list.listComplete } : {}),

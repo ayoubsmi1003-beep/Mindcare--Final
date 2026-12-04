@@ -15,6 +15,8 @@ export interface ListSpec {
 /** Conversation memory: IDs stay here, on the server, and never reach the model. */
 export interface Memory {
   readonly focusPatientId?: string | undefined;
+  /** The patient on screen when the focus was set ("" for none): a pronoun means the focus only on that same screen. */
+  readonly focusPage?: string | undefined;
   readonly listIds: readonly string[];
   readonly lastPlan: Plan | null;
   readonly listSpec?: ListSpec | undefined;
@@ -59,7 +61,8 @@ export async function resolvePlan(db: Pick<DbPort, "rpc">, plan: Plan, context: 
     patientId = pagePatientId ?? memory.focusPatientId;
     if (!patientId) return { ok: false, ask: copy.whichPatient };
   } else if (ref === "focus") {
-    if (pagePatientId && memory.focusPatientId && pagePatientId !== memory.focusPatientId) {
+    // Asked about B while A is on screen: « son » is B. After moving to another screen it could be either: ask.
+    if (pagePatientId && memory.focusPatientId && pagePatientId !== memory.focusPatientId && memory.focusPage !== pagePatientId) {
       return { ok: false, ask: copy.pageOrFocus };
     }
     patientId = memory.focusPatientId ?? pagePatientId;
