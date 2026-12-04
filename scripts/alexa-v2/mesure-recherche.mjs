@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // WP-E1: is a missed book page a retrieval miss or a ranking miss? Read only (every query in a READ ONLY transaction).
 // Dev book turns only. The expected page counts when a chunk of the expected book carries its [book p.N] marker.
-//   node --env-file=.env scripts/alexa-v2/mesure-recherche.mjs [--db mindcare_eval_1204] [--lexical]
+//   node --env-file=.env scripts/alexa-v2/mesure-recherche.mjs [--db mindcare_eval_1204] [--lexical] [--mmarco] [--voir <id>]
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -39,6 +39,8 @@ if (!args.includes("--lexical")) {
   };
 }
 
+// E3 first arm: the pinned reranker as production would load it (head of each chunk).
+if (args.includes("--mmarco")) deps = { ...deps, rerankerLocal: (await charger("server/knowledge/rerank-secondaire-production.js")).rerankerSecondaireProduction() };
 const { default: pg } = await import("pg");
 const pool = new pg.Pool({ connectionString: url.href, max: 4 });
 const lire = async (sql, valeurs) => {
@@ -97,6 +99,7 @@ for (const tour of liste.filter((t) => t.expect?.type === "book")) {
   resultats.push({
     id: tour.id, suite: !!sujet, etat: reponse.etat, livre: tour.expect.book.book, preuves: reponse.preuves.length, relues: final.length,
     lexical: par("lexical"), vectoriel: par("vector"), final: rang(final, tour.expect.book), pertinents: final.slice(0, 5).filter((l) => bonne(l, tour.expect.book)).length,
+    tropLong: !!par("") && [...lignes.values()].filter((l) => bonne(l, tour.expect.book)).every((l) => String(l.texte).length > 10_400),
     candidats: lignes.size, livreParmiCandidats: [...lignes.values()].some((l) => String(l.source_titre).startsWith(LIVRES[tour.expect.book.book].titre.replace("%", ""))),
   });
 }
@@ -117,4 +120,4 @@ for (const livre of Object.keys(LIVRES)) {
   const r = resultats.filter((x) => x.livre === livre);
   if (r.length) console.log(livre, { turns: r.length, candidates: r.filter((x) => x.lexical || x.vectoriel).length, final: r.filter((x) => x.final).length, first3: r.filter((x) => x.final && x.final <= 3).length });
 }
-writeFileSync(path.join(RACINE, ".eval-out", `mesure-recherche-${deps.vectorActif ? "hybride" : "lexical"}.json`), JSON.stringify(resultats, null, 1));
+writeFileSync(path.join(RACINE, ".eval-out", `mesure-recherche-${args.includes("--mmarco") ? "mmarco" : deps.vectorActif ? "hybride" : "lexical"}.json`), JSON.stringify(resultats, null, 1));

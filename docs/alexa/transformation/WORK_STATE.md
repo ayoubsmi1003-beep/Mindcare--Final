@@ -230,6 +230,17 @@ So 21 turns never retrieve the page (Stahl first) and 13 retrieve it and lose it
 Chunk bytes p50/p90/max: Maudsley 254/1153/6602, DSM 324/1334/17250 (20 over 8 KB), Stahl 796/1296/1347; length is not the main limit.
 9 % of Maudsley chunks carry no page marker. The approved sources also hold 15 638 catalogue chunks next to the three books.
 
+## WP-E2 first part and WP-E3 first arm (2026-12-04, same script and 60 turns)
+51a44190: starting-dose wordings are read as a dose question; the elderly rubric also searches « Special Populations »
+(some Stahl monographs lost the « Elderly » heading at extraction). Candidates 39→45, final 26→32, first three 22→26,
+MRR 0.365→0.438, P@5 0.110→0.140; Stahl final 7→13 of 18; no turn lost. Not re-measured through the engine.
+Tried and dropped: « bilan » as a monitoring word (one more candidate, no more final pages).
+Left of E2: evidence windows, window page, tables. Of 28 misses, 15 never retrieve the page, 1 only because the passage
+is over the 10 400-character quote limit (PTSD criteria, 13 765 bytes), 12 retrieve and rank it out.
+Quote-window work changes the evidence interface and needs a security review.
+E3 first arm (`--mmarco`, head of each chunk): final 32→30 (3 gained, 5 lost, DSM down), MRR 0.438→0.437, spoken 26→29
+(Stahl 9→13). Not adopted: the rule asks MRR and R@1 to improve. Window arms not run.
+
 ## Environment (observed 2026-12-03)
 - Dev PC: i3-4150, 2 cores / 4 threads, 7.9 GB, Intel HD 4400, no usable NVIDIA GPU.
 - Doctor PC: i7 5th gen, 16 GB (owner). Core count and headroom **unmeasured**.

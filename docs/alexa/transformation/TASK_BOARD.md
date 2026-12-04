@@ -48,8 +48,8 @@ Specs: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | D4 | done | Clause split and multi-intent | B2 | this session | 5140cd4d |
 | D5 | waiting | Recalibrate router; capability cards; arbiter on disagreement | B2 | — | — |
 | E1 | done | ◆ Chunk lengths and retrieval baseline | A3 | this session | see log |
-| E2 | ready | Query normaliser, evidence windows, window page, tables | E1 | — | — |
-| E3 | waiting | ◆ mmarco four-arm experiment | E2 | — | — |
+| E2 | doing: query terms done (51a44190); windows, window page, tables open | Query normaliser, evidence windows, window page, tables | E1 | — | — |
+| E3 | doing: head arm measured, not adopted; window arms open | ◆ mmarco four-arm experiment | E2 | — | — |
 | E4 | waiting | Book follow-ups and insufficient evidence | E2, D1 | — | — |
 | E5 | waiting | Enable mmarco (only if E3 says go) | E3 go | — | — |
 | F1 | waiting | ◆ Synthetic speech suites; beam; noise suppression | G1 | — | — |
