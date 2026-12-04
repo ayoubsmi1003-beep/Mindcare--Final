@@ -48,3 +48,10 @@ describe("alexa v2 no full list for words nobody read", () => {
     expect(planFor("patients", "de ces femmes, combien de mineures", state, asOf).plan.subject).toEqual({ ref: "list" });
   });
 });
+
+describe("alexa v2 unconfirmed appointments", () => {
+  const state = { pagePatient: false, focusPatient: false, listSize: 0, lastPlan: null } as never;
+  const status = (q: string) => planFor("appointments", q, state, "2026-12-02T09:00:00+01:00").plan.status;
+  it.each(["agenda guichet : pas encore confirmés", "agenda guichet non-confirmé", "agenda guichet pas été confirmés"])("%s", (q) => { expect(status(q)).toEqual(["requested"]); });
+  it("keeps the confirmed ones", () => { expect(status("agenda guichet confirmés")).toEqual(["confirmed"]); });
+});

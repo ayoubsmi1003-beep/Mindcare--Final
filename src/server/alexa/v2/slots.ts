@@ -323,9 +323,11 @@ export function planFor(label: RouteLabel, question: string, state: SlotState, a
     case "appointments": {
       const found = status([[/\bannul\w*/u, "cancelled"], [/\bmanqu\w*|\babsen\w*|pas (?:\w+ )?(?:venus?|presentee?s?)\b|\blapin\b/u, "no_show"],
         [/\bconfirme[es]?\b/u, "confirmed"], [/\barrivee?s?\b/u, "arrived"], [/\bdemande?s?\b|a confirmer|d'etre confirme/u, "requested"], [/\btermine[es]?\b|\bhonore[es]?\b/u, "completed"]]);
+      // « Pas encore confirmés » is the opposite of « confirmés ».
+      const unconfirmed = /a confirmer|d'etre confirme|\b(?:pas|non)(?:[- ](?:encore|ete))*[- ]confirme/u.test(t);
       // « Le premier rendez-vous » asks for one item too; only appointments can be asked from that end.
       const first = /\b(?:le|mon|son) (?:tout )?premier (?:rendez|rdv|patient)/u.test(t);
-      return done({ ...base, intent: "agenda", output: first && !count ? "detail" : output, ...(found.length ? { status: /a confirmer|d'etre confirme/u.test(t) ? ["requested"] : found } : {}) });
+      return done({ ...base, intent: "agenda", output: first && !count ? "detail" : output, ...(found.length ? { status: unconfirmed ? ["requested"] : found } : {}) });
     }
     case "consultations": {
       const found = status([[/non[- ]signe\w*|sans signature|pas (?:encore )?signe\w*|a signer/u, "unsigned"], [/\bouverte?s?\b|\ben cours\b|non clotur\w*|pas (?:encore )?(?:cloture|termine)\w*/u, "open"], [/\bcloture[es]?\b|\btermine[es]?\b/u, "closed"]]);
