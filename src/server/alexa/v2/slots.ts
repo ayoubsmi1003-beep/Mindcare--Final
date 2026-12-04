@@ -135,6 +135,12 @@ const digits = (t: string) => t.replace(/\bsoixante[- ]dix\b/gu, "70").replace(/
 export function findPeriods(text: string, asOf: string): string[] {
   const words = fold(text).replace(/[?!.,;:«»()]/gu, " ").replace(/\b(?:moi|mios|mois[sz]) (?=derniers?\b|passe\b|precedent\b|prochain\b|d'avant\b)/gu, "mois ")
     .replace(/\bce (?:matin|soir)\b|\bcet(?:te)? apres[- ]midi\b/gu, "aujourd'hui").replace(/\b(demain|hier) (?:matin|soir|apres[- ]midi)\b/gu, "$1")
+    // « Du jour », « de la semaine », « du mois » with nothing after name the current one.
+    .replace(/\b(?:au jour d'? ?hui|aujourd ?'? ?d?ui|au ?jourdhui)\b/gu, "aujourd'hui").replace(/\b(?:de la journee )?d'aujourd'hui\b/gu, "aujourd'hui")
+    .replace(/(?<!\b(?:debut|fin|premier|1er|dernier|milieu|jour) )\b(?:du jour|de la journee)\b(?! (?:au|d'|de |du ))/gu, "aujourd'hui")
+    .replace(/\bcet semaine\b/gu, "cette semaine").replace(/\bse (?=mois\b)/gu, "ce ").replace(/\bdepuis le (?:premier|1er) du mois\b/gu, "ce mois")
+    .replace(/(?<!\b(?:debut|fin|premier|1er|dernier|milieu|jour|\d+) )\bdu mois\b(?! (?:dernier|passe|prochain|precedent|d'|de |en cours|\d))/gu, "ce mois")
+    .replace(/(?<!\b(?:debut|fin|premier|1er|dernier|milieu|jour) )\bde la semaine\b(?! (?:derniere|passee|prochaine|precedente|du |de |d'|en cours|\d))/gu, "cette semaine")
     .split(" ").filter(Boolean);
   const found: string[] = [];
   for (let i = 0; i < words.length;) {

@@ -17,6 +17,15 @@ export const alexaV2Copy = {
     offline: "Je ne peux pas chercher sur internet : je travaille seulement sur cet ordinateur.",
     outside: "Je ne peux pas répondre à cela : je m’occupe du cabinet et de vos livres.",
   },
+  /** One figure first, then the days it covers: an answer to a money question, not the whole dashboard. */
+  money: {
+    taken: (amount: number, count: number) => `Encaissé : ${amount} DZD, ${count} paiement${count > 1 ? "s" : ""}.`,
+    takenCount: (amount: number, count: number) => `${count} paiement${count > 1 ? "s" : ""} encaissé${count > 1 ? "s" : ""}, pour ${amount} DZD.`,
+    charges: (total: number) => `Charges : ${total} DZD.`,
+    net: (net: number, taken: number, charges: number) => `Reste après charges : ${net} DZD (encaissé ${taken} DZD, charges ${charges} DZD).`,
+    unpaid: (amount: number, count: number) => `Impayés, toutes dates : ${amount} DZD, ${count} paiement${count > 1 ? "s" : ""}.`,
+    category: (label: string, amount: number, share: number) => `${label} : ${amount} DZD (${share} %).`,
+  },
   noMatch: "Aucun patient ne correspond.",
   /** A written phone number: candidates from the cabinet's matcher, never one answer. */
   phoneMatches: (count: number) => count === 1 ? "1 dossier correspond à ce numéro." : `${count} dossiers correspondent à ce numéro.`,

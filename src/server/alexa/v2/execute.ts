@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { agentCopy, patientListPageParagraph } from "@/i18n/alexa-agent";
 import { alexaActions } from "@/i18n/alexa-actions";
+import { applicationReadCopy } from "@/i18n/alexa-application";
 import { alexaRecordCopy } from "@/i18n/alexa-records";
 import { alexaV2Copy as copy } from "@/i18n/alexa-v2";
 import { noteReadQuerySchema } from "@/shared/alexa/note-query";
@@ -336,14 +337,39 @@ async function finance(plan: Plan, c: ExecuteContext): Promise<Execution> {
   if (c.resolved.patientIds) return ask(copy.listNotHere);
   const { rpc } = gateReader(c.db), today = aujourdHuiCabinet(new Date(c.asOf));
   // The finance reader takes whole civil days as instants at midnight Algiers time, and at most a year (E4 trace: bare dates made every finance read fail as « malformed »).
-  const month: Period = { from: `${today.slice(0, 7)}-01T00:00:00+01:00`, to: `${ajouterJours(today, 1)}T00:00:00+01:00` };
+  // The whole month when none is said: charges are monthly, and nothing is collected in the days to come.
+  const nextMonth = ajouterJours(`${today.slice(0, 7)}-28`, 4).slice(0, 7);
+  const month: Period = { from: `${today.slice(0, 7)}-01T00:00:00+01:00`, to: `${nextMonth}-01T00:00:00+01:00` };
   const windows = [c.resolved.period ?? month, ...(c.resolved.compare ? [c.resolved.compare] : [])];
   if (windows.some((w) => Date.parse(w.to) - Date.parse(w.from) > 366 * 86400000)) return ask(copy.windowTooLong);
   // One charge rule everywhere (WP-B3e): the finance overview prorates recurring charges, the charge list does not.
   const mode = plan.finance === "charges" ? "composition" : plan.finance ?? "overview";
   const read = (period: Period) => readFinanceView("v2", mode, period.from, period.to, 0, (name, args, signal) => rpc(name, args, signal), c.signal);
   const main = await read(windows[0]!), other = windows[1] ? await read(windows[1]) : null;
-  return say(main.text, { lines: other ? [other.text] : [], sources: [...main.evidence, ...(other?.evidence ?? [])] });
+  const said = fold(c.input.text);
+  const [lead = main.text, ...lines] = money(mode, main, said);
+  return say(lead, { lines: other ? [...lines, ...money(mode, other, said)] : lines, sources: [...main.evidence, ...(other?.evidence ?? [])] });
+}
+
+type MoneyData = { du: string; au: string; pulse?: Record<string, number>; total_charges?: number; composition?: { charges_par_categorie: { libelle: string; montant: number; part_pct: number }[] } };
+
+/** The figures the question asks for, from the gate's own result; other finance views keep their full text. */
+function money(mode: string, read: { readonly text: string; readonly data?: unknown }, said: string): string[] {
+  const data = read.data as MoneyData;
+  if (mode === "composition" && data.composition) {
+    return [copy.money.charges(data.total_charges!), ...data.composition.charges_par_categorie.map((r) => copy.money.category(r.libelle.replace(/^./u, (c) => c.toUpperCase()), r.montant, r.part_pct)), applicationReadCopy.period(data.du, data.au)];
+  }
+  const p = data.pulse;
+  if (mode !== "overview" || !p) return [read.text];
+  const taken = p["revenu_periode"]!, count = p["nb_seances_periode"]!, charges = p["charges_periode"]!, net = p["resultat_net_periode"]!;
+  const unpaid = copy.money.unpaid(p["impayes_total"]!, p["impayes_count"]!);
+  const days = applicationReadCopy.period(data.du, data.au);
+  if (/\b(?:impayes?|doi(?:t|vent))\b/u.test(said)) return [unpaid];
+  if (/\b(?:reste|net|benefice|resultat|marge)\b/u.test(said)) return [copy.money.net(net, taken, charges), days];
+  if (/\b(?:charges?|depenses?|frais)\b/u.test(said)) return [copy.money.charges(charges), days];
+  if (/\b(?:combien|nombre)\b[^.?]{0,30}\b(?:paiements?|reglements?|encaissements?|payements?)\b/u.test(said)) return [copy.money.takenCount(taken, count), days];
+  if (/\b(?:recettes?|encaiss\w*|caisse|rentre\w*|revenus?|gagne\w*|percu\w*|reglements?)\b/u.test(said)) return [copy.money.taken(taken, count), days];
+  return [copy.money.taken(taken, count), copy.money.charges(charges), copy.money.net(net, taken, charges), unpaid, days];
 }
 
 async function book(plan: Plan, c: ExecuteContext): Promise<Execution> {

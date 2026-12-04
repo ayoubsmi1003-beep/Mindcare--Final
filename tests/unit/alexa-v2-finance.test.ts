@@ -32,3 +32,17 @@ describe("alexa v2 finance", () => {
     expect((await run({ status: ["pending"], output: "count" }, rows, "paiements en attente de novembre")).said.lead).toContain("date de saisie");
   });
 });
+
+describe("alexa v2 finance answers only what was asked", () => {
+  const pulse = { revenu_periode: 9000, charges_periode: 4000, resultat_net_periode: 5000, nb_seances_periode: 3, panier_moyen: 3000, impayes_total: 700, impayes_count: 1, revenu_aujourdhui: 0, revenu_semaine: 0, revenu_mois: 9000, nb_charges_recurrentes: 2 };
+  const data = { du: "2026-11-01", au: "2026-11-30", pulse };
+  it.each([
+    ["la caisse de novembre", "Encaissé : 9000 DZD, 3 paiements."],
+    ["nombre de règlements en novembre", "3 paiements encaissés, pour 9000 DZD."],
+    ["les dépenses de novembre", "Charges : 4000 DZD."],
+    ["ce qui reste en novembre", "Reste après charges : 5000 DZD (encaissé 9000 DZD, charges 4000 DZD)."],
+    ["les impayés", "Impayés, toutes dates : 700 DZD, 1 paiement."],
+  ])("%s", async (text, lead) => {
+    expect((await run({ finance: "overview", output: "totals" }, data, text)).said.lead).toBe(lead);
+  });
+});

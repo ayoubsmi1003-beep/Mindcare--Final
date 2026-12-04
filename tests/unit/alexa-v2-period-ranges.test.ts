@@ -38,3 +38,15 @@ describe("alexa v2 ranges and limits", () => {
     expect(findPeriods("les patients pas revus depuis 60 jours", ASOF)).toEqual([]);
   });
 });
+
+describe("alexa v2 the current day, week and month said without « ce »", () => {
+  it.each([
+    ["les rentrées du jour", "2026-12-02>2026-12-03"], ["le total de la journée d'aujourd'hui", "2026-12-02>2026-12-03"],
+    ["les loyers du mois", "2026-12-01>2027-01-01"], ["depuis le 1er du mois, les entrées", "2026-12-01>2027-01-01"],
+    ["les séances de la semaine", "2026-11-29>2026-12-06"], ["les entrées au jour d'hui", "2026-12-02>2026-12-03"],
+  ])("reads « %s »", (sentence, window) => { expect(read(sentence)).toBe(window); });
+
+  it.each(["les séances de la semaine dernière", "les loyers du mois passé"])("keeps the other window of « %s »", (sentence) => {
+    expect(read(sentence)).not.toBe(read("les loyers du mois"));
+  });
+});
