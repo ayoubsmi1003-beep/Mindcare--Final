@@ -47,8 +47,8 @@ Specs: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | D3 | doing: short commands done (D3a); one-slot repair open | One-slot repair and short commands | D1 | this session | 8fd6709a |
 | D4 | done | Clause split and multi-intent | B2 | this session | 5140cd4d |
 | D5 | waiting | Recalibrate router; capability cards; arbiter on disagreement | B2 | — | — |
-| E1 | waiting | ◆ Chunk lengths and retrieval baseline | A3 | — | — |
-| E2 | waiting | Query normaliser, evidence windows, window page, tables | E1 | — | — |
+| E1 | done | ◆ Chunk lengths and retrieval baseline | A3 | this session | see log |
+| E2 | ready | Query normaliser, evidence windows, window page, tables | E1 | — | — |
 | E3 | waiting | ◆ mmarco four-arm experiment | E2 | — | — |
 | E4 | waiting | Book follow-ups and insufficient evidence | E2, D1 | — | — |
 | E5 | waiting | Enable mmarco (only if E3 says go) | E3 go | — | — |

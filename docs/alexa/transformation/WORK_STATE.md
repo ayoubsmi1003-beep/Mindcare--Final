@@ -221,6 +221,15 @@ a number the data match did not carry is asked again. Still open: a diagnosis dr
 Actions 0/18: v1 admission still decides, and the v2 slot names every action create_appointment unless it is a charge or
 a message (resolution only; v1 reads the sentence itself).
 
+## WP-E1 retrieval baseline (2026-12-04, scripts/alexa-v2/mesure-recherche.mjs, read only on mindcare_eval_1204)
+60 dev book turns, e5-base hybrid, a follow-up prefixed with its first question. Page found = a chunk of the right book carrying
+the expected [book p.N] marker. Right book among candidates 57/60; page among all candidates 39/60 (lexical rows 31, vector
+rows 20, vector @10 16); page in final passages 26/60 (harness: 24/60), final @1 20, first three 22, MRR 0.365, P@5 0.110.
+By book, candidates → final: DSM 22→15 of 27, Maudsley 9→4 of 15, Stahl 8→7 of 18.
+So 21 turns never retrieve the page (Stahl first) and 13 retrieve it and lose it at ranking (Maudsley, DSM follow-ups).
+Chunk bytes p50/p90/max: Maudsley 254/1153/6602, DSM 324/1334/17250 (20 over 8 KB), Stahl 796/1296/1347; length is not the main limit.
+9 % of Maudsley chunks carry no page marker. The approved sources also hold 15 638 catalogue chunks next to the three books.
+
 ## Environment (observed 2026-12-03)
 - Dev PC: i3-4150, 2 cores / 4 threads, 7.9 GB, Intel HD 4400, no usable NVIDIA GPU.
 - Doctor PC: i7 5th gen, 16 GB (owner). Core count and headroom **unmeasured**.
