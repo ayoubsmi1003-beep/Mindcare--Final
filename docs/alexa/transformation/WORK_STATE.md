@@ -210,6 +210,17 @@ when a condition was dropped (aec71b51, fixed for two shapes); both unmeasured. 
 brand with the diagnosis dropped (C4, medication lexicon); a first name read as a surname filter; one consultation count
 over the last page only.
 
+## Run t3-full (2026-12-04, 357 dev turns, server of 57188555, DB mindcare_eval_1204)
+Report: `reports/t3-full.md`. 54.4 % (186/342, 95 % 49.1-59.6); t1-full was 45.3 %. 31 turns won, none lost.
+Families passing in every form 35.1 % (39/111). Follow-ups 36.5 % (23/63) and book page 40.0 % (24/60) did not move.
+3 wrong-patient and 31 unknown-value flags: S1/S2 still NOT met. Of the 3 flags: one is a « Voulez-vous dire » question
+whose candidates miss the garbled surname (C2); two answered a list after dropping most of the sentence.
+
+Fixed after the run, not re-measured (66e0d365): a change order said mid-sentence is no longer answered by a read;
+a number the data match did not carry is asked again. Still open: a diagnosis dropped when only the drug is linked (C4).
+Actions 0/18: v1 admission still decides, and the v2 slot names every action create_appointment unless it is a charge or
+a message (resolution only; v1 reads the sentence itself).
+
 ## Environment (observed 2026-12-03)
 - Dev PC: i3-4150, 2 cores / 4 threads, 7.9 GB, Intel HD 4400, no usable NVIDIA GPU.
 - Doctor PC: i7 5th gen, 16 GB (owner). Core count and headroom **unmeasured**.
