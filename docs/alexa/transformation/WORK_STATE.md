@@ -186,6 +186,18 @@ not the screen patient; random 4 000-turn property test of the patient referents
 Full dev run `t1-full` started from `.eval-out/dist-v3m` (server of 7b56601e), DB `mindcare_eval_1204`; resume with
 the same command plus `--resume`.
 
+## Run t1-full (2026-12-04, 357 dev turns, server of 7b56601e, DB mindcare_eval_1204)
+Report: `reports/t1-full.md`. 45.3 % (155/342, 95 % 40.1-50.6); r7 was 28.4 %. Follow-ups 36.5 % (23/63), book page
+40.0 % (24/60), cited passages 100 %. 5 wrong-patient and 33 unknown-value answers: the safety gates S1/S2 are NOT met.
+First wrong stage of the failures: execution 82, clarification 40, intent 37, behaviour 19, time 15.
+
+Fixed after the run (not yet re-measured): refusals before any read (45349919); « du jour/du mois/de la semaine » and
+short money answers (4437a754); « the next one » and week-in-parentheses (c52646ff); model-added document kind (fe6466bb).
+
+Open, seen in this run: actions 0/18 (the v1 admission accepts only literal imperatives; widening it touches writes and
+needs jarvis-tooler + security-reviewer); books 40 % (E1-E3); garbled names and transcriptions (C2, F); practice-wide
+prescription count needs a new gate (owner, migration).
+
 ## Environment (observed 2026-12-03)
 - Dev PC: i3-4150, 2 cores / 4 threads, 7.9 GB, Intel HD 4400, no usable NVIDIA GPU.
 - Doctor PC: i7 5th gen, 16 GB (owner). Core count and headroom **unmeasured**.
