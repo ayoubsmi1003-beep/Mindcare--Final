@@ -24,10 +24,6 @@ const MISSING: readonly { readonly attribute: string; readonly test: (t: string,
 const LISTING = new Set<Plan["intent"]>(["patients", "consultations", "agenda", "documents", "finance"]);
 
 export function unsupportedFor(plan: Plan, question: string): Unsupported | null {
-  // Who has this number? No read searches patients by phone number: it is said, not asked as « which patient? ».
-  if ((LISTING.has(plan.intent) || plan.intent === "patient") && plan.subject.ref !== "named" && /\d{8,}/u.test(question.replace(/(?<=\d)[ .-](?=\d)/gu, ""))) {
-    return { attribute: "le numéro de téléphone comme critère de recherche", alternative: "Donnez-moi le nom du patient et je vous donne son numéro." };
-  }
   if (!LISTING.has(plan.intent) || plan.subject.ref === "named" || plan.subject.ref === "focus" || plan.subject.ref === "page") return null;
   const t = fold(question);
   // A patient list is filtered by diagnosis or treatment through entity linking (entities.ts), so those two are gaps only for the other lists.

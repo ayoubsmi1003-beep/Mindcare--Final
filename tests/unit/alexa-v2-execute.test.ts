@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { executePlan, type ExecuteContext } from "@/server/alexa/v2/execute";
-import { patientSection } from "@/server/alexa/v2/slots";
+import { patientSection, phoneLookupPlan } from "@/server/alexa/v2/slots";
 import type { Plan } from "@/shared/alexa/v2/plan";
 
 const mine = "11111111-1111-4111-8111-111111111111", other = "22222222-2222-4222-8222-222222222222";
@@ -86,5 +86,17 @@ describe("alexa v2 executor", () => {
     const absent = await executePlan(patientSection({ intent: "patient", subject: { ref: "focus" }, section: "summary" }, "Quel est son numéro ?"),
       context({ ...profile, phone: null }, { ok: true, patientId: mine }, { listIds: [], lastPlan: null }, "Quel est son numéro ?"));
     expect(absent.lead).toContain("aucun numéro de téléphone");
+  });
+  it("finds the dossiers behind a written number through the cabinet's own matcher", async () => {
+    const text = "Qui est au 0550 12 34 56 ?";
+    const plan = phoneLookupPlan({ intent: "patients", subject: { ref: "none" } }, text);
+    const said = await executePlan(plan, context([{ patientId: mine, libelle: "Aicha Heddadj" }], { ok: true }, { listIds: [], lastPlan: null }, text));
+    expect(calls[0]).toMatchObject({ name: "comm_matcher_patient", args: { p_telephone: "0550123456" } });
+    expect(said.lead).toBe("1 dossier correspond à ce numéro.");
+    expect(said.lines).toEqual(["Aicha Heddadj"]);
+    expect(said.listIds).toEqual([mine]);
+    const none = await executePlan(plan, context([], { ok: true }, { listIds: [], lastPlan: null }, text));
+    expect(none.lead).toBe("Aucun dossier du cabinet ne correspond à ce numéro.");
+    expect(none.empty).toBe(true);
   });
 });

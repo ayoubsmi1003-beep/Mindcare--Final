@@ -9,6 +9,9 @@ export const alexaV2Copy = {
   whichPeriod: "Pour quelle période ?",
   unavailable: "Je ne peux pas lire cela pour le moment.",
   noMatch: "Aucun patient ne correspond.",
+  /** A written phone number: candidates from the cabinet's matcher, never one answer. */
+  phoneMatches: (count: number) => count === 1 ? "1 dossier correspond à ce numéro." : `${count} dossiers correspondent à ce numéro.`,
+  noPhoneMatch: "Aucun dossier du cabinet ne correspond à ce numéro.",
   emptyRecord: "Rien n’est encore enregistré dans ce dossier.",
   noMore: "Je vous ai tout dit.",
   rephrase: "Je n’ai pas compris. Pouvez-vous le redire autrement ?",

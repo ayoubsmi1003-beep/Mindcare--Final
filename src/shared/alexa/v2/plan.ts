@@ -20,6 +20,8 @@ export const planSchema = z.object({
   metrics: z.array(metricSchema).max(7).optional(),
   sort: z.enum(["name", "outstanding_desc"]).optional(),
   query: z.string().max(160).optional(),
+  /** A phone number written in the question; the audited matcher returns cabinet candidates, never one answer. */
+  phone: z.string().max(40).optional(),
   status: z.array(z.enum(["all", "open", "closed", "unsigned", "requested", "confirmed", "arrived", "in_session", "completed", "no_show", "cancelled", "pending", "collected", "issued", "voided", "draft"])).max(7).optional(),
   kind: agentSchemas.query_documents.shape.kind,
   dateAxis: z.enum(["started_at", "ended_at"]).optional(),

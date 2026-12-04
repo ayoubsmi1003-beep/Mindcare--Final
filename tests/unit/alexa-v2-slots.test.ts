@@ -1,6 +1,6 @@
 // What the code reads from a question once its kind is known: names, dates, states, filters, and what it leaves unread.
 import { describe, expect, it } from "vitest";
-import { nameIn, patientSection, planFor, profileFieldsIn } from "@/server/alexa/v2/slots";
+import { nameIn, patientSection, phoneIn, phoneLookupPlan, planFor, profileFieldsIn } from "@/server/alexa/v2/slots";
 
 const ASOF = "2026-12-02T09:00:00+01:00";
 const none = { listSize: 0, pagePatient: false, focusPatient: false };
@@ -98,5 +98,23 @@ describe("alexa v2 patient fields", () => {
     expect(patientSection({ intent: "patient", subject: { ref: "focus" }, section: "treatments" }, "Tel Heddadj Aicha").section).toBe("treatments");
     expect(patientSection({ intent: "patient", subject: { ref: "focus" } }, "son téléphone").section).toBe("profile");
     expect(patientSection(plan, "Où en est sa dépression ?").section).toBe("summary");
+  });
+});
+
+describe("alexa v2 reverse phone lookup", () => {
+  it("reads a written number, never a date or a record number", () => {
+    expect(phoneIn("Qui est au 0550 12 34 56 ?")).toBe("0550123456");
+    expect(phoneIn("+213 550 12 34 56")).toBe("213550123456");
+    expect(phoneIn("les patients créés le 2026-12-01")).toBeUndefined();
+    expect(phoneIn("le dossier 12345678")).toBeUndefined();
+  });
+  it("turns a number without a name into a patient search", () => {
+    expect(plan("patients", "Qui est au 0550 12 34 56 ?").plan).toMatchObject({ intent: "patients", output: "list", phone: "0550123456" });
+    expect(plan("patients", "Qui est au 0550 12 34 56 ?").unread).toEqual([]);
+    expect(phoneLookupPlan({ intent: "patient", subject: { ref: "focus" }, section: "profile" }, "Qui est au 0550 12 34 56 ?"))
+      .toMatchObject({ intent: "patients", subject: { ref: "none" }, phone: "0550123456" });
+    expect(phoneLookupPlan({ intent: "general", subject: { ref: "none" } }, "J'ai un appel manqué du 0667 45 83 34, c'est qui ?"))
+      .toMatchObject({ intent: "patients", phone: "0667458334" });
+    expect(phoneLookupPlan({ intent: "patient", subject: { ref: "named", name: "Aicha Heddadj" } }, "le 0550 12 34 56 est à Aicha ?")).toMatchObject({ intent: "patient" });
   });
 });

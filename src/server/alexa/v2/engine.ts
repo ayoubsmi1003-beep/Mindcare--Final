@@ -24,7 +24,7 @@ import { naturalLead } from "./phrase";
 import { planQuestion, type PlannerInfer } from "./planner";
 import { routePlan, type Embed } from "./router";
 import { resolvePlan, type Memory } from "./resolve";
-import { planFor, patientSection } from "./slots";
+import { planFor, patientSection, phoneLookupPlan } from "./slots";
 import { validatePlan } from "./validate";
 import type { Plan } from "@/shared/alexa/v2/plan";
 
@@ -73,7 +73,7 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
   const say = (text: string, kind: Execution["kind"] = "fact", sources: Execution["sources"] = []) => emit({ type: "sentence", text, kind, sources: [...sources] });
   // Evaluation harness only: which stage said what. Plans are reduced to their shape (no names, no query text).
   const trace: Record<string, unknown> = { q: rawInput.text };
-  const shape = (p: Plan) => ({ ...p, subject: { ref: p.subject.ref }, query: p.query ? "[text]" : undefined, book: p.book ? "[text]" : undefined, action: p.action ? { name: p.action.name } : undefined });
+  const shape = (p: Plan) => ({ ...p, subject: { ref: p.subject.ref }, query: p.query ? "[text]" : undefined, phone: p.phone ? "[text]" : undefined, book: p.book ? "[text]" : undefined, action: p.action ? { name: p.action.name } : undefined });
   const done = (status: AgentTerminal, extra: Partial<Extract<AlexaEvent, { type: "done" }>> = {}) => (process.env["ALEXA_TRACE"] === "1" ? emit({ type: "trace", data: { ...trace, gates, status } }) : undefined, emit({
     type: "done", patientId: null, patientScope: "preserve", sourceRevision: null, coverage: null,
     limited: status !== "completed" && status !== "needs_confirmation", status, speechAllowed: true, ...extra,
@@ -144,7 +144,8 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
       }
       plan ??= { intent: "clarify", subject: { ref: "none" } };
     }
-    // An administrative field named in the words is an administrative read, even when the planner filed the question under the summary.
+    // An administrative field or a written number decides an administrative read, even when the planner filed the question elsewhere.
+    plan = phoneLookupPlan(plan, input.text);
     plan = patientSection(plan, input.text);
     // Whoever wrote the plan, the same deterministic gate checks it before anything is read.
     const checked = validatePlan(plan, { pagePatient: !!pagePatientId, focusPatient: !!memory.focusPatientId, listSize: memory.listIds.length }, input.text);

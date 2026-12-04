@@ -57,6 +57,26 @@ export function patientSection(plan: Plan, question: string): Plan {
   return profileFieldsIn(question).length ? { ...plan, section: "profile" } : plan;
 }
 
+/** A written phone number: nine digits or more, separators allowed, never a date or a record number. */
+const PHONE_RUN = /\+?\d(?:[ .-]*\d){8,}/u;
+
+export function phoneIn(question: string): string | undefined {
+  const found = PHONE_RUN.exec(question)?.[0]?.replace(/\D/gu, "");
+  return found && found.length >= 9 ? found : undefined;
+}
+
+/**
+ * A number written without a name is a reverse lookup, not a record field and not the case story:
+ * the audited matcher searches the cabinet's phones and returns candidates; the doctor picks the dossier.
+ */
+export function phoneLookupPlan(plan: Plan, question: string): Plan {
+  const phone = phoneIn(question);
+  if (!phone || plan.subject.ref === "named") return plan;
+  if (plan.intent === "patients") return { ...plan, output: "list", phone };
+  if (plan.intent === "patient" || plan.intent === "clarify" || plan.intent === "general") return { intent: "patients", subject: { ref: "none" }, output: "list", phone };
+  return plan;
+}
+
 const PATIENT_LABELS: Partial<Record<RouteLabel, NonNullable<Plan["section"]>>> = {
   patient_summary: "summary", patient_treatments: "treatments", patient_medtimeline: "medication_timeline", patient_diagnoses: "diagnoses",
   patient_history: "history", patient_current: "current", patient_profile: "profile", patient_scales: "scales", patient_allergies: "allergies",
@@ -260,12 +280,14 @@ export function planFor(label: RouteLabel, question: string, state: SlotState, a
       const found = patientFilters(t);
       const named = /(?:s'appellent?|au nom de|nommee?s?|dont le nom est)\s+([a-z'-]+)/u.exec(found.rest);
       const rest = named ? found.rest.replace(named[0], " ") : found.rest;
+      const phone = subject.ref === "named" ? undefined : phoneIn(question);
       const created = /\bnouve\w+|\bcree?s?\b|\bajoute?s?\b|\binscrits?\b/u.test(t);
       return done({
         ...base, intent: "patients", output,
         ...(found.filters.length ? { filters: found.filters } : {}), ...(found.sort ? { sort: found.sort } : {}), ...(found.population ? { population: found.population } : {}),
         ...(named ? { query: named[1]! } : {}), ...(created ? { periodAxis: "created" as const } : {}),
-      }, unreadWords(rest, periods, subject.name));
+        ...(phone ? { phone, output: "list" as const } : {}),
+      }, unreadWords(phone ? rest.replace(PHONE_RUN, " ") : rest, periods, subject.name));
     }
     case "finance": {
       const mode = /repartition|composition|categor/u.test(t) ? "composition" as const : /\bcharges?\b|\bdepenses?\b|\bloyer\b|\bfrais\b/u.test(t) ? "charges" as const

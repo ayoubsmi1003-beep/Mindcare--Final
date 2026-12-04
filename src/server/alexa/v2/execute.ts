@@ -18,7 +18,7 @@ import { canAnswerGeneralAlexa, inferNativeGeneralAlexa } from "../model-gateway
 import { isPatientSafetySection, PATIENT_SAFETY_GATES, patientSafetyRead } from "../patient-safety-reads";
 import { aftercareRadarRead, caseSummaryStatusRead, medicationTimelineRead, medicationWorkloadRead, statisticsComparisonRead, statisticsRead } from "../practice-reads";
 import { patientProfileSchema, profileAnswer } from "../profile-answer";
-import { gateReader, patientResult, recordResult } from "../readers/gates";
+import { gateReader, patientResult, phoneCandidates, recordResult } from "../readers/gates";
 import { assertScope } from "./grounding-v2";
 import { findPeriods, fold, profileFieldsIn } from "./slots";
 import type { Period } from "./period";
@@ -185,6 +185,20 @@ async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
   });
 }
 
+async function phoneLookup(plan: Plan, c: ExecuteContext): Promise<Execution> {
+  const { rpc } = gateReader(c.db), phone = plan.phone ?? "";
+  // The audited matcher is cabinet-scoped and returns ten candidates at most; the phone number itself is never repeated.
+  const found = phoneCandidates.parse(await rpc("comm_matcher_patient", { p_telephone: phone }, c.signal));
+  const source = querySource("comm_matcher_patient");
+  if (!found.length) return say(copy.noPhoneMatch, { empty: true, sources: [source], listIds: [], listComplete: true });
+  return say(copy.phoneMatches(found.length), {
+    lines: found.map((candidate) => candidate.libelle),
+    sources: [source, ...found.map((candidate) => ({ id: candidate.patientId, type: "patient" as const, label: candidate.libelle }))],
+    listIds: found.map((candidate) => candidate.patientId),
+    listComplete: found.length < 10,
+  });
+}
+
 async function patientRecord(plan: Plan, c: ExecuteContext): Promise<Execution> {
   const patientId = c.resolved.patientId;
   if (!patientId) return ask(copy.whichPatient);
@@ -304,7 +318,7 @@ export async function executePlan(plan: Plan, c: ExecuteContext): Promise<Execut
 async function executeRead(plan: Plan, c: ExecuteContext): Promise<Execution> {
   c.signal.throwIfAborted();
   switch (plan.intent) {
-    case "patients": return patients(plan, c);
+    case "patients": return plan.phone ? phoneLookup(plan, c) : patients(plan, c);
     case "patient": return patientRecord(plan, c);
     case "agenda": case "consultations": case "documents": return records(plan, c);
     case "finance": return plan.output === "list" || plan.status?.length || plan.unpriced || c.resolved.patientId ? records(plan, c) : finance(plan, c);

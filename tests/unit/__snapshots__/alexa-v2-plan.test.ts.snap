@@ -319,6 +319,10 @@ exports[`alexa v2 plan > has a stable JSON schema and catalogue 1`] = `
       ],
       "type": "string",
     },
+    "phone": {
+      "maxLength": 40,
+      "type": "string",
+    },
     "population": {
       "enum": [
         "active",

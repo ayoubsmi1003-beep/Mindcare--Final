@@ -45,6 +45,7 @@ describe("alexa v2 registry", () => {
   });
   it.each<[Plan, boolean]>([
     [{ intent: "patients", subject: { ref: "none" } }, false],
+    [{ intent: "patients", subject: { ref: "none" }, phone: "0555123456" }, false],
     [{ intent: "agenda", subject: { ref: "none" } }, false],
     [{ intent: "consultations", subject: { ref: "none" } }, false],
     [{ intent: "documents", subject: { ref: "none" } }, false],

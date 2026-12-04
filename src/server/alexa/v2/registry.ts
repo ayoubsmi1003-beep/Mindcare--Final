@@ -62,7 +62,7 @@ export const VIEWS: Readonly<Record<View, Capability>> = {
 };
 
 export const LISTS = {
-  patients: practice("search_patients", "patient list, count or fixed metrics", { period: "optional", subject: "either", limits: "20 rows a page; « among them » up to 100 ids; no period with OR groups or metrics" }),
+  patients: practice("search_patients", "patient list, count or fixed metrics", { period: "optional", subject: "either", limits: "20 rows a page; « among them » up to 100 ids; no period with OR groups or metrics; a written number goes to the phone matcher" }),
   agenda: practice("query_alexa_records", "appointments", { period: "optional", subject: "either", limits: "window ≤ 366 days; today by default; next year for one patient, past year for « le dernier »; no filters" }),
   consultations: practice("query_alexa_records", "consultations", { period: "optional", subject: "either", limits: "one status" }),
   documents: practice("query_alexa_records", "issued and draft documents", { period: "optional", subject: "either", limits: "one status; kind and text filters", gap: "past prescriptions are not read, only documents" }),
@@ -75,10 +75,16 @@ export const LISTS = {
   clarify: practice(null, "asks to rephrase"),
 } as const;
 
+/** A written phone number: the cabinet's own matcher returns candidates, never one answer. */
+export const PHONE_LOOKUP: Capability = practice("comm_matcher_patient", "cabinet dossiers whose phone matches a written number", {
+  limits: "10 candidates at most; the number is never repeated and the doctor links the conversation",
+});
+
 export const SECTION_NAMES = agentSchemas.get_patient_context.shape.section.unwrap().options as readonly Section[];
 
 /** The branch execute.ts will take for this plan. `patientResolved` is whether resolution found one patient. */
 export function capabilityFor(plan: Plan, patientResolved: boolean): Capability {
+  if (plan.intent === "patients" && plan.phone) return PHONE_LOOKUP;
   switch (plan.intent) {
     case "patient": return SECTIONS[plan.section ?? "summary"];
     case "app": return VIEWS[plan.view ?? "system"];
