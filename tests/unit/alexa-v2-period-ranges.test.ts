@@ -41,12 +41,11 @@ describe("alexa v2 ranges and limits", () => {
 
 describe("alexa v2 the current day, week and month said without « ce »", () => {
   it.each([
-    ["les rentrées du jour", "2026-12-02>2026-12-03"], ["le total de la journée d'aujourd'hui", "2026-12-02>2026-12-03"],
-    ["les loyers du mois", "2026-12-01>2027-01-01"], ["depuis le 1er du mois, les entrées", "2026-12-01>2027-01-01"],
-    ["les séances de la semaine", "2026-11-29>2026-12-06"], ["les entrées au jour d'hui", "2026-12-02>2026-12-03"],
+    ["rentrées guichet du jour svp", "2026-12-02>2026-12-03"], ["cumul guichet de la journée d'aujourd'hui", "2026-12-02>2026-12-03"],
+    ["quittances guichet du mois svp", "2026-12-01>2027-01-01"], ["depuis le 1er du mois au guichet", "2026-12-01>2027-01-01"],
+    ["quittances guichet de la semaine", "2026-11-29>2026-12-06"], ["guichet au jour d'hui svp", "2026-12-02>2026-12-03"],
   ])("reads « %s »", (sentence, window) => { expect(read(sentence)).toBe(window); });
 
-  it.each(["les séances de la semaine dernière", "les loyers du mois passé"])("keeps the other window of « %s »", (sentence) => {
-    expect(read(sentence)).not.toBe(read("les loyers du mois"));
-  });
+  it("keeps a stated other week", () => { expect(read("quittances guichet de la semaine dernière")).toBe("2026-11-22>2026-11-29"); });
+  it("reads the day of the week in parentheses", () => { expect(resolvePeriod("samedi (semaine en cours)", ASOF)?.from.slice(0, 10)).toBe("2026-12-05"); });
 });

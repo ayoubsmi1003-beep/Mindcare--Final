@@ -20,7 +20,7 @@ const month = (year: number, index: number): Period => {
 
 /** The period words the planner copied from the question. Null when unsure: the caller asks. */
 export function resolvePeriod(phrase: string, asOf: string): Period | null {
-  const t = phrase.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[’']/gu, "'").replace(/[.,?!]/gu, "").trim()
+  const t = phrase.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[’']/gu, "'").replace(/\((?=semaine)/u, "de la ").replace(/[.,?!()]/gu, "").trim()
     .replace(/^(?:pour|pendant|durant|sur|en|au cours de|dans(?! (?:\d{1,3}|[a-z]+) (?:jours?|semaines?|mois)$))\s+/u, "");
   const today = aujourdHuiCabinet(new Date(asOf));
   const year = Number(today.slice(0, 4)), monthIndex = Number(today.slice(5, 7)) - 1;
@@ -93,7 +93,7 @@ export function resolvePeriod(phrase: string, asOf: string): Period | null {
     const first = (Math.floor(monthIndex / size) + offset) * size;
     return { from: month(year, first).from, to: month(year, first + size - 1).to };
   }
-  const ofWeek = new RegExp(`^(${DAYS.join("|")}) (?:de )?(la semaine (?:derniere|passee|precedente|prochaine|suivante)|cette semaine)$`, "u").exec(t);
+  const ofWeek = new RegExp(`^(${DAYS.join("|")}) (?:de )?(la semaine (?:derniere|passee|precedente|prochaine|suivante)|cette semaine|(?:de )?la semaine (?:en cours|courante))$`, "u").exec(t);
   if (ofWeek) {
     const around = resolvePeriod(ofWeek[2]!, asOf);
     if (!around) return null;

@@ -86,6 +86,8 @@ export async function resolvePlan(db: Pick<DbPort, "rpc">, plan: Plan, context: 
   // A dropped period would silently answer for all time: ask instead.
   for (const [words, set] of [[plan.period, (p: Period) => { period = p; }], [plan.compare, (p: Period) => { compare = p; }]] as const) {
     if (!words || plan.intent === "action" || plan.intent === "book") continue;
+    // « Le prochain », « à venir » say a direction, not a window: the agenda reads from now on.
+    if (plan.intent === "agenda" && /^(?:le |la )?(?:prochaine?|suivante?|à venir|a venir)$/iu.test(words.trim())) continue;
     const found = resolvePeriod(words, asOf);
     if (!found) return { ok: false, ask: copy.whichPeriod };
     set(found);
