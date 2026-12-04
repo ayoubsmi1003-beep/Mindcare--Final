@@ -8,7 +8,8 @@ import type { DbPort } from "@/services/db/port";
 import type { ClientSql } from "@/server/jarvis/client-sql";
 import { withConsultationPatient } from "../consultation-context";
 import { localModelFailureCode } from "../local-model-protocol";
-import { asksForTheRest, compose } from "./answer";
+import { asksForTheRest, asksWhy, compose, saidAs } from "./answer";
+import type { Memory as TurnMemory } from "./resolve";
 import { executePlan, type Execution } from "./execute";
 import { emptyMemory, nextMemory, readMemory } from "./memory";
 import { splitClauses } from "./clauses";
@@ -61,6 +62,18 @@ export async function runAlexaV2(rawInput: TurnInput, deps: V2Dependencies, emit
   return carried ?? emptyMemory;
 }
 
+/** The last understood request, said in words: domain, subject, period, states and conditions. Never a name. */
+function explain(plan: TurnMemory["lastPlan"]): string {
+  if (!plan) return copy.nothingToExplain;
+  const labels = alexaRecordCopy.fr.labels as Record<string, string>;
+  return copy.understood([
+    copy.domains[plan.intent], copy.subjects[plan.subject.ref],
+    ...(plan.period ? [copy.periodSaid(plan.period)] : []),
+    ...(plan.status ?? []).map((s) => labels[s] ?? s),
+    ...(plan.filters ?? []).map(describeCondition),
+  ]);
+}
+
 /** One question: plan, resolve, execute, say. Returns the memory the route stores with the answer. */
 async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: AlexaEvent) => void, signal: AbortSignal, carried?: Memory): Promise<Memory> {
   // Harness only: each read is noted with its masked spec.
@@ -78,6 +91,13 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
     type: "done", patientId: null, patientScope: "preserve", sourceRevision: null, coverage: null,
     limited: status !== "completed" && status !== "needs_confirmation", status, speechAllowed: true, ...extra,
   }));
+
+  // « Pourquoi cette réponse ? » says what was understood; it reads nothing.
+  if (asksWhy(rawInput.text)) {
+    say(explain(memory.lastPlan));
+    done("completed");
+    return memory;
+  }
 
   if (asksForTheRest(rawInput.text)) {
     const rest = memory.restPage === (rawInput.appContext.patientId ?? "") ? memory.rest ?? [] : [];
@@ -187,9 +207,12 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
     // The gate's sentence, said the way a person would; figures are checked to come back unchanged.
     const execution = executed.kind === "fact" && executed.status === "completed" && !executed.proposal && !executed.navigation
       ? { ...executed, lead: naturalLead(plan, executed.lead, `${input.conversationId}${input.text}`) } : executed;
+    // A number is said with the period it was counted over, in the doctor's own words.
+    const scoped = plan.period && (plan.output === "count" || plan.output === "totals") && !plan.finance && execution.status === "completed" && execution.lead;
+    const answered = scoped ? { ...execution, lead: `${saidAs(input.text, plan.period!).replace(/^./u, (c) => c.toUpperCase())} : ${execution.lead}` } : execution;
     trace["linked"] = linkedLabels.length;
     trace["execution"] = { status: execution.status, kind: execution.kind, empty: !!execution.empty, lines: execution.lines.length, gates: execution.sources.filter((s) => s.type === "query").map((s) => s.label) };
-    const { sentences, rest } = compose(execution, memory.listIds.length + input.text.length);
+    const { sentences, rest } = compose(answered, memory.listIds.length + input.text.length);
     if (execution.proposal) emit({ type: "proposal", ...execution.proposal });
     if (linkedLabels.length) say(copy.linked(linkedLabels));
     // A condition the model added is said, so the doctor can check it.

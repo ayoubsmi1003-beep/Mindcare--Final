@@ -89,3 +89,18 @@ describe("alexa v2 engine: no nearest read", () => {
     expect(result.events.at(-1)).toMatchObject({ type: "done", status: "completed", outcome: "capability_unavailable" });
   });
 });
+
+describe("alexa v2 engine: scope and why", () => {
+  const empty = { total: 4, rows: [], totals: {}, complete: true, offset: 0 };
+  it("says a count with the period in the doctor's own words", async () => {
+    const result = await turn("au total, nombre de rendez-vous la semaine passée", null, '{"intent":"agenda","subject":{"ref":"none"},"output":"count","period":"la semaine passee"}', empty);
+    expect(result.said[0]).toMatch(/^La semaine passée : /u);
+  });
+  it("explains what it understood without reading anything", async () => {
+    const stored = { listIds: [], lastPlan: { intent: "consultations", subject: { ref: "none" }, period: "le mois dernier", status: ["unsigned"] } };
+    const result = await turn("Pourquoi cette réponse ?", stored, "{}", null);
+    expect(result.planned).toHaveLength(0);
+    expect(result.said[0]).toContain("les consultations, pour tout le cabinet, période « le mois dernier »");
+    expect((await turn("qu'as-tu compris ?", null, "{}", null)).said[0]).toContain("pas encore répondu");
+  });
+});

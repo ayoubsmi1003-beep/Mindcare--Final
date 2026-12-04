@@ -16,5 +16,25 @@ export function compose(execution: Execution, seed: number): { readonly sentence
   return { sentences: [lead, ...lines.slice(0, FIRST), variant(copy.more, seed)].filter(Boolean), rest: lines.slice(FIRST) };
 }
 
+const folded = (text: string) => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const WHY = /^(?:alexa )?(?:pourquoi (?:cette reponse|ce chiffre|ca)|d ou (?:vient|sort) (?:ca|ce chiffre|cette reponse)|comment (?:tu as|as tu) compris(?: ca)?|qu as tu compris)$/u;
+export const asksWhy = (text: string) => WHY.test(folded(text));
+
+/** The period as the doctor said it: the read-back adds no date or number of its own. */
+export function saidAs(question: string, period: string): string {
+  const words = question.replace(/[?!.,;:«»()]/gu, " ").split(/\s+/u).filter(Boolean), wanted = folded(period).split(" ");
+  const keys = words.map(folded);
+  for (let at = 0; at < words.length; at++) {
+    let i = at, matched = 0;
+    while (i < words.length && matched < wanted.length) {
+      const part = keys[i]!.split(" ");
+      if (part.join(" ") !== wanted.slice(matched, matched + part.length).join(" ")) break;
+      matched += part.length; i++;
+    }
+    if (matched === wanted.length) return words.slice(at, i).join(" ");
+  }
+  return period;
+}
+
 const NEXT = /^(?:alexa )?(?:et )?(?:la suite|suite|continue|detaille|detaillez|plus de details|la liste complete)$/u;
 export const asksForTheRest = (text: string) => NEXT.test(text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}]+/gu, " ").trim());
