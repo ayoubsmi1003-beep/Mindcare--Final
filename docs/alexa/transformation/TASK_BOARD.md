@@ -44,7 +44,7 @@ Specs: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | C5 | waiting | Confusion-pair suite and ask policy | C4 | — | — |
 | D1 | doing: referents done (D1a); acts and slot table open | Dialogue acts, referents, slot operations | B1, B2 | this session | 28ff7fd0 |
 | D2 | doing: referent invariants only | State model and property tests | D1 | this session | 28ff7fd0 |
-| D3 | waiting | One-slot repair and short commands | D1 | — | — |
+| D3 | doing: short commands done (D3a); one-slot repair open | One-slot repair and short commands | D1 | this session | 8fd6709a |
 | D4 | waiting | Clause split and multi-intent | B2 | — | — |
 | D5 | waiting | Recalibrate router; capability cards; arbiter on disagreement | B2 | — | — |
 | E1 | waiting | ◆ Chunk lengths and retrieval baseline | A3 | — | — |

@@ -180,6 +180,12 @@ turns lost to router/model doubt (fixed after the run, cd1cfa5d: deterministic c
 words and stays open). Unsure turns took 34–361 s on this i3 while tests ran beside it.
 The harness runs with `node --env-file=E:MindCarealexa-v8-final.env`; the owner authorised it on 2026-12-04.
 
+## Dialogue (2026-12-04)
+D1a: « son » means the patient asked about on this screen (asked again after navigation); the name is said when it is
+not the screen patient; random 4 000-turn property test of the patient referents. D3a (8fd6709a): « répète », « plus court ».
+Full dev run `t1-full` started from `.eval-out/dist-v3m` (server of 7b56601e), DB `mindcare_eval_1204`; resume with
+the same command plus `--resume`.
+
 ## Environment (observed 2026-12-03)
 - Dev PC: i3-4150, 2 cores / 4 threads, 7.9 GB, Intel HD 4400, no usable NVIDIA GPU.
 - Doctor PC: i7 5th gen, 16 GB (owner). Core count and headroom **unmeasured**.
