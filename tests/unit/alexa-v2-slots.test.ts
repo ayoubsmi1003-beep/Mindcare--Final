@@ -1,6 +1,6 @@
 // What the code reads from a question once its kind is known: names, dates, states, filters, and what it leaves unread.
 import { describe, expect, it } from "vitest";
-import { nameIn, patientSection, phoneIn, phoneLookupPlan, planFor, profileFieldsIn } from "@/server/alexa/v2/slots";
+import { nameIn, noteAreaIn, notesSection, patientSection, phoneIn, phoneLookupPlan, planFor, profileFieldsIn } from "@/server/alexa/v2/slots";
 
 const ASOF = "2026-12-02T09:00:00+01:00";
 const none = { listSize: 0, pagePatient: false, focusPatient: false };
@@ -73,6 +73,22 @@ describe("alexa v2 slots", () => {
   });
   it("does not take « la dernière consultation » for a list rank", () => {
     expect(plan("patient_history", "la dernière consultation", { ...none, listSize: 5 }).plan.subject.ref).not.toBe("listItem");
+  });
+});
+
+describe("alexa v2 note sections", () => {
+  it("reads the part of the note the words name", () => {
+    expect(noteAreaIn("Quelle conduite à tenir avais-je consignée dans la note la plus récente ?")).toBe("plan");
+    expect(noteAreaIn("Qu'a-t-il dit dans le subjectif ?")).toBe("subjective");
+    expect(noteAreaIn("Y a-t-il un amendement sur cette note ?")).toBe("amendment");
+    expect(noteAreaIn("Quel objectif thérapeutique pour ce patient ?")).toBeUndefined();
+    expect(noteAreaIn("Quelle est l'évaluation de la note ?")).toBe("assessment");
+  });
+  it("turns a note-content question filed under the summary into a note read", () => {
+    const summary = { intent: "patient" as const, subject: { ref: "focus" as const }, section: "summary" as const };
+    expect(notesSection(summary, "Quelle conduite à tenir dans la note la plus récente ?").section).toBe("notes");
+    expect(notesSection(summary, "Quel est son objectif thérapeutique ?").section).toBe("summary");
+    expect(notesSection({ intent: "patient", subject: { ref: "focus" }, section: "treatments" }, "la note, mot pour mot").section).toBe("treatments");
   });
 });
 

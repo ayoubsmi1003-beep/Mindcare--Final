@@ -58,9 +58,7 @@ export function patientSection(plan: Plan, question: string): Plan {
 }
 
 /** A written phone number: nine digits or more, separators allowed, never a date or a record number. */
-const PHONE_RUN = /\+?\d(?:[ .-]*\d){8,}/u;
-
-export function phoneIn(question: string): string | undefined {
+const PHONE_RUN = /\+?\d(?:[ .-]*\d){8,}/u;export function phoneIn(question: string): string | undefined {
   const found = PHONE_RUN.exec(question)?.[0]?.replace(/\D/gu, "");
   return found && found.length >= 9 ? found : undefined;
 }
@@ -75,6 +73,43 @@ export function phoneLookupPlan(plan: Plan, question: string): Plan {
   if (plan.intent === "patients") return { ...plan, output: "list", phone };
   if (plan.intent === "patient" || plan.intent === "clarify" || plan.intent === "general") return { intent: "patients", subject: { ref: "none" }, output: "list", phone };
   return plan;
+}
+
+/** The note areas the words themselves name; « objectif » alone can mean a goal, so it needs a note word. */
+export type NoteArea = "subjective" | "objective" | "assessment" | "plan" | "amendment";
+
+const NOTE_AREAS: readonly (readonly [NoteArea, RegExp])[] = [
+  ["subjective", /\bsubjecti(?:f|fs|ve|ves)\b/u],
+  ["plan", /\bconduite a tenir\b|\bce que j'avais prevu\b|\bplan (?:de (?:la |sa )?)?(?:consultation|seance|note)\b/u],
+  ["amendment", /\bamendements?\b|\baddendums?\b|\bcorrections? de (?:la )?note\b/u],
+  ["objective", /\bobjecti(?:f|fs|ve|ves)\b/u],
+  ["assessment", /\bevaluation\b|\bassessment\b|\bconclusion\b/u],
+];
+
+/** Which part of a note the question points at. `undefined` reads the whole note, page by page. */
+export function noteAreaIn(question: string): NoteArea | undefined {
+  const t = fold(question), noteWord = /\bnotes?\b|\bconsultations?\b/u.test(t);
+  for (const [area, test] of NOTE_AREAS) {
+    if (!test.test(t)) continue;
+    // « Quel est son objectif thérapeutique ? » is a goal, not the objective field.
+    if ((area === "objective" || area === "assessment") && !noteWord) continue;
+    return area;
+  }
+  return undefined;
+}
+
+/**
+ * A patient read that asks for note content is answered from the audited note pages, not from a case summary.
+ * The planner often files « la conduite à tenir » under history; reading it there would answer the whole story.
+ */
+export function notesSection(plan: Plan, question: string): Plan {
+  if (plan.intent !== "patient" || plan.section === "notes") return plan;
+  if (plan.section !== undefined && plan.section !== "summary" && plan.section !== "history" && plan.section !== "current") return plan;
+  const area = noteAreaIn(question);
+  if (!area) return plan;
+  const strong = area === "subjective" || area === "plan" || area === "amendment";
+  const verbatim = /\bnotes?\b|\bmot pour mot\b|\btextuellement\b|\btexte integral\b|\bverbatim\b/u.test(fold(question));
+  return strong || verbatim ? { ...plan, section: "notes" } : plan;
 }
 
 const PATIENT_LABELS: Partial<Record<RouteLabel, NonNullable<Plan["section"]>>> = {

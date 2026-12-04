@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { executePlan, type ExecuteContext } from "@/server/alexa/v2/execute";
-import { patientSection, phoneLookupPlan } from "@/server/alexa/v2/slots";
+import { notesSection, patientSection, phoneLookupPlan } from "@/server/alexa/v2/slots";
 import type { Plan } from "@/shared/alexa/v2/plan";
 
 const mine = "11111111-1111-4111-8111-111111111111", other = "22222222-2222-4222-8222-222222222222";
@@ -98,5 +98,32 @@ describe("alexa v2 executor", () => {
     const none = await executePlan(plan, context([], { ok: true }, { listIds: [], lastPlan: null }, text));
     expect(none.lead).toBe("Aucun dossier du cabinet ne correspond à ce numéro.");
     expect(none.empty).toBe(true);
+  });
+  it("reads a note section from the audited note pages, not from the case summary", async () => {
+    const text = "Quelle conduite à tenir avais-je consignée dans la note la plus récente ?";
+    const plan = notesSection({ intent: "patient", subject: { ref: "focus" }, section: "summary" }, text);
+    expect(plan.section).toBe("notes");
+    const body = "Poursuivre la sertraline 50 mg, revoir dans un mois.";
+    const page = {
+      patientId: mine, total: 1, revision: "b".repeat(32), complete: true,
+      rows: [{
+        consultationId: other, startedAt: "2026-11-20T10:00:00+01:00", consultationStatus: "closed", sourceId: other,
+        area: "plan", status: "signed", version: "v3", signedAt: "2026-11-20T11:00:00+01:00", aiDraft: false, reason: null,
+        text: body, textLength: body.length, textOffset: 0,
+      }],
+    };
+    const said = await executePlan(plan, context(page, { ok: true, patientId: mine }, { listIds: [], lastPlan: null }, text));
+    expect(calls.map((call) => call.name)).toEqual(["query_alexa_note_sections"]);
+    expect(JSON.parse(calls[0]!.args["p_spec"] as string)).toMatchObject({ patientId: mine, area: "plan" });
+    expect(said.lead).toContain(body);
+    expect(said.empty).toBe(false);
+  });
+  it("says a note has nothing recorded instead of borrowing another section", async () => {
+    const text = "Qu'a-t-elle écrit dans le subjectif de la dernière consultation ?";
+    const empty = { patientId: mine, total: 0, revision: "b".repeat(32), complete: true, rows: [] };
+    const said = await executePlan({ intent: "patient", subject: { ref: "focus" }, section: "notes" },
+      context(empty, { ok: true, patientId: mine }, { listIds: [], lastPlan: null }, text));
+    expect(said.empty).toBe(true);
+    expect(said.lead).toContain("Aucune note");
   });
 });

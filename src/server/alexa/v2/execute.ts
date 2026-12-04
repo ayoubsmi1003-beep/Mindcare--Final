@@ -2,6 +2,7 @@ import { agentCopy, patientListPageParagraph } from "@/i18n/alexa-agent";
 import { alexaActions } from "@/i18n/alexa-actions";
 import { alexaRecordCopy } from "@/i18n/alexa-records";
 import { alexaV2Copy as copy } from "@/i18n/alexa-v2";
+import { noteReadQuerySchema } from "@/shared/alexa/note-query";
 import type { Plan } from "@/shared/alexa/v2/plan";
 import type { AlexaNavigation, AlexaProposal, AlexaSource, TurnInput } from "@/shared/alexa/turn";
 import type { DbPort, RpcArgs } from "@/services/db/port";
@@ -16,11 +17,12 @@ import { knowledgeResponseEvents } from "../knowledge-response";
 import { localResponse } from "../local-response";
 import { canAnswerGeneralAlexa, inferNativeGeneralAlexa } from "../model-gateway";
 import { isPatientSafetySection, PATIENT_SAFETY_GATES, patientSafetyRead } from "../patient-safety-reads";
+import { notePageResult } from "../note-pages";
 import { aftercareRadarRead, caseSummaryStatusRead, medicationTimelineRead, medicationWorkloadRead, statisticsComparisonRead, statisticsRead } from "../practice-reads";
 import { patientProfileSchema, profileAnswer } from "../profile-answer";
 import { gateReader, patientResult, phoneCandidates, recordResult } from "../readers/gates";
 import { assertScope } from "./grounding-v2";
-import { findPeriods, fold, profileFieldsIn } from "./slots";
+import { findPeriods, fold, noteAreaIn, profileFieldsIn } from "./slots";
 import type { Period } from "./period";
 import type { ListSpec, Memory, Resolution } from "./resolve";
 
@@ -199,6 +201,24 @@ async function phoneLookup(plan: Plan, c: ExecuteContext): Promise<Execution> {
   });
 }
 
+/**
+ * Note content is read page by page from the audited note gate: the area the words name, the period, and the
+ * consultation on screen when the question says « cette consultation ». The text is quoted, never rewritten.
+ */
+async function noteSections(patientId: string, c: ExecuteContext): Promise<Execution> {
+  const area = noteAreaIn(c.input.text), onScreen = c.input.appContext.consultationId;
+  const scoped = onScreen && /\bcette (?:consultation|note|seance)\b|\bla note en cours\b/u.test(fold(c.input.text)) ? onScreen : undefined;
+  const spec = noteReadQuerySchema.parse({
+    patientId,
+    ...(c.resolved.period ? { from: c.resolved.period.from, to: c.resolved.period.to } : {}),
+    ...(area ? { area } : {}),
+    ...(scoped ? { consultationId: scoped } : {}),
+  });
+  const raw = await gateReader(c.db).rpc("query_alexa_note_sections", { p_spec: JSON.stringify(spec), p_as_of: c.asOf }, c.signal);
+  const page = notePageResult(raw, "query_alexa_note_sections", spec, c.asOf, c.input.text);
+  return say(page.text, { patientId, empty: page.status === "empty", sources: [patientSource(patientId), ...page.evidence] });
+}
+
 async function patientRecord(plan: Plan, c: ExecuteContext): Promise<Execution> {
   const patientId = c.resolved.patientId;
   if (!patientId) return ask(copy.whichPatient);
@@ -206,6 +226,7 @@ async function patientRecord(plan: Plan, c: ExecuteContext): Promise<Execution> 
   if (c.resolved.compare || c.resolved.period && section !== "history" && section !== "notes") return ask(copy.periodNotHere);
   const read = (text: string, gate: string, empty = false) => say(text, { patientId, empty, sources: [patientSource(patientId), querySource(gate)] });
   if (section === "profile") return read(profileAnswer(patientProfileSchema.parse(await rpc("get_patient", { p_id: patientId }, c.signal)), c.input.text, c.asOf, profileFieldsIn(c.input.text)), "get_patient");
+  if (section === "notes") return noteSections(patientId, c);
   if (section === "medication_timeline") {
     const found = medicationTimelineRead(await rpc("list_patient_medication_timeline", { p_id: patientId, p_limit: 21 }, c.signal, true, true));
     return read(found.text, "list_patient_medication_timeline", found.empty);

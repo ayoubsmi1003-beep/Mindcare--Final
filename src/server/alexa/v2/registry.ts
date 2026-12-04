@@ -31,7 +31,7 @@ export const SECTIONS: Readonly<Record<Section, Capability>> = {
   scales: one(context, "scale results"),
   current: one(context, "the consultation in progress"),
   history: one(context, "past consultations", { period: "optional" }),
-  notes: one(context, "past consultations with verbatim note excerpts", { period: "optional" }),
+  notes: one("query_alexa_note_sections", "verbatim note text, area by area", { period: "optional", limits: "5 fields a page, 1200 characters a field" }),
   timeline: one(context, "past consultations", { gap: "only consultations are read (list_patient_timeline is not called)", instead: "timeline" }),
   profile: one("get_patient", "phone, identity and administrative fields"),
   medication_timeline: one("list_patient_medication_timeline", "medication timeline", { limits: "21 entries" }),
