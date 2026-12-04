@@ -19,6 +19,7 @@ const memorySchema = z.object({
   lastPlan: planSchema.nullable(),
   bookTopic: z.string().max(500).optional(),
   rest: z.array(z.string().max(4000)).max(100).optional(),
+  said: z.array(z.string().max(4000)).max(10).optional(),
   pending: z.object({ question: z.string().max(1000), labels: z.tuple([z.string(), z.string()]) }).optional(),
 });
 export const emptyMemory: Memory = { listIds: [], lastPlan: null };

@@ -36,5 +36,9 @@ export function saidAs(question: string, period: string): string {
   return period;
 }
 
+const REPEAT = /^(?:alexa )?(?:peux tu )?(?:repete|repetez|redis|redites)(?: ca| le| moi ca| s il te plait| s il vous plait)*$/u;
+const SHORTER = /^(?:alexa )?(?:fais |en )?(?:plus court|plus bref|en bref|resume)$/u;
+export const shortCommand = (text: string): "repeat" | "shorter" | null => REPEAT.test(folded(text)) ? "repeat" : SHORTER.test(folded(text)) ? "shorter" : null;
+
 const NEXT = /^(?:alexa )?(?:et )?(?:la suite|suite|continue|detaille|detaillez|plus de details|la liste complete)$/u;
 export const asksForTheRest = (text: string) => NEXT.test(text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}]+/gu, " ").trim());

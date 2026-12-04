@@ -104,3 +104,12 @@ describe("alexa v2 engine: scope and why", () => {
     expect((await turn("qu'as-tu compris ?", null, "{}", null)).said[0]).toContain("pas encore répondu");
   });
 });
+
+describe("alexa v2 engine: short commands", () => {
+  it("repeats or shortens the last answer, never over another patient's screen", async () => {
+    const stored = { listIds: [], lastPlan: null, said: ["2 rendez-vous.", "Ligne une.", "Ligne deux."], restPage: "" };
+    expect((await turn("répète", stored, "{}", null)).said).toEqual(stored.said);
+    expect((await turn("plus court", stored, "{}", null)).said).toEqual(["2 rendez-vous."]);
+    expect((await turn("redis ça", { ...stored, restPage: id }, "{}", null)).said).toEqual(["Je n'ai rien à répéter ici."]);
+  });
+});

@@ -8,7 +8,7 @@ import type { DbPort } from "@/services/db/port";
 import type { ClientSql } from "@/server/jarvis/client-sql";
 import { withConsultationPatient } from "../consultation-context";
 import { localModelFailureCode } from "../local-model-protocol";
-import { asksForTheRest, asksWhy, compose, saidAs } from "./answer";
+import { asksForTheRest, asksWhy, compose, saidAs, shortCommand } from "./answer";
 import type { Memory as TurnMemory } from "./resolve";
 import { executePlan, type Execution } from "./execute";
 import { gateReader } from "../readers/gates";
@@ -97,6 +97,15 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
   // « Pourquoi cette réponse ? » says what was understood; it reads nothing.
   if (asksWhy(rawInput.text)) {
     say(explain(memory.lastPlan));
+    done("completed");
+    return memory;
+  }
+
+  const command = shortCommand(rawInput.text);
+  if (command) {
+    // The same screen only: an answer about one patient is not said again over another.
+    const previous = memory.restPage === (rawInput.appContext.patientId ?? "") ? memory.said ?? [] : [];
+    for (const line of previous.length ? command === "shorter" ? previous.slice(0, 1) : previous : [copy.nothingToRepeat]) say(line);
     done("completed");
     return memory;
   }
@@ -231,7 +240,7 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
       ...(execution.navigation ? { navigation: execution.navigation } : {}),
     });
     const next = nextMemory(memory, { patientId: execution.patientId, listIds: execution.listIds?.length ? execution.listIds : undefined, listSpec: execution.listSpec, listComplete: execution.listComplete, plan, bookTopic: execution.bookTopic, page: pagePatientId });
-    return { ...next, rest: rest.slice(0, 100), restPage: rawInput.appContext.patientId ?? "" };
+    return { ...next, said: sentences.slice(0, 10).map((s, i) => (i === 0 && other ? `${other} : ${s}` : s).slice(0, 4000)), rest: rest.slice(0, 100), restPage: rawInput.appContext.patientId ?? "" };
   } catch (error) {
     if (signal.aborted) { done("cancelled"); return memory; }
     const modelCode = localModelFailureCode(error);
