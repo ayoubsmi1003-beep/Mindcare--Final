@@ -1,4 +1,4 @@
-import { documentKindIn, financeModeIn, planFor, unreadByFullList } from "@/server/alexa/v2/slots";
+import { asksChangeIn, numbersLeftOut, documentKindIn, financeModeIn, planFor, unreadByFullList } from "@/server/alexa/v2/slots";
 import { describe, expect, it } from "vitest";
 import { cuedPlan } from "@/server/alexa/v2/cues";
 
@@ -54,4 +54,13 @@ describe("alexa v2 unconfirmed appointments", () => {
   const status = (q: string) => planFor("appointments", q, state, "2026-12-02T09:00:00+01:00").plan.status;
   it.each(["agenda guichet : pas encore confirmés", "agenda guichet non-confirmé", "agenda guichet pas été confirmés"])("%s", (q) => { expect(status(q)).toEqual(["requested"]); });
   it("keeps the confirmed ones", () => { expect(status("agenda guichet confirmés")).toEqual(["confirmed"]); });
+});
+
+describe("alexa v2 what a data match must not swallow", () => {
+  it.each(["le guichet ferme, décale-le à plus tard", "ce dossier guichet, marque-la pour demain", "guichet vide, mets absent"])("%s is an order to change", (q) => { expect(asksChangeIn(q)).toBe(true); });
+  it.each(["qui a annulé le guichet", "les absents du guichet", "le guichet reporté de la semaine"])("%s is a question", (q) => { expect(asksChangeIn(q)).toBe(false); });
+  it("keeps a number nobody read", () => {
+    expect(numbersLeftOut(["dessus", "20", "000"], ["solde impayé"])).toEqual(["20", "000"]);
+    expect(numbersLeftOut(["zorblax", "60"], ["pas vus depuis 60 jours"])).toEqual([]);
+  });
 });

@@ -27,7 +27,7 @@ import { naturalLead } from "./phrase";
 import { planQuestion, type PlannerInfer } from "./planner";
 import { routePlan, type Embed } from "./router";
 import { resolvePlan, type Memory } from "./resolve";
-import { planFor, patientSection, notesSection, phoneLookupPlan, documentKindIn, financeModeIn, unreadByFullList, fold } from "./slots";
+import { planFor, patientSection, notesSection, phoneLookupPlan, documentKindIn, financeModeIn, unreadByFullList, asksChangeIn, numbersLeftOut, fold } from "./slots";
 import { validatePlan } from "./validate";
 import type { Plan } from "@/shared/alexa/v2/plan";
 
@@ -221,6 +221,15 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
     if (dropped.length) {
       trace["verdict"] = "unread-full-list";
       say(copy.notRead(dropped.join(" ")));
+      done("needs_input");
+      return memory;
+    }
+    // An order to change something, or a number the data match did not carry: neither is answered by a list.
+    const change = plan.intent !== "action" && asksChangeIn(input.text);
+    const lost = linkedLabels.length ? numbersLeftOut(routed?.unread ?? [], linkedLabels) : [];
+    if (change || lost.length) {
+      trace["verdict"] = change ? "change-not-read" : "unread-number";
+      say(change ? copy.changeNotRead : copy.notRead(lost.join(" ")));
       done("needs_input");
       return memory;
     }

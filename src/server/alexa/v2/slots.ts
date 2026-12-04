@@ -289,6 +289,14 @@ export function unreadByFullList(plan: Plan, question: string, state: SlotState,
   return planFor("patients", question, state, asOf).unread;
 }
 
+/** An order to change something (« décale-le ») said inside a sentence: no read may answer it. */
+export const asksChangeIn = (question: string) =>
+  /\b(?:decale[zr]?|deplace[zr]?|reporte[zr]?|annule[zr]?|marque[zr]?|note[zr]?)-(?:le|la|les|lui)\b|\bmets?(?:[ -](?:le|la))? absente?\b/u.test(fold(question));
+
+/** Numbers said but carried by nothing that was linked: a condition nobody read. */
+export const numbersLeftOut = (unread: readonly string[], labels: readonly string[]) =>
+  unread.filter((w) => /\d/u.test(w) && !fold(labels.join(" ")).includes(w));
+
 export function planFor(label: RouteLabel, question: string, state: SlotState, asOf: string): Slots {
   const t = fold(question);
   const subject = subjectOf(t, question, label, state);
