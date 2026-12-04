@@ -19,3 +19,12 @@ describe("alexa v2 several questions in one", () => {
     expect(splitClauses("combien de patients ? combien de rendez-vous ? quels paiements ? qui doit de l'argent ?")).toHaveLength(1);
   });
 });
+
+describe("alexa v2 relative clauses", () => {
+  it("keeps « qui … et qui … » together", () => {
+    expect(splitClauses("les patients qui ont un solde et qui ne sont pas venus")).toHaveLength(1);
+  });
+  it("splits before « où »", () => {
+    expect(splitClauses("combien de rendez-vous demain et où en sont les paiements")).toHaveLength(2);
+  });
+});
