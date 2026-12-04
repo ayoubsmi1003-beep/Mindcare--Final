@@ -241,6 +241,13 @@ Quote-window work changes the evidence interface and needs a security review.
 E3 first arm (`--mmarco`, head of each chunk): final 32→30 (3 gained, 5 lost, DSM down), MRR 0.438→0.437, spoken 26→29
 (Stahl 9→13). Not adopted: the rule asks MRR and R@1 to improve. Window arms not run.
 
+## Rerun t4-guards (2026-12-04, server of 76823467, 202 patient, book, action, croise and limite turns)
+6 failed turns now pass, none lost: merged with t3-full 192/342 = 56.1 % (an estimate: the other 155 turns were not rerun).
+Book turns 22→26 of 60, expected page cited 24→28. The 2 action « passes » are not action support: the checker accepts a
+motivated refusal for the absent family, and the new change-request wording counts as one. The change guard fired 3 times,
+the unread-number guard never. In the rerun scope: 2 wrong-patient flags (pat-tel-aicha-5, x-sertraline-f321-4), 2
+unknown-value flags. cd4fc279 (wording) came after this server.
+
 ## Environment (observed 2026-12-03)
 - Dev PC: i3-4150, 2 cores / 4 threads, 7.9 GB, Intel HD 4400, no usable NVIDIA GPU.
 - Doctor PC: i7 5th gen, 16 GB (owner). Core count and headroom **unmeasured**.

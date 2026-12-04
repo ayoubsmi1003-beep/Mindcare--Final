@@ -66,7 +66,7 @@ Specs: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | G7 | waiting | Remove the retired live-voice path | G3 | — | — |
 | I1 | waiting | HC-1 hold-out, sealed | B2 | — | — |
 | I2 | waiting | Workflow scripts and component suites in the harness | B2, D2 | — | — |
-| I3 | doing: t1-full 45.3 %; t3-full 54.4 % (186/342), 0 lost; S1/S2 not met | Full dev rerun and taxonomy after each phase | end of each phase | this session | 45349919 |
+| I3 | doing: t1-full 45.3 %; t3-full 54.4 % (186/342); t4-guards merged 56.1 % (partial rerun); S1/S2 not met | Full dev rerun and taxonomy after each phase | end of each phase | this session | 45349919 |
 | J1 | waiting | Gate run | all | — | — |
 | J2 | waiting: owner | Optional owner listening session | G2 | — | — |
 | J3 | waiting: owner | Flip the default engine (owner go only) | J1 passed + owner | — | — |
