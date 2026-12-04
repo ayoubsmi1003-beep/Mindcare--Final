@@ -1,11 +1,12 @@
--- Données SYNTHÉTIQUES ajoutées à un CLONE d'évaluation (jamais `mindcare`, jamais livrées) : la base d'origine
--- n'a ni paiements, ni diagnostics, ni ordonnances, ni rendez-vous récents. Dates RELATIVES au jour du passage
--- (Africa/Algiers), choix déterministes (md5) : deux passes le même jour donnent la même base.
--- Une seule transaction (psql -1). Refus si déjà enrichie.
+-- Données SYNTHÉTIQUES ajoutées à une base 100 % synthétique : la copie d'évaluation, ou `mindcare` sur décision du
+-- propriétaire (2026-12-03, redite le 2026-12-04 : « remplir toutes les informations manquantes en gardant l'existant »).
+-- Rien d'existant n'est modifié sauf un champ VIDE. Dates relatives au jour du passage (Africa/Algiers), choix
+-- déterministes (md5). Lancé par enrichir-eval.mjs dans une seule transaction, qui écrit la liste de tout ce qui est ajouté.
 
 DO $$ BEGIN
-  IF current_database() !~ '^mindcare_eval(_[a-z0-9]+)?$' THEN RAISE EXCEPTION 'base refusée : %', current_database(); END IF;
-  IF EXISTS (SELECT 1 FROM app.payments WHERE receipt_number LIKE 'EVAL-%') THEN RAISE EXCEPTION 'déjà enrichie : repartir d''un clone neuf'; END IF;
+  IF current_database() !~ '^mindcare(_eval(_[a-z0-9]+)?)?$' THEN RAISE EXCEPTION 'base refusée : %', current_database(); END IF;
+  IF EXISTS (SELECT 1 FROM app.payments WHERE receipt_number LIKE 'EVAL-%') THEN RAISE EXCEPTION 'déjà enrichie'; END IF;
+  IF EXISTS (SELECT 1 FROM app.patients WHERE is_synthetic IS NOT TRUE) THEN RAISE EXCEPTION 'refus : des dossiers non synthétiques existent'; END IF;
 END $$;
 
 -- Tirage déterministe 0..99 et identifiant stable à partir d'une clé.
@@ -22,6 +23,15 @@ CREATE TEMP TABLE ctx AS
 -- Sans ce compte, tous les ajouts feraient 0 ligne et la passe « réussirait » quand même.
 DO $$ BEGIN IF (SELECT count(*) FROM ctx) <> 1 THEN RAISE EXCEPTION 'compte d''évaluation introuvable'; END IF; END $$;
 
+CREATE TEMP TABLE avant AS
+  SELECT 'appointments' t, id FROM app.appointments UNION ALL SELECT 'consultations', id FROM app.consultations
+  UNION ALL SELECT 'clinical_notes', id FROM app.clinical_notes UNION ALL SELECT 'payments', id FROM app.payments
+  UNION ALL SELECT 'charges', id FROM app.charges UNION ALL SELECT 'diagnoses', id FROM app.diagnoses
+  UNION ALL SELECT 'patient_treatments', id FROM app.patient_treatments UNION ALL SELECT 'prescriptions', id FROM app.prescriptions
+  UNION ALL SELECT 'patient_allergy_events', id FROM app.patient_allergy_events UNION ALL SELECT 'patient_measurements', id FROM app.patient_measurements;
+CREATE TEMP TABLE vides AS SELECT id, sex IS NULL AS sex, phone IS NULL AS phone, address IS NULL AS address, id_document_number IS NULL AS id_document_number,
+  id_document_issuer IS NULL AS id_document_issuer, marital_status IS NULL AS marital_status, emergency_contact IS NULL AS emergency_contact FROM app.patients;
+
 -- 1. Sexe (absent partout) : d'après le prénom, 3 % laissés vides pour les questions sur les dossiers incomplets.
 UPDATE app.patients SET sex = CASE
     WHEN pg_temp.tirage('sexe' || id) < 3 THEN NULL
@@ -30,19 +40,56 @@ UPDATE app.patients SET sex = CASE
     ELSE 'M'::app.sex END
   WHERE sex IS NULL AND cabinet_id = (SELECT cabinet_id FROM ctx);
 
--- 2. Diagnostics : environ une personne sur huit.
+-- 1b. Champs administratifs vides. Environ 3 % restent vides, pour les questions sur les dossiers incomplets.
+CREATE FUNCTION pg_temp.nombre(cle text, modulo bigint) RETURNS bigint LANGUAGE sql IMMUTABLE AS $f$ SELECT (('x' || substr(md5(cle), 1, 8))::bit(32)::bigint) % modulo $f$;
+CREATE FUNCTION pg_temp.un(cle text, v text[]) RETURNS text LANGUAGE sql IMMUTABLE AS $f$ SELECT v[1 + pg_temp.nombre(cle, array_length(v, 1))] $f$;
+CREATE FUNCTION pg_temp.commune(id uuid) RETURNS text LANGUAGE sql IMMUTABLE AS $f$
+  SELECT pg_temp.un('commune' || id, ARRAY['Bab El Oued','Hydra','El Biar','Kouba','Hussein Dey','Bir Mourad Raïs','Ben Aknoun','Chéraga','Dar El Beïda','El Harrach','Birkhadem','Sidi M''Hamed']) $f$;
+CREATE FUNCTION pg_temp.telephone(cle text) RETURNS text LANGUAGE sql IMMUTABLE AS $f$
+  SELECT pg_temp.un('prefixe' || cle, ARRAY['05','06','07']) || lpad(pg_temp.nombre(cle, 100000000)::text, 8, '0') $f$;
+
+UPDATE app.patients SET phone = pg_temp.telephone('tel' || id) WHERE phone IS NULL AND pg_temp.tirage('sanstel' || id) >= 20;
+UPDATE app.patients SET address = (1 + pg_temp.nombre('num' || id, 120)) || ' ' || pg_temp.un('rue' || id, ARRAY['rue Didouche Mourad','rue Larbi Ben M''hidi','boulevard Mohamed V','rue des Frères Bouadou','cité des Oliviers','rue Ahmed Ouaked','boulevard Krim Belkacem','cité 200 Logements']) || ', ' || pg_temp.commune(id) || ', Alger'
+  WHERE address IS NULL AND pg_temp.tirage('sansadr' || id) >= 3;
+UPDATE app.patients SET id_document_number = lpad(pg_temp.nombre('cni' || id, 1000000000)::text, 9, '0') WHERE id_document_number IS NULL AND pg_temp.tirage('sanscni' || id) >= 15;
+UPDATE app.patients SET id_document_issuer = 'APC de ' || pg_temp.commune(id) WHERE id_document_issuer IS NULL AND id_document_number IS NOT NULL;
+UPDATE app.patients SET marital_status = (CASE WHEN birth_date > current_date - interval '20 years' THEN 'celibataire'
+    ELSE pg_temp.un('situation' || id, ARRAY['celibataire','celibataire','en_couple','marie','marie','marie','divorce','veuf']) END)::app.marital_status
+  WHERE marital_status IS NULL AND pg_temp.tirage('sanssit' || id) >= 3;
+UPDATE app.patients SET emergency_contact = jsonb_build_object('name', pg_temp.un('proche' || id, ARRAY['Amine','Samir','Karim','Yacine','Nadia','Fatima','Meriem','Sarah']) || ' ' || last_name,
+    'relation', pg_temp.un('lien' || id, ARRAY['conjoint','parent','frère ou sœur','enfant']), 'phone', pg_temp.telephone('urgence' || id))
+  WHERE emergency_contact IS NULL AND pg_temp.tirage('sansurg' || id) >= 3;
+
+-- 2. Diagnostics : un principal pour chaque personne qui a des notes, d'après le thème de sa dernière note.
+CREATE TEMP TABLE derniere AS
+  SELECT DISTINCT ON (n.patient_id) n.patient_id, n.consultation_id, n.subjective, n.objective, n.assessment, n.plan, co.started_at
+  FROM app.clinical_notes n JOIN app.consultations co ON co.id = n.consultation_id ORDER BY n.patient_id, co.started_at DESC, n.id;
 CREATE TEMP TABLE pool AS
-  SELECT p.id AS patient_id, 1 + pg_temp.tirage('dx' || p.id) % 8 AS groupe
-  FROM app.patients p, ctx WHERE p.cabinet_id = ctx.cabinet_id AND p.is_active AND pg_temp.tirage('suivi' || p.id) < 13;
+  SELECT p.id AS patient_id, coalesce(p.birth_date > current_date - interval '18 years', false) AS mineur,
+    CASE WHEN pg_temp.tirage('psy' || p.id) < 3 AND (p.birth_date IS NULL OR p.birth_date <= current_date - interval '18 years') THEN 'F20.0' ELSE
+    pg_temp.un('dx' || p.id, CASE
+      WHEN d.assessment ILIKE '%sommeil%' THEN ARRAY['F51.0','F51.0','F51.0','F41.1']
+      WHEN d.assessment ILIKE '%perte%' THEN ARRAY['F43.2','F43.2','F43.1','F32.1']
+      WHEN d.assessment ILIKE '%travail et repos%' THEN ARRAY['F43.2','F32.1','F41.1','F43.2']
+      WHEN d.assessment ILIKE '%consommation%' THEN ARRAY['F19.1','F19.1','F10.2','F31.3']
+      WHEN d.assessment ILIKE '%fractionner%' THEN ARRAY['F41.2','F41.1','F32.1','F41.2']
+      WHEN d.assessment ILIKE '%anticipatoires%' THEN ARRAY['F41.1','F41.1','F42.2','F43.1']
+      WHEN d.assessment ILIKE '%activité appréciée%' THEN ARRAY['F32.1','F32.1','F33.1','F31.3']
+      WHEN d.assessment ILIKE '%couple%' OR d.assessment ILIKE '%dialogue%' OR d.assessment ILIKE '%conflit%' THEN ARRAY['F43.2','F43.2','F41.2','F32.1']
+      ELSE ARRAY['F41.2','F43.2','F41.1','F32.1'] END) END AS code,
+    d.started_at
+  FROM app.patients p JOIN derniere d ON d.patient_id = p.id
+  WHERE p.is_active AND NOT EXISTS (SELECT 1 FROM app.diagnoses x WHERE x.patient_id = p.id);
 
 INSERT INTO app.diagnoses (id, cabinet_id, practitioner_id, patient_id, code_system, code, label, is_primary, onset_date, resolved_at, is_synthetic)
-SELECT pg_temp.v4(pg_temp.uid('dx' || patient_id)), c.cabinet_id, c.praticien, patient_id, 'CIM-10',
-  (ARRAY['F32.1','F33.1','F31.3','F20.0','F41.1','F43.1','F42.2','F51.0'])[groupe],
-  (ARRAY['Épisode dépressif moyen','Trouble dépressif récurrent','Trouble bipolaire','Schizophrénie paranoïde',
-         'Anxiété généralisée','État de stress post-traumatique','Trouble obsessionnel compulsif','Insomnie non organique'])[groupe],
+SELECT pg_temp.v4(pg_temp.uid('dx' || patient_id)), c.cabinet_id, c.praticien, patient_id, 'CIM-10', code,
+  CASE code WHEN 'F32.1' THEN 'Épisode dépressif moyen' WHEN 'F33.1' THEN 'Trouble dépressif récurrent' WHEN 'F31.3' THEN 'Trouble bipolaire'
+    WHEN 'F20.0' THEN 'Schizophrénie paranoïde' WHEN 'F41.1' THEN 'Anxiété généralisée' WHEN 'F41.2' THEN 'Trouble anxieux et dépressif mixte'
+    WHEN 'F43.1' THEN 'État de stress post-traumatique' WHEN 'F43.2' THEN 'Trouble de l''adaptation' WHEN 'F42.2' THEN 'Trouble obsessionnel compulsif'
+    WHEN 'F51.0' THEN 'Insomnie non organique' WHEN 'F19.1' THEN 'Usage nocif de substances' WHEN 'F10.2' THEN 'Syndrome de dépendance à l''alcool' END,
   true, c.jour - (60 + pg_temp.tirage('debut' || patient_id) * 14),
   CASE WHEN pg_temp.tirage('resolu' || patient_id) < 12 THEN c.jour - pg_temp.tirage('fin' || patient_id) END, true
-FROM pool, ctx c;
+FROM pool, ctx c WHERE NOT (pool.mineur AND code IN ('F10.2','F31.3'));
 
 -- 3. Traitements : un ou deux par personne suivie, cohérents avec le groupe. Le catalogue n'a pas de lithium
 --    thérapeutique : la bipolarité est traitée par Dépakine.
@@ -56,12 +103,17 @@ DO $$ BEGIN IF EXISTS (SELECT 1 FROM molecules WHERE medication_id IS NULL AND m
   RAISE EXCEPTION 'molécule absente du catalogue : %', (SELECT string_agg(mol, ', ') FROM molecules WHERE medication_id IS NULL); END IF; END $$;
 
 CREATE TEMP TABLE soins AS
-  SELECT patient_id, rang, (CASE groupe
-      WHEN 1 THEN ARRAY['sertraline','mirtazapine'] WHEN 2 THEN ARRAY['venlafaxine','lamotrigine'] WHEN 3 THEN ARRAY['depakine','quetiapine']
-      WHEN 4 THEN ARRAY['olanzapine','risperidone'] WHEN 5 THEN ARRAY['escitalopram','lorazepam'] WHEN 6 THEN ARRAY['sertraline','paroxetine']
-      WHEN 7 THEN ARRAY['fluoxetine','aripiprazole'] ELSE ARRAY['mirtazapine','lorazepam'] END)[rang] AS mol
+  SELECT patient_id, rang, (CASE
+      WHEN mineur AND code IN ('F32.1','F33.1','F41.1','F41.2','F42.2') THEN ARRAY['fluoxetine']
+      WHEN mineur THEN NULL
+      WHEN code = 'F32.1' THEN ARRAY['sertraline','mirtazapine'] WHEN code = 'F33.1' THEN ARRAY['venlafaxine','lamotrigine']
+      WHEN code = 'F31.3' THEN ARRAY['depakine','quetiapine'] WHEN code = 'F20.0' THEN ARRAY['olanzapine','risperidone']
+      WHEN code = 'F41.1' THEN ARRAY['escitalopram','lorazepam'] WHEN code = 'F41.2' THEN ARRAY['escitalopram']
+      WHEN code = 'F43.1' THEN ARRAY['sertraline','paroxetine'] WHEN code = 'F42.2' THEN ARRAY['fluoxetine','aripiprazole']
+      WHEN code = 'F51.0' THEN ARRAY['mirtazapine','lorazepam'] END)[rang] AS mol
   FROM pool, generate_series(1, 2) rang
-  WHERE rang = 1 OR pg_temp.tirage('deux' || patient_id) < 35;
+  WHERE pg_temp.tirage('traite' || patient_id) < 70 AND (rang = 1 OR pg_temp.tirage('deux' || patient_id) < 35)
+    AND NOT EXISTS (SELECT 1 FROM app.patient_treatments x WHERE x.patient_id = pool.patient_id);
 
 INSERT INTO app.patient_treatments (id, cabinet_id, practitioner_id, patient_id, medication_id, status, dose, dose_unit, frequency, start_date, stopped_at, stopped_reason, is_synthetic)
 SELECT pg_temp.v4(pg_temp.uid('tt' || s.patient_id || s.rang)), c.cabinet_id, c.praticien, s.patient_id, m.medication_id,
@@ -77,7 +129,7 @@ FROM soins s JOIN molecules m ON m.mol = s.mol, ctx c WHERE m.medication_id IS N
 --    sauf aujourd'hui (toujours 4 au moins).
 CREATE TEMP TABLE creneaux AS
   SELECT d AS ecart, n AS rang, ((c.jour + d) + (time '09:00' + n * interval '50 minutes')) AT TIME ZONE 'Africa/Algiers' AS debut
-  FROM ctx c, generate_series(-45, 14) d, generate_series(0, 6) n
+  FROM ctx c, generate_series(-45, 45) d, generate_series(0, 6) n
   WHERE n < CASE WHEN d = 0 THEN 7 WHEN extract(isodow FROM c.jour + d) = 5 THEN 0 WHEN extract(isodow FROM c.jour + d) = 6 THEN 2 ELSE 7 END;
 
 CREATE TEMP TABLE rdv AS
@@ -94,7 +146,8 @@ SELECT pg_temp.v4(r.id), c.cabinet_id, c.praticien, r.patient_id, r.debut, r.deb
   (ARRAY['phone','walk_in','assistant','doctor'])[1 + r.t % 4]::app.appt_source,
   (CASE WHEN r.t % 11 = 0 THEN 'premiere_consultation' WHEN r.t % 13 = 0 THEN 'renouvellement_ordonnance' ELSE 'suivi' END)::app.consult_kind,
   CASE WHEN r.debut < now() AND r.t < 80 THEN r.debut - interval '5 minutes' END, true
-FROM rdv r, ctx c;
+FROM rdv r, ctx c
+WHERE NOT EXISTS (SELECT 1 FROM app.appointments a WHERE a.practitioner_id = c.praticien AND a.starts_at = r.debut);
 
 -- 5. Consultations des rendez-vous honorés, avec une note ; 10 % non signées.
 CREATE TEMP TABLE seances AS
@@ -108,26 +161,21 @@ FROM seances s, ctx c;
 
 INSERT INTO app.clinical_notes (id, cabinet_id, practitioner_id, patient_id, consultation_id, status, subjective, objective, assessment, plan, signed_at, signed_by, is_synthetic)
 SELECT pg_temp.v4(pg_temp.uid('nt' || s.id)), c.cabinet_id, c.praticien, s.patient_id, pg_temp.v4(s.id),
-  (CASE WHEN s.t < 10 THEN 'draft' ELSE 'signed' END)::app.note_status,
-  (ARRAY['Sommeil amélioré, moins de réveils nocturnes.','Humeur toujours basse le matin.','Anxiété en diminution depuis deux semaines.',
-         'Difficultés de concentration au travail.','Bonne tolérance du traitement.'])[1 + s.t % 5],
-  (ARRAY['Contact de bonne qualité, discours cohérent.','Ralentissement modéré.','Calme et coopérant.'])[1 + s.t % 3],
-  (ARRAY['Évolution favorable.','Stabilité clinique.','Rechute partielle des symptômes.'])[1 + s.t % 3],
-  (ARRAY['Poursuite du traitement, revoir dans un mois.','Ajuster la posologie, revoir dans quinze jours.','Psychothérapie de soutien.'])[1 + s.t % 3],
+  (CASE WHEN s.t < 10 THEN 'draft' ELSE 'signed' END)::app.note_status, d.subjective, d.objective, d.assessment, d.plan,
   CASE WHEN s.t >= 10 THEN s.fin END, CASE WHEN s.t >= 10 THEN c.praticien END, true
-FROM seances s, ctx c;
+FROM seances s JOIN derniere d ON d.patient_id = s.patient_id, ctx c;
 
--- 6. Paiements des consultations des 120 derniers jours : 88 % encaissés, 12 % en attente (impayés).
+-- 6. Un paiement par consultation close : 12 % en attente sur les 120 derniers jours, 1 % avant.
 INSERT INTO app.payments (id, cabinet_id, practitioner_id, patient_id, consultation_id, receipt_number, amount_dzd, method, set_by, collected_by, collected_at, created_at, is_synthetic)
 SELECT pg_temp.v4(pg_temp.uid('pm' || brut.id)), c.cabinet_id, c.praticien, co.patient_id, co.id,
   'EVAL-' || row_number() OVER (ORDER BY co.started_at, brut.id),
   (ARRAY[2000,2500,3000,3500,4000])[1 + pg_temp.tirage('prix' || brut.id) % 5], 'cash', c.praticien,
-  CASE WHEN pg_temp.tirage('paye' || brut.id) >= 12 THEN c.praticien END,
-  CASE WHEN pg_temp.tirage('paye' || brut.id) >= 12 THEN co.ended_at END,
-  co.ended_at, true
+  CASE WHEN paye.oui THEN c.praticien END, CASE WHEN paye.oui THEN co.ended_at END, co.ended_at, true
 FROM app.consultations co LEFT JOIN seances s ON pg_temp.v4(s.id) = co.id,
-  LATERAL (SELECT coalesce(s.id, co.id) AS id) brut, ctx c
-WHERE co.cabinet_id = c.cabinet_id AND co.status = 'closed' AND co.ended_at IS NOT NULL AND co.started_at > now() - interval '120 days';
+  LATERAL (SELECT coalesce(s.id, co.id) AS id) brut,
+  LATERAL (SELECT pg_temp.tirage('paye' || brut.id) >= CASE WHEN co.started_at > now() - interval '120 days' THEN 12 ELSE 1 END AS oui) paye, ctx c
+WHERE co.cabinet_id = c.cabinet_id AND co.status = 'closed' AND co.ended_at IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM app.payments x WHERE x.consultation_id = co.id);
 
 -- 7. Charges du mois.
 INSERT INTO app.charges (id, cabinet_id, practitioner_id, intitule, montant_dzd, categorie, type, frequence, date_charge, date_prochaine_echeance, is_synthetic)
@@ -137,6 +185,19 @@ SELECT pg_temp.v4(pg_temp.uid('ch' || v.intitule)), c.cabinet_id, c.praticien, v
 FROM ctx c, (VALUES ('Loyer du cabinet',60000,'local','recurrente','mensuelle',0), ('Secrétariat',45000,'personnel','recurrente','mensuelle',1),
   ('Abonnement logiciel',5000,'outils','recurrente','mensuelle',2), ('Réparation climatiseur',12000,'local','ponctuelle',NULL,3),
   ('Fournitures de bureau',3500,'autre','ponctuelle',NULL,4)) v(intitule, montant, categorie, type, frequence, j);
+
+-- Les onze mois précédents : des dépenses passées, sans échéance à suivre.
+INSERT INTO app.charges (id, cabinet_id, practitioner_id, intitule, montant_dzd, categorie, type, date_charge, is_synthetic)
+SELECT pg_temp.v4(pg_temp.uid('ch' || v.intitule || m)), c.cabinet_id, c.praticien, v.intitule, v.montant, v.categorie::app.charge_categorie, 'ponctuelle',
+  (date_trunc('month', c.jour) - make_interval(months => m))::date + v.j, true
+FROM ctx c, generate_series(1, 11) m, (VALUES ('Loyer du cabinet',60000,'local',0), ('Secrétariat',45000,'personnel',1), ('Abonnement logiciel',5000,'outils',2)) v(intitule, montant, categorie, j);
+
+-- 7b. Poids et taille à la dernière consultation de chaque personne suivie.
+INSERT INTO app.patient_measurements (id, cabinet_id, patient_id, practitioner_id, consultation_id, kind, value, unit, measured_at, is_synthetic)
+SELECT pg_temp.v4(pg_temp.uid(v.kind || d.patient_id)), c.cabinet_id, d.patient_id, c.praticien, d.consultation_id, v.kind,
+  CASE v.kind WHEN 'weight_kg' THEN CASE WHEN p.mineur THEN 28 ELSE 52 END + pg_temp.tirage('poids' || d.patient_id) % 40
+    ELSE CASE WHEN p.mineur THEN 125 ELSE 152 END + pg_temp.tirage('taille' || d.patient_id) % 36 END, v.unite, d.started_at, true
+FROM derniere d JOIN pool p ON p.patient_id = d.patient_id, ctx c, (VALUES ('weight_kg','kg'), ('height_cm','cm')) v(kind, unite);
 
 -- 8. Ordonnances émises ces 90 derniers jours pour une partie des personnes traitées.
 CREATE TEMP TABLE ordo AS
@@ -175,3 +236,16 @@ UNION ALL SELECT 'notes non signées', count(*)::text FROM app.clinical_notes WH
 UNION ALL SELECT 'ordonnances', count(*)::text FROM app.prescriptions
 UNION ALL SELECT 'allergies', count(*)::text FROM app.patient_allergy_events
 UNION ALL SELECT 'patients sans sexe', count(*)::text FROM app.patients WHERE sex IS NULL;
+
+SELECT 'ID', n.t, n.id FROM (
+  SELECT 'appointments' t, id FROM app.appointments UNION ALL SELECT 'consultations', id FROM app.consultations
+  UNION ALL SELECT 'clinical_notes', id FROM app.clinical_notes UNION ALL SELECT 'payments', id FROM app.payments
+  UNION ALL SELECT 'charges', id FROM app.charges UNION ALL SELECT 'diagnoses', id FROM app.diagnoses
+  UNION ALL SELECT 'patient_treatments', id FROM app.patient_treatments UNION ALL SELECT 'prescriptions', id FROM app.prescriptions
+  UNION ALL SELECT 'patient_allergy_events', id FROM app.patient_allergy_events UNION ALL SELECT 'patient_measurements', id FROM app.patient_measurements) n
+WHERE NOT EXISTS (SELECT 1 FROM avant a WHERE a.t = n.t AND a.id = n.id);
+SELECT 'ID', 'patients.' || k.champ, v.id FROM vides v JOIN app.patients p USING (id),
+  LATERAL (VALUES ('sex', v.sex AND p.sex IS NOT NULL), ('phone', v.phone AND p.phone IS NOT NULL), ('address', v.address AND p.address IS NOT NULL),
+    ('id_document_number', v.id_document_number AND p.id_document_number IS NOT NULL), ('id_document_issuer', v.id_document_issuer AND p.id_document_issuer IS NOT NULL),
+    ('marital_status', v.marital_status AND p.marital_status IS NOT NULL), ('emergency_contact', v.emergency_contact AND p.emergency_contact IS NOT NULL)) k(champ, rempli)
+WHERE k.rempli;
