@@ -1,4 +1,4 @@
-import { documentKindIn, financeModeIn } from "@/server/alexa/v2/slots";
+import { documentKindIn, financeModeIn, planFor, unreadByFullList } from "@/server/alexa/v2/slots";
 import { describe, expect, it } from "vitest";
 import { cuedPlan } from "@/server/alexa/v2/cues";
 
@@ -32,5 +32,19 @@ describe("alexa v2 money view", () => {
   it("is only what the words name", () => {
     expect(financeModeIn("quel montant au guichet")).toBe("overview");
     expect(financeModeIn("le loyer et les frais du guichet")).toBe("charges");
+  });
+});
+
+describe("alexa v2 no full list for words nobody read", () => {
+  const state = { pagePatient: false, focusPatient: false, listSize: 3, lastPlan: null } as never;
+  const asOf = "2026-12-02T09:00:00+01:00";
+  const all = { intent: "patients", subject: { ref: "none" }, output: "list" } as const;
+  it("names the words it did not read", () => {
+    expect(unreadByFullList(all, "les patients du groupe zorblax", state, asOf)).toContain("zorblax");
+    expect(unreadByFullList(all, "la liste des patients", state, asOf)).toEqual([]);
+    expect(unreadByFullList({ ...all, query: "zorblax" }, "les patients zorblax", state, asOf)).toEqual([]);
+  });
+  it("keeps « de ces femmes » inside the last list", () => {
+    expect(planFor("patients", "de ces femmes, combien de mineures", state, asOf).plan.subject).toEqual({ ref: "list" });
   });
 });

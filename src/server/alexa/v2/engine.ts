@@ -27,7 +27,7 @@ import { naturalLead } from "./phrase";
 import { planQuestion, type PlannerInfer } from "./planner";
 import { routePlan, type Embed } from "./router";
 import { resolvePlan, type Memory } from "./resolve";
-import { planFor, patientSection, notesSection, phoneLookupPlan, documentKindIn, financeModeIn, fold } from "./slots";
+import { planFor, patientSection, notesSection, phoneLookupPlan, documentKindIn, financeModeIn, unreadByFullList, fold } from "./slots";
 import { validatePlan } from "./validate";
 import type { Plan } from "@/shared/alexa/v2/plan";
 
@@ -215,6 +215,13 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
       trace["verdict"] = `unsupported:${instead}`;
       say(copy.cannotRead(...copy.notReadable[instead]));
       done("completed", { outcome: "capability_unavailable" });
+      return memory;
+    }
+    const dropped = unreadByFullList(plan, input.text, state, asOf);
+    if (dropped.length) {
+      trace["verdict"] = "unread-full-list";
+      say(copy.notRead(dropped.join(" ")));
+      done("needs_input");
       return memory;
     }
     const resolved = await resolvePlan(deps.db, plan, { question: input.text, pagePatientId, memory, asOf, signal });

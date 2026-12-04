@@ -58,6 +58,7 @@ export const alexaV2Copy = {
   /** A request the audited reads cannot filter on: said plainly, with what is possible, instead of answering with the nearest read. */
   cannotFilter: (attribute: string, alternative: string) => `Je ne sais pas encore filtrer ou compter selon ${attribute}. ${alternative}`,
   windowTooLong: "Je ne lis cette partie que sur un an au plus. Quelle période voulez-vous ?",
+  notRead: (words: string) => `Je n’ai pas compris « ${words} » : je ne liste pas tous les patients à la place. Pouvez-vous le redire autrement ?`,
   /** What the words were linked to in the cabinet's records, so the doctor can check it. */
   linked: (labels: readonly string[]) => `Je cherche : ${labels.join(" ou ")}.`,
   /** Two closest readings, once per turn. */

@@ -212,7 +212,7 @@ export function documentKindIn(t: string) {
 function subjectOf(t: string, question: string, label: RouteLabel, state: SlotState): Plan["subject"] {
   const ordinal = state.listSize ? ordinalOf(t) : null;
   if (ordinal !== null) return { ref: "listItem", ordinal };
-  if (/\bparmi (?:eux|elles|ceux|celles|ces)\b|\bd'entre (?:eux|elles)\b|\bceux[- ]la\b|\bde (?:cette|la) liste\b/u.test(t)) return { ref: "list" };
+  if (/\bparmi (?:eux|elles|ceux|celles|ces)\b|\bd'entre (?:eux|elles)\b|\bceux[- ]la\b|\bde (?:cette|la) liste\b|\bde ces (?:patient\w*|personnes?|filles?|garcons?|hommes?|femmes?|dames?)\b/u.test(t)) return { ref: "list" };
   if (!TAKES_SUBJECT.has(label)) return { ref: "none" };
   const name = nameIn(question);
   if (name) return { ref: "named", name };
@@ -282,6 +282,12 @@ export const unreadOf = (question: string, asOf: string): string[] => unreadWord
 /** The money view the words ask for; « overview » when they name none. */
 export const financeModeIn = (t: string) => /repartition|composition|categor/u.test(t) ? "composition" as const : /\bcharges?\b|\bdepenses?\b|\bloyer\b|\bfrais\b/u.test(t) ? "charges" as const
         : /evolution|tendance/u.test(t) ? "evolution" as const : /calendrier/u.test(t) ? "calendar" as const : /surveiller|attention/u.test(t) ? "attention" as const : "overview" as const;
+
+/** A patient list with no condition at all, when words were not read, would answer « everyone » to a narrower question. */
+export function unreadByFullList(plan: Plan, question: string, state: SlotState, asOf: string): readonly string[] {
+  if (plan.intent !== "patients" || plan.subject.ref !== "none" || plan.filters?.length || plan.anyOf?.length || plan.query || plan.phone) return [];
+  return planFor("patients", question, state, asOf).unread;
+}
 
 export function planFor(label: RouteLabel, question: string, state: SlotState, asOf: string): Slots {
   const t = fold(question);
