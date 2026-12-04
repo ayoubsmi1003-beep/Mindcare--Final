@@ -23,6 +23,9 @@ describe("alexa v2 follow-ups", () => {
     const r = await ask("seulement ceux de plus de soixante ans", patients);
     expect(r?.plan.filters).toEqual(expect.arrayContaining([{ field: "sex", op: "eq", value: "F" }, { field: "age", op: "gt", value: 60 }]));
   });
+  it("does not count a spaced question mark as a word", async () => {
+    expect((await ask("et pour les guichets zorblax, plutôt les confirmés ?", agenda))?.plan).toMatchObject({ status: ["confirmed"] });
+  });
   it("changes the status", async () => {
     expect((await ask("plutôt les confirmés", agenda))?.plan).toMatchObject({ status: ["confirmed"], period: "demain" });
   });

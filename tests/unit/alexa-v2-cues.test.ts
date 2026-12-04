@@ -1,4 +1,4 @@
-import { asksChangeIn, numbersLeftOut, documentKindIn, financeModeIn, planFor, unreadByFullList } from "@/server/alexa/v2/slots";
+import { asksAboutTheLast, asksChangeIn, numbersLeftOut, documentKindIn, financeModeIn, planFor, unreadByFullList } from "@/server/alexa/v2/slots";
 import { describe, expect, it } from "vitest";
 import { cuedPlan } from "@/server/alexa/v2/cues";
 
@@ -62,5 +62,15 @@ describe("alexa v2 what a data match must not swallow", () => {
   it("keeps a number nobody read", () => {
     expect(numbersLeftOut(["dessus", "20", "000"], ["solde impayé"])).toEqual(["20", "000"]);
     expect(numbersLeftOut(["zorblax", "60"], ["pas vus depuis 60 jours"])).toEqual([]);
+  });
+});
+
+describe("alexa v2 the general model never answers about the last record", () => {
+  const general = { intent: "general", subject: { ref: "none" } } as const;
+  const documents = { intent: "documents", subject: { ref: "none" } } as const;
+  it("holds back a short pointing question after a record answer", () => {
+    expect(asksAboutTheLast(general, documents, "ce guichet, c'est pour qui ?")).toBe(true);
+    expect(asksAboutTheLast(general, null, "ce guichet, c'est pour qui ?")).toBe(false);
+    expect(asksAboutTheLast(general, documents, "merci guichet")).toBe(false);
   });
 });

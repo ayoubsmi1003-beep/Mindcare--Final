@@ -70,6 +70,10 @@ describe("alexa v2 conditions written by the model", () => {
     expect(groundedModelFilters([over], "les patients de plus de soixante ans")).toBe(true);
     expect(groundedModelFilters([over], "les patients âgés")).toBe(false);
   });
+  it("reads eighteen in « mineurs » and nothing else", () => {
+    expect(groundedModelFilters([{ field: "age", op: "lt", value: 18 }], "mes mineurs zorblax")).toBe(true);
+    expect(groundedModelFilters([{ field: "age", op: "lt", value: 25 }], "mes mineurs zorblax")).toBe(false);
+  });
   it("refuses money and clinical conditions the question does not mention", () => {
     expect(groundedModelFilters([{ field: "outstanding_balance", op: "gt", value: 0 }], "la liste des patients de l'agenda")).toBe(false);
     expect(groundedModelFilters([{ field: "outstanding_balance", op: "gt", value: 0 }], "les patients qui ont un impayé")).toBe(true);

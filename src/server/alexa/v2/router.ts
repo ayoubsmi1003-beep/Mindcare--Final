@@ -118,7 +118,8 @@ const CONNECTOR = /^(?:et|mais|puis|alors|pareil|meme chose|seulement|juste|uniq
 
 /** « et demain ? », « seulement les femmes », « juste le nombre »: the previous question with only what is newly said. */
 function followUp(question: string, state: SlotState, last: Plan, asOf: string): Plan | null {
-  const t = fold(question), words = t.split(" ").length;
+  // French puts a space before « ? »: a lone mark is not a word.
+  const t = fold(question), words = t.split(" ").filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
   // In a book conversation, what does not start a subject of its own adds an aspect to the topic (« et chez l'adolescent, que préconise-t-il ? », « et on le garde combien de temps ? »):
   // a pronoun there refers to the topic, not to a patient. A new drug, a domain of the practice or a patient name starts something else.
   if (last.intent === "book") {

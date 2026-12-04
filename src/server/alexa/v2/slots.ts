@@ -297,6 +297,11 @@ export const asksChangeIn = (question: string) =>
 export const numbersLeftOut = (unread: readonly string[], labels: readonly string[]) =>
   unread.filter((w) => /\d/u.test(w) && !fold(labels.join(" ")).includes(w));
 
+/** « C'est pour qui ? » after a record answer is about that record: the general chat model, which knows none of it, would invent. */
+export const asksAboutTheLast = (plan: Plan, last: Plan | null | undefined, question: string) =>
+  plan.intent === "general" && !!last && /^(?:patients|patient|agenda|consultations|documents|finance)$/u.test(last.intent)
+  && fold(question).split(" ").length <= 8 && /\b(?:qui|quand|combien|lequel|laquelle|date|il|elle|ils|elles|eux|celui|celle)\b/u.test(fold(question));
+
 export function planFor(label: RouteLabel, question: string, state: SlotState, asOf: string): Slots {
   const t = fold(question);
   const subject = subjectOf(t, question, label, state);

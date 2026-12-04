@@ -27,7 +27,7 @@ import { naturalLead } from "./phrase";
 import { planQuestion, type PlannerInfer } from "./planner";
 import { routePlan, type Embed } from "./router";
 import { resolvePlan, type Memory } from "./resolve";
-import { planFor, patientSection, notesSection, phoneLookupPlan, documentKindIn, financeModeIn, unreadByFullList, asksChangeIn, numbersLeftOut, fold } from "./slots";
+import { planFor, patientSection, notesSection, phoneLookupPlan, documentKindIn, financeModeIn, unreadByFullList, asksAboutTheLast, asksChangeIn, numbersLeftOut, fold } from "./slots";
 import { validatePlan } from "./validate";
 import type { Plan } from "@/shared/alexa/v2/plan";
 
@@ -221,6 +221,12 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
     if (dropped.length) {
       trace["verdict"] = "unread-full-list";
       say(copy.notRead(dropped.join(" ")));
+      done("needs_input");
+      return memory;
+    }
+    if (asksAboutTheLast(plan, memory.lastPlan, input.text)) {
+      trace["verdict"] = "general-after-data";
+      say(copy.rephrase);
       done("needs_input");
       return memory;
     }

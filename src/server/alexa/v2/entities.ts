@@ -31,6 +31,8 @@ export function groundedModelFilters(filters: readonly Condition[], text: string
   const said = fold(text);
   return filters.every((c) => {
     if (ADMINISTRATIVE.has(c.field)) return true;
+    // « Mineurs » and « majeurs » say eighteen.
+    if (c.field === "age" && c.value === 18 && /\b(?:mineure?s?|majeure?s?)\b/u.test(said)) return true;
     if (typeof c.value === "number" && ["age", "completed_consultations", "no_completed_days", "no_completed_months"].includes(c.field)) {
       const words: Record<number, string> = { 1: "un", 2: "deux", 3: "trois", 4: "quatre", 5: "cinq", 6: "six", 12: "douze", 18: "dix-huit", 30: "trente", 60: "soixante" };
       return new RegExp(`(?:^|[^0-9])${c.value}(?:[^0-9]|$)`, "u").test(said) || (words[c.value] ? said.includes(words[c.value]!) : false);
