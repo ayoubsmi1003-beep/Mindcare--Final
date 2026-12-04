@@ -69,7 +69,7 @@ const UNITES_INVARIANTES: ReadonlySet<string> = new Set([
 const MAX_REQUETES_BILINGUES = 6;
 
 /** Version de la table de terminologie — à changer à chaque évolution. */
-export const VERSION_TERMINOLOGIE = "fr-en-clinique-v3" as const;
+export const VERSION_TERMINOLOGIE = "fr-en-clinique-v4" as const;
 
 /**
  * Interrupteur global. `false` = aucune expansion, exactement le comportement
@@ -156,7 +156,7 @@ export const CORRESPONDANCES: readonly CorrespondanceTerminologie[] = [
   {
     id: "posologie-generique",
     // "dosage" stays English only: in French it is also a blood level ("dosage du lithium").
-    fr: ["posologie"],
+    fr: ["posologie", "dose de depart", "dose initiale", "dose de debut", "a quelle dose", "demarre a combien", "demarrer a combien", "commence a combien", "commencer a combien"],
     en: ["dose", "dosage"],
     rubriques: ["Dosing Tips", "How to Dose", "Usual Dosage Range", "Dosage Forms"],
     origine: "livre",
@@ -340,7 +340,8 @@ export const CORRESPONDANCES: readonly CorrespondanceTerminologie[] = [
     id: "personnes-agees",
     fr: ["personnes agees", "sujet age", "chez le sujet age", "personne agee"],
     en: ["elderly", "in the elderly", "geriatric"],
-    rubriques: ["Elderly"],
+    // Some monographs lost the « Elderly » heading at extraction: their text sits under the parent heading.
+    rubriques: ["Elderly", "Special Populations"],
     origine: "livre",
     note: "rubrique « Elderly »",
   },

@@ -26,6 +26,7 @@ Module._resolveFilename = function (demande, ...reste) {
 };
 const charger = (fichier) => import(pathToFileURL(path.join(sortie, fichier)).href);
 const { readKnowledge } = await charger("server/alexa/knowledge-adapter.js");
+const { planKnowledgeQuery } = await charger("server/alexa/knowledge-query.js");
 const { recetteSecondaireGelee } = await charger("server/knowledge/embeddings-secondaires.js");
 const recette = recetteSecondaireGelee("e5-base");
 
@@ -84,6 +85,13 @@ for (const tour of liste.filter((t) => t.expect?.type === "book")) {
   vus = [];
   const reponse = await readKnowledge(client, question, undefined, deps);
   const lignes = new Map(vus.flatMap((v) => v.data).map((l) => [l.chunk_id, l]));
+  // --voir <id>: what was asked of the gates and which sections and pages came back, for one turn.
+  if (option("--voir") === tour.id) {
+    console.log(question, "\n", planKnowledgeQuery(question)?.queries, "\nexpected", tour.expect.book);
+    const montrer = (l) => `${bonne(l, tour.expect.book) ? "** " : "   "}${String(l.source_titre).slice(0, 12)} | ${l.section} | p.${[...String(l.texte).matchAll(/\[[a-z0-9-]+ p\.(\d+)[|\]]/g)].map((m) => m[1]).join(",")}`;
+    for (const v of vus) console.log(v.nom, "\n" + v.data.slice(0, 8).map(montrer).join("\n"));
+    console.log("final\n" + reponse.preuves.map((p) => montrer(lignes.get(p.chunkId ?? p.chunk_id))).join("\n"));
+  }
   const final = reponse.preuves.map((p) => lignes.get(p.chunkId ?? p.chunk_id)).filter(Boolean);
   const par = (porte) => vus.filter((v) => v.nom.includes(porte)).map((v) => rang(v.data, tour.expect.book)).filter(Boolean).sort((a, b) => a - b)[0] ?? null;
   resultats.push({
