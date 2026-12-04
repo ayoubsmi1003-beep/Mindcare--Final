@@ -67,7 +67,7 @@ export const LISTS = {
   consultations: practice("query_alexa_records", "consultations", { period: "optional", subject: "either", limits: "one status" }),
   documents: practice("query_alexa_records", "issued and draft documents", { period: "optional", subject: "either", limits: "one status; kind and text filters; prescriptions are PRESCRIPTIONS" }),
   payments: practice("query_alexa_records", "payment rows and totals", { period: "optional", subject: "either", limits: "one status" }),
-  finance: practice("get_finance_overview", "practice finance views", { period: "optional", limits: `views ${cabinetFinanceModes.join(", ")}; window ≤ 366 days; current month by default` }),
+  finance: practice("get_finance_overview", "practice finance views", { period: "optional", limits: `views ${cabinetFinanceModes.join(", ")}; window ≤ 366 days; current month by default; « charges » answered by the overview composition (prorated)` }),
   book: practice(null, "three passages as written, with book and page", { subject: "practice" }),
   action: practice(null, "a proposal the doctor confirms", { subject: "either" }),
   navigate: practice(null, "opens a screen", { subject: "either" }),

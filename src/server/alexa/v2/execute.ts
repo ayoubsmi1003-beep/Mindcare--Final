@@ -158,6 +158,8 @@ async function prescriptions(plan: Plan, c: ExecuteContext): Promise<Execution> 
 
 async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
   if (asksPrescriptions(plan, c.input.text)) return prescriptions(plan, c);
+  // « Consultations non payées » has two meanings: a payment waiting, or no amount recorded at all.
+  if (plan.intent === "finance" && !plan.unpriced && /\bconsultations?\b.{0,30}\b(?:non|pas) (?:ete )?(?:payee?s?|reglee?s?)\b/u.test(fold(c.input.text))) return ask(copy.pendingOrUnpriced);
   const domain = plan.intent as "agenda" | "consultations" | "documents" | "finance";
   const patientId = c.resolved.patientId;
   let period = c.resolved.period;
@@ -208,7 +210,10 @@ async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
   const lines = shown.map((r) => [r.label.trim(), r.at ? when(r.at) : null, labels[r.status] ?? null, r.amount !== null ? `${r.amount} DZD` : null].filter(Boolean).join(", "));
   const totals = domain === "finance" ? Object.entries(value.totals).map(([key, amount]) => `${labels[key] ?? key} : ${amount} DZD`).join(". ") : "";
   const total = shown === value.rows ? value.total : shown.length;
-  return say(total ? `${total} ${noun}${plural}.${totals ? ` ${totals}.` : ""}` : `Aucun ${noun} sur cette recherche.`, {
+  // The window of a payment depends on its state: the date used is said.
+  const state = domain === "finance" && period ? status?.[0] : undefined;
+  const axis = state === "collected" || state === "pending" ? ` (${copy.axis[state]})` : "";
+  return say(total ? `${total} ${noun}${plural}${axis}.${totals ? ` ${totals}.` : ""}` : `Aucun ${noun} sur cette recherche${axis}.`, {
     lines: plan.output === "count" ? [] : lines, empty: !total,
     sources: [querySource("query_alexa_records"), ...(patientId ? [patientSource(patientId)] : [])],
     ...(patientId ? { patientId } : { listIds: value.rows.map((r) => r.patientId ?? ""), listComplete: value.rows.length === value.total }),
@@ -334,7 +339,9 @@ async function finance(plan: Plan, c: ExecuteContext): Promise<Execution> {
   const month: Period = { from: `${today.slice(0, 7)}-01T00:00:00+01:00`, to: `${ajouterJours(today, 1)}T00:00:00+01:00` };
   const windows = [c.resolved.period ?? month, ...(c.resolved.compare ? [c.resolved.compare] : [])];
   if (windows.some((w) => Date.parse(w.to) - Date.parse(w.from) > 366 * 86400000)) return ask(copy.windowTooLong);
-  const read = (period: Period) => readFinanceView("v2", plan.finance ?? "overview", period.from, period.to, 0, (name, args, signal) => rpc(name, args, signal), c.signal);
+  // One charge rule everywhere (WP-B3e): the finance overview prorates recurring charges, the charge list does not.
+  const mode = plan.finance === "charges" ? "composition" : plan.finance ?? "overview";
+  const read = (period: Period) => readFinanceView("v2", mode, period.from, period.to, 0, (name, args, signal) => rpc(name, args, signal), c.signal);
   const main = await read(windows[0]!), other = windows[1] ? await read(windows[1]) : null;
   return say(main.text, { lines: other ? [other.text] : [], sources: [...main.evidence, ...(other?.evidence ?? [])] });
 }

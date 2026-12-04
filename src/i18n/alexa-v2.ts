@@ -17,6 +17,8 @@ export const alexaV2Copy = {
   lastPrescription: (date: string) => `La dernière ordonnance date du ${date}.`,
   noPrescription: "Aucune ordonnance enregistrée sur cette recherche.",
   prescriptionLine: (date: string, lines: number | null, number: string | null) => [date, number, lines === null ? null : `${lines} ligne${lines > 1 ? "s" : ""}`].filter(Boolean).join(", "),
+  pendingOrUnpriced: "Voulez-vous les paiements en attente, ou les consultations sans montant saisi ?",
+  axis: { collected: "selon la date d'encaissement", pending: "selon la date de saisie du paiement" },
   noPhoneMatch: "Aucun dossier du cabinet ne correspond à ce numéro.",
   emptyRecord: "Rien n’est encore enregistré dans ce dossier.",
   noMore: "Je vous ai tout dit.",
