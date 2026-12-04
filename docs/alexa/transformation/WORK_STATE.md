@@ -168,6 +168,18 @@ Charges are answered by the overview composition (prorated), so one total per pe
 longer read by v2. A payment window says which date it used. « Consultations non payées » asks pending or unpriced.
 72 focused tests and the application type check pass. Acceptance not met (no finance rerun).
 
+## Run `b3-modele` (2026-12-04) — same 30 turns, test copy with Qwen3-4B
+| Run, same 30 ids | correct | wrong patient | invented |
+|---|---|---|---|
+| `b3-acceptance` (invalid, no model) | 7 without safety flag (12 correct) | 1 | 5 |
+| **`b3-modele`** | **22/30 (73.3 %, 95 % 55.6–85.8)** | 1 | 0 |
+| r7 (older clone) | 13/30 | 2 | — |
+| r3c-v1m (v1 + classifier, older clone) | 17/30 | 0 | — |
+Six families only: says nothing about the 342. Remaining: 2 fuzzy/garbled names (C2), 3 phone lookups and 3 next-appointment
+turns lost to router/model doubt (fixed after the run, cd1cfa5d: deterministic cues; one phone wording uses spoken number
+words and stays open). Unsure turns took 34–361 s on this i3 while tests ran beside it.
+The harness runs with `node --env-file=E:MindCarealexa-v8-final.env`; the owner authorised it on 2026-12-04.
+
 ## Environment (observed 2026-12-03)
 - Dev PC: i3-4150, 2 cores / 4 threads, 7.9 GB, Intel HD 4400, no usable NVIDIA GPU.
 - Doctor PC: i7 5th gen, 16 GB (owner). Core count and headroom **unmeasured**.
