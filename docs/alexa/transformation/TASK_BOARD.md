@@ -42,8 +42,8 @@ Specs: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | C3 | waiting | ◆ Calibrate thresholds on the written-name suite | C2 | — | — |
 | C4 | waiting: owner | Medication lexicon, mention parser, five operations | A0 | — | — |
 | C5 | waiting | Confusion-pair suite and ask policy | C4 | — | — |
-| D1 | waiting | Dialogue acts, referents, slot operations | B1, B2 | — | — |
-| D2 | waiting | State model and property tests | D1 | — | — |
+| D1 | doing: referents done (D1a); acts and slot table open | Dialogue acts, referents, slot operations | B1, B2 | this session | 28ff7fd0 |
+| D2 | doing: referent invariants only | State model and property tests | D1 | this session | 28ff7fd0 |
 | D3 | waiting | One-slot repair and short commands | D1 | — | — |
 | D4 | waiting | Clause split and multi-intent | B2 | — | — |
 | D5 | waiting | Recalibrate router; capability cards; arbiter on disagreement | B2 | — | — |
