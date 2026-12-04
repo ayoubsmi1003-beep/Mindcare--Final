@@ -203,6 +203,12 @@ export function nameIn(question: string): string | undefined {
   return [...runs].sort((a, b) => b.words.length - a.words.length)[0]?.words.join(" ");
 }
 
+/** The kind of document the words name, and no other: « certificats » or « documents » alone name none. */
+export function documentKindIn(t: string) {
+  return /ordonnances?|prescriptions?/u.test(t) ? "ordonnance" as const : /bonne sante/u.test(t) ? "bonne_sante_mentale" as const
+    : /suivi medical/u.test(t) ? "suivi_medical" as const : /certificats? medic/u.test(t) ? "certificat_medical" as const : /justificat\w*/u.test(t) ? "justification" as const : undefined;
+}
+
 function subjectOf(t: string, question: string, label: RouteLabel, state: SlotState): Plan["subject"] {
   const ordinal = state.listSize ? ordinalOf(t) : null;
   if (ordinal !== null) return { ref: "listItem", ordinal };
@@ -316,8 +322,7 @@ export function planFor(label: RouteLabel, question: string, state: SlotState, a
       return done({ ...base, intent: "consultations", output, ...(found.length ? { status: found.slice(0, 1) } : {}) });
     }
     case "documents": {
-      const kind = /ordonnances?|prescriptions?/u.test(t) ? "ordonnance" as const : /bonne sante/u.test(t) ? "bonne_sante_mentale" as const
-        : /suivi medical/u.test(t) ? "suivi_medical" as const : /certificats? medic/u.test(t) ? "certificat_medical" as const : /justificat\w*/u.test(t) ? "justification" as const : undefined;
+      const kind = documentKindIn(t);
       const found = status([[/\bbrouillons?\b/u, "draft"], [/\bannule[es]?\b/u, "voided"], [/\bemis(?:es)?\b|\bdelivre[es]?\b/u, "issued"]]);
       return done({ ...base, intent: "documents", output, ...(kind ? { kind } : {}), ...(found.length ? { status: found.slice(0, 1) } : {}) });
     }

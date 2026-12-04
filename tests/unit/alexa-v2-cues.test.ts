@@ -1,3 +1,4 @@
+import { documentKindIn } from "@/server/alexa/v2/slots";
 import { describe, expect, it } from "vitest";
 import { cuedPlan } from "@/server/alexa/v2/cues";
 
@@ -17,5 +18,12 @@ describe("alexa v2 cues", () => {
   it("leaves changes and other questions alone", () => {
     expect(cuedPlan("déplace son prochain rendez-vous à jeudi", undefined, page)).toBeNull();
     expect(cuedPlan("qui vient demain", undefined, none)).toBeNull();
+  });
+});
+
+describe("a kind of document is named by the words or not at all", () => {
+  it("keeps every document when none is named", () => {
+    expect(documentKindIn("tous les certificats et le reste des papiers")).toBeUndefined();
+    expect(documentKindIn("les justificatifs remis")).toBe("justification");
   });
 });

@@ -27,7 +27,7 @@ import { naturalLead } from "./phrase";
 import { planQuestion, type PlannerInfer } from "./planner";
 import { routePlan, type Embed } from "./router";
 import { resolvePlan, type Memory } from "./resolve";
-import { planFor, patientSection, notesSection, phoneLookupPlan } from "./slots";
+import { planFor, patientSection, notesSection, phoneLookupPlan, documentKindIn, fold } from "./slots";
 import { validatePlan } from "./validate";
 import type { Plan } from "@/shared/alexa/v2/plan";
 
@@ -170,7 +170,9 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
       plan = await planQuestion(input.text, state, signal, deps.infer).catch((error: unknown) => { if (signal.aborted) throw error; return null; });
       const modelPlan = plan;
       // The model says WHAT is asked (conditions, status, period, answer kind); WHO it is about stays what the classifier and the name linker found: the model never chooses a patient.
-      const mine = modelPlan && routed && routed.plan.intent === modelPlan.intent && !modelPlan.anyOf?.length ? { ...modelPlan, subject: routed.plan.subject, period: routed.plan.period, compare: routed.plan.compare } : null;
+      const mine = modelPlan && routed && routed.plan.intent === modelPlan.intent && !modelPlan.anyOf?.length ? { ...modelPlan, subject: routed.plan.subject, period: routed.plan.period, compare: routed.plan.compare,
+        // Nor which kind of document: a kind nobody said would hide every other one.
+        kind: modelPlan.kind && documentKindIn(fold(input.text)) } : null;
       const agrees = !!mine && groundedModelFilters(mine.filters ?? [], input.text);
       trace["model"] = modelPlan ? { intent: modelPlan.intent, agrees, status: modelPlan.status } : null;
       if (mine && agrees) plan = mine;
