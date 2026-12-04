@@ -54,5 +54,6 @@ Found 2026-12-03 (WP-A1): `pnpm typecheck` fails in `tests/unit/alexa-v2-blind.t
 `contrat-workspace` charge tests (date) — from `../v2/PROGRESS.md`, baseline of 2026-11-30.
 
 ## 9. Next action
-**WP-B3c2 — reverse phone lookup over the audited matcher** (ready; B3c1 done). B3b, B3d, B3e, B1b and H1 are ready too.
-B1a done; B2c partly done; A3, B3a and B3c1 wait for a real run on a packaged v2 build — the owner has allowed packaging.
+**Packaged v2 build + acceptance runs** (owner allowed packaging): `pnpm build:desktop`, then `scripts/verifier-paquet.mjs`,
+`scripts/alexa-v2/serveur-paquet.mjs --preparer` and bounded dev runs for A3, B3a, B3c1, B3c2. Then **WP-B3b** (note content and
+sections). B3d, B3e, B1b and H1 are ready too. B1a done; B2c partly done.

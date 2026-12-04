@@ -101,6 +101,24 @@ Application type check passes. ESLint reports only pre-existing findings in `eng
 **Acceptance not met yet:** the dev field cluster has not been rerun (needs a packaged v2 build). Follow-up forms (« et son téléphone ? »,
 « le Mohamed parmi eux, quel âge ? ») belong to D1/D3, not here.
 
+## WP-B3c2 (7a35c0ff) — reverse phone lookup over the audited matcher
+A number written in the question (« Qui est au 0550 12 34 56 ? », « J'ai un appel manqué du 0667 45 83 34, c'est qui ? »)
+is now a patient search on the cabinet's own `app.comm_matcher_patient(text)` (mig 116, reused with the owner's agreement),
+not a refusal and not a record field: `plan.phone` is additive and optional, `phoneIn` requires 9+ digits (a date or a record
+number is not a phone), `phoneLookupPlan` turns a nameless number into `patients` + `phone`, and the executor calls the gate
+and says « N dossiers correspondent à ce numéro » with the `libelle` lines. A number written *with* a name stays a patient
+read, so « le 0550… est à Aicha ? » is unchanged.
+Evidence: 1 208 v2 tests pass (5 skipped) across 63 passed files / 3 skipped; `npx tsc --noEmit` clean; ESLint reports only the
+pre-existing findings (`engine.ts:138`, `alexa-v2.ts:32`, double casts in `alexa-v2-registry.test.ts`). The plan snapshot gained
+the `phone` key (+4 lines).
+Security review (source reading, not a live DB run): the function is `SECURITY DEFINER`, `search_path = app, audit, pg_catalog`,
+scoped by `app.current_cabinet()`, `LIMIT 10`, granted only to `authenticated` and absent from `PUBLIC`; it writes nothing. The
+executor validates the answer with `phoneCandidates` (uuid ids, ≤10, no extra keys) and never repeats the number; `shape()` masks
+`plan.phone` and `gateSpec` masks `p_telephone` as `[text]`. No auto-linking: `comm_lier_patient` is not called.
+Limits: a number spelled in words (`pat-tel-inverse-5`) is not read; only the 9 last digits match (the gate's own rule, so
+`+213 5…` and `0 5…` are equivalent); 10 candidates at most, and « one of them » follow-ups are not yet a list action.
+**Acceptance not met yet:** the dev phone cluster has not been rerun (needs a packaged v2 build).
+
 ## Environment (observed 2026-12-03)
 - Dev PC: i3-4150, 2 cores / 4 threads, 7.9 GB, Intel HD 4400, no usable NVIDIA GPU.
 - Doctor PC: i7 5th gen, 16 GB (owner). Core count and headroom **unmeasured**.
