@@ -27,7 +27,7 @@ FAILED on error (one retry on 40001/40P01 only) · ambiguity policy · output (s
 | Consult | administrative fields (phone, secondary phone, address, birth date, age, sex, marital status, ID card, record number, emergency contact) | `get_patient` (020) | R (B3c1) | patient | the field named in the words is read; absent said « non renseigné » |
 | Next | who is behind a written phone number | `comm_matcher_patient` (116) | R (B3c2, oracle not run) | — | 10 candidates at most, never one answer; the doctor links; spoken digit forms not read |
 | Consult | previous consultations, last visit | `query_alexa_records`, `list_patient_timeline` (078), `get_consultation` (026) | G | patient | ordinal |
-| History | note content and sections | `query_alexa_note_sections` (162) | G (missing in v2) | consultation | — |
+| History | note content and sections | `query_alexa_note_sections` (162) | R (B3b) | patient, period, consultation | 5 fields a page, 1 200 characters a field; NOT_RECORDED said; no free-text search yet |
 | History | diagnoses as documented | clinical context | R | patient | never inferred |
 | Medication | current treatment, history | `list_patient_medication_timeline` (211) | R | patient | "actuel" vs "la dernière fois" |
 | Medication | past prescriptions (not documents) | to identify | G/N | patient | UNSUPPORTED if none |

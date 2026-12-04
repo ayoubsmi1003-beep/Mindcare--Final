@@ -119,6 +119,27 @@ Limits: a number spelled in words (`pat-tel-inverse-5`) is not read; only the 9 
 `+213 5…` and `0 5…` are equivalent); 10 candidates at most, and « one of them » follow-ups are not yet a list action.
 **Acceptance not met yet:** the dev phone cluster has not been rerun (needs a packaged v2 build).
 
+## WP-B3b (ecaaf097) — note content read from the audited note pages
+The v2 `notes` section no longer goes through the clinical-context summary: it calls `app.query_alexa_note_sections`
+(mig 162) through the gate reader and renders the page with the existing `note-pages.ts` reader (status, version,
+amendments, structured focus/measures). `notesSection` + `noteAreaIn` in `v2/slots.ts` read from the words which part of
+the note is asked (subjectif, objectif, évaluation, conduite à tenir, amendement; weak words need a note/consultation word)
+and turn a summary/history question into a note read when it asks for note content. A period becomes the gate's window; the
+consultation on screen is used only when the question says « cette consultation / cette note ».
+Evidence: 1 212 v2 tests pass (5 skipped) across 63 passed files / 3 skipped; `npx tsc --noEmit` clean; ESLint reports only the
+pre-existing `engine.ts:138` finding. The registry names `query_alexa_note_sections` as the first gate of `notes`, and the
+registry test proves the executor agrees with it.
+Limits: no free-text search inside notes yet (the gate's `query` is not filled); 5 fields a page and 1 200 characters a field;
+the whole page is said in one answer (no « la suite » continuation from v2 yet).
+**Acceptance not met yet:** the note cluster has not been rerun (needs a packaged v2 build).
+
+## Packaging (2026-12-04, owner-authorized)
+`pnpm build:desktop` needs the model cache, absent from worktrees: `.cache/alexa/minicpm` was linked by junction to the parent
+repository's cache (untracked). First attempt failed in `next/font` (transient Google Fonts response; `layout.tsx` documents the
+retry); second attempt compiled, assembled and passed the start proof, then refused with `AlexaBuildSourceChanged` because the
+B3b sources changed during the build — the packager recomputes a source hash and commit before and after, by design.
+Lesson: commit the code first, then build; do not edit sources while a package is being assembled.
+
 ## Environment (observed 2026-12-03)
 - Dev PC: i3-4150, 2 cores / 4 threads, 7.9 GB, Intel HD 4400, no usable NVIDIA GPU.
 - Doctor PC: i7 5th gen, 16 GB (owner). Core count and headroom **unmeasured**.
