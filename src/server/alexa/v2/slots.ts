@@ -279,6 +279,10 @@ function unreadWords(rest: string, periods: readonly string[], name?: string): s
 /** The words of a question that none of the readers understood, whatever the route. */
 export const unreadOf = (question: string, asOf: string): string[] => unreadWords(fold(question), findPeriods(question, asOf), nameIn(question));
 
+/** The money view the words ask for; « overview » when they name none. */
+export const financeModeIn = (t: string) => /repartition|composition|categor/u.test(t) ? "composition" as const : /\bcharges?\b|\bdepenses?\b|\bloyer\b|\bfrais\b/u.test(t) ? "charges" as const
+        : /evolution|tendance/u.test(t) ? "evolution" as const : /calendrier/u.test(t) ? "calendar" as const : /surveiller|attention/u.test(t) ? "attention" as const : "overview" as const;
+
 export function planFor(label: RouteLabel, question: string, state: SlotState, asOf: string): Slots {
   const t = fold(question);
   const subject = subjectOf(t, question, label, state);
@@ -340,8 +344,7 @@ export function planFor(label: RouteLabel, question: string, state: SlotState, a
       }, unreadWords(phone ? rest.replace(PHONE_RUN, " ") : rest, periods, subject.name));
     }
     case "finance": {
-      const mode = /repartition|composition|categor/u.test(t) ? "composition" as const : /\bcharges?\b|\bdepenses?\b|\bloyer\b|\bfrais\b/u.test(t) ? "charges" as const
-        : /evolution|tendance/u.test(t) ? "evolution" as const : /calendrier/u.test(t) ? "calendar" as const : /surveiller|attention/u.test(t) ? "attention" as const : "overview" as const;
+      const mode = financeModeIn(t);
       const sum = /\btotal\b|\bmontants?\b|\bsomme\b|\bchiffre d'affaires\b|\brecettes?\b|\bencaisse\w*|\bcombien\b.*\b(?:gagne|rentre|touche|fait)\b/u.test(t);
       return done({ ...base, intent: "finance", finance: mode, ...(sum ? { output: "totals" as const } : {}) });
     }

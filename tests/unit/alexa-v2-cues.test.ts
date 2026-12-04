@@ -1,4 +1,4 @@
-import { documentKindIn } from "@/server/alexa/v2/slots";
+import { documentKindIn, financeModeIn } from "@/server/alexa/v2/slots";
 import { describe, expect, it } from "vitest";
 import { cuedPlan } from "@/server/alexa/v2/cues";
 
@@ -25,5 +25,12 @@ describe("a kind of document is named by the words or not at all", () => {
   it("keeps every document when none is named", () => {
     expect(documentKindIn("tous les certificats et le reste des papiers")).toBeUndefined();
     expect(documentKindIn("les justificatifs remis")).toBe("justification");
+  });
+});
+
+describe("alexa v2 money view", () => {
+  it("is only what the words name", () => {
+    expect(financeModeIn("quel montant au guichet")).toBe("overview");
+    expect(financeModeIn("le loyer et les frais du guichet")).toBe("charges");
   });
 });
