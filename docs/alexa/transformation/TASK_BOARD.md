@@ -45,7 +45,7 @@ Specs: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | D1 | doing: referents done (D1a); acts and slot table open | Dialogue acts, referents, slot operations | B1, B2 | this session | 28ff7fd0 |
 | D2 | doing: referent invariants only | State model and property tests | D1 | this session | 28ff7fd0 |
 | D3 | doing: short commands done (D3a); one-slot repair open | One-slot repair and short commands | D1 | this session | 8fd6709a |
-| D4 | waiting | Clause split and multi-intent | B2 | — | — |
+| D4 | done | Clause split and multi-intent | B2 | this session | 5140cd4d |
 | D5 | waiting | Recalibrate router; capability cards; arbiter on disagreement | B2 | — | — |
 | E1 | waiting | ◆ Chunk lengths and retrieval baseline | A3 | — | — |
 | E2 | waiting | Query normaliser, evidence windows, window page, tables | E1 | — | — |
