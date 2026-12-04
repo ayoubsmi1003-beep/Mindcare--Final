@@ -35,7 +35,8 @@ Specs: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | B3d | doing: acceptance run pending | Documents versus prescriptions | B2 | code committed | f5fc3bcc |
 | B3e | doing: acceptance run pending | Finance axes and one charge rule | B2, B1 | code committed | e4ab49d9 |
 | B3f | done | Settle the « unsigned » definition | B2 | this session | d958ddbf |
-| B4 | waiting | Verifier, response planner, filter read-back | B2 | — | — |
+| B4a | done | Say the counted period; explain what was understood | B2 | this session | 640955f9 |
+| B4b | ready | Outcome type, answer verifier, spoken/screen planner | B4a | — | — |
 | C1 | waiting: owner | Audited name lexicon gate | A0 | — | — |
 | C2 | waiting | Multi-key index, identity vs context scores | C1 | — | — |
 | C3 | waiting | ◆ Calibrate thresholds on the written-name suite | C2 | — | — |

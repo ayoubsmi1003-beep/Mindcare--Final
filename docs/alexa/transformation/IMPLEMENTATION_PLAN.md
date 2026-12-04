@@ -450,6 +450,9 @@ Additional features (class and acceptance) are folded into: short commands D3 ·
 16. **Handoff:** update TASK_BOARD (status, hash), WORK_STATE (evidence), AGENT_HANDOFF (next package)
 
 ### WP-B4
+**Split on 2026-12-04.**
+- **B4a** (done): counts and totals say their period in the doctor's words; « pourquoi cette réponse ? » says what was understood.
+- **B4b**: Outcome type (moved from B2b), verifier for ids/figures/page, spoken-versus-screen planner, per-Outcome phrasing.
 1. **ID:** B4
 2. **Objective:** Verifier, response planner, filter read-back
 3. **Root cause:** RC1, RC11
