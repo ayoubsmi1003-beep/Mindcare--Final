@@ -1,4 +1,4 @@
-import { asksAboutTheLast, asksChangeIn, numbersLeftOut, documentKindIn, financeModeIn, planFor, unreadByFullList } from "@/server/alexa/v2/slots";
+import { asksAboutOurPatients, asksAboutTheLast, asksChangeIn, numbersLeftOut, documentKindIn, financeModeIn, planFor, unreadByFullList } from "@/server/alexa/v2/slots";
 import { describe, expect, it } from "vitest";
 import { cuedPlan } from "@/server/alexa/v2/cues";
 
@@ -73,4 +73,9 @@ describe("alexa v2 the general model never answers about the last record", () =>
     expect(asksAboutTheLast(general, null, "ce guichet, c'est pour qui ?")).toBe(false);
     expect(asksAboutTheLast(general, documents, "merci guichet")).toBe(false);
   });
+});
+
+describe("alexa v2 questions about our own patients", () => {
+  it.each(["quels patients zorblax sont sous guichet", "mes bipolaires du guichet", "parmi eux, qui", "dans la base, des zorblax", "le guichet retenu pour M. Zorblax"])("%s is ours", (q) => { expect(asksAboutOurPatients(q)).toBe(true); });
+  it.each(["quelle dose chez les patients âgés", "que surveiller chez un patient sous zorblax", "critères du trouble zorblax"])("%s is not", (q) => { expect(asksAboutOurPatients(q)).toBe(false); });
 });

@@ -302,6 +302,14 @@ export const asksAboutTheLast = (plan: Plan, last: Plan | null | undefined, ques
   plan.intent === "general" && !!last && /^(?:patients|patient|agenda|consultations|documents|finance)$/u.test(last.intent)
   && fold(question).split(" ").length <= 8 && /\b(?:qui|quand|combien|lequel|laquelle|date|il|elle|ils|elles|eux|celui|celle)\b/u.test(fold(question));
 
+/**
+ * A question about the cabinet's own people, whatever medical words it holds: its answer is in their records, never in a book.
+ * « Chez les patients âgés » and « chez un patient » are the book's patients, not ours.
+ */
+const OUR_PEOPLE = /(?<!chez (?:le |la |les |un |une |des )?)\bpatient(?:e)?s\b(?! (?:ages?|agees?))|\b(?:mes|nos) (?:episodes?|troubles?|stress|schizophren\w*|bipolaires?|depressi\w*|patient\w*)\b|\bj'(?:en )?ai\b|\bon en a\b|\bchez quelqu'un\b|\bparmi\b|\bd'entre (?:eux|elles)\b|\blesquel(?:le)?s\b|\bpas (?:re)?vus?\b|\bsans consultation\b|\bretenu(?:e)? (?:pour|chez)\b|\bqui (?:trouve-t-on|est sous|sont sous|prend)\b|\btraitements? (?:actifs?|en cours)\b|\ben cours comme traitement\b|\bsans traitement actif\b|\baucun traitement en cours?\b|\bdans la base\b|\bsertraline active\b|\bbipolaires? (?:qui|sans)\b/u;
+export const asksAboutOurPatients = (question: string) => !/\b(?:maudsley|stahl|dsm)\b/u.test(fold(question))
+  && (OUR_PEOPLE.test(fold(question)) || /\b(?:m\.|mr|mme|monsieur|madame)\s+\p{L}/u.test(fold(question)) || (nameIn(question)?.split(" ").length ?? 0) >= 2);
+
 export function planFor(label: RouteLabel, question: string, state: SlotState, asOf: string): Slots {
   const t = fold(question);
   const subject = subjectOf(t, question, label, state);

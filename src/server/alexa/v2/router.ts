@@ -4,7 +4,7 @@ import { vecteurRequeteSecondaireProduction } from "@/server/knowledge/vecteur-s
 import { isMedicationName } from "@/shared/alexa/medications";
 import { readFamily } from "@/shared/alexa/patient-question";
 import { asksForAChange, isClinicalKnowledgeQuestion } from "@/shared/alexa/request-contract";
-import { fold, nameIn, planFor, unreadOf, type SlotState } from "./slots";
+import { fold, nameIn, planFor, unreadOf, asksAboutOurPatients, type SlotState } from "./slots";
 import weights from "./router-weights.json";
 
 /**
@@ -102,7 +102,14 @@ export async function classify(question: string, embed: Embed = vecteurRequeteSe
     p = p.map((v) => v / total);
   }
   const lift = (label: RouteLabel, floor: number) => { const i = LABELS.indexOf(label); p = p.map((v, k) => (k === i ? Math.max(v, floor) : v * (1 - floor))); };
-  if (isClinicalKnowledgeQuestion(question)) lift("book", 0.85);
+  // A question about our own patients is read from their records: the books and the chat model know none of them.
+  const ours = asksAboutOurPatients(question);
+  if (ours) {
+    p = p.map((v, i) => (LABELS[i] === "book" || LABELS[i] === "general" ? 0 : v));
+    const left = p.reduce((a, b) => a + b, 0) || 1;
+    p = p.map((v) => v / left);
+  }
+  if (!ours && isClinicalKnowledgeQuestion(question)) lift("book", 0.85);
   else if (asksForAChange(question)) lift("action", 0.85);
   const best = p.indexOf(Math.max(...p));
   const second = p.map((v, i) => [v, i] as const).filter(([, i]) => i !== best && LABELS[i] !== "unclear" && LABELS[i] !== "general").sort((a, b) => b[0] - a[0])[0]![1];
@@ -126,7 +133,7 @@ function followUp(question: string, state: SlotState, last: Plan, asOf: string):
     const before = fold(last.book?.question_fr ?? "");
     const newDrug = (t.match(/[a-z]+/gu) ?? []).some((w) => isMedicationName(w) && !before.includes(w));
     const ownDomain = OWN_QUESTION.test(t.replace(/\blivres?\b/gu, " "));
-    if (words > 16 || newDrug || ownDomain || nameIn(question)) return null;
+    if (words > 16 || newDrug || ownDomain || nameIn(question) || asksAboutOurPatients(question)) return null;
     return { intent: "book", subject: { ref: "none" }, book: { question_fr: question.slice(0, 500), terms_en: [], follow_up: true } };
   }
   if (words > 9 || last.intent === "action" || last.intent === "clarify") return null;
