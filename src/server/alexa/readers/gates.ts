@@ -23,11 +23,17 @@ export function gateReader(db:Pick<DbPort,"rpc">) {
  }
  async function readPatientNames(patientIds:readonly string[],asOf:string,signal:AbortSignal):Promise<{names:Map<string,string>;complete:boolean}>{
   const ids=[...new Set(patientIds)];if(!ids.length)return {names:new Map(),complete:true};
-  const spec={mode:'list',population:'all',patientIds:ids,sort:'name',limit:ids.length,offset:0};
-  const value=patientResult.parse(await rpc('search_patients',{p_spec:JSON.stringify(spec),p_as_of:asOf},signal));
-  if(value.rows.some(row=>!ids.includes(row.id))||new Set(value.rows.map(row=>row.id)).size!==value.rows.length)throw new AgentReadError('malformed');
-  const names=new Map(value.rows.flatMap(row=>row.first_name.trim()&&row.last_name.trim()?[[row.id,`${row.first_name.trim()} ${row.last_name.trim()}`] as const]:[]));
-  return {names,complete:value.total===ids.length&&value.rows.length===ids.length&&names.size===ids.length};
+  // The gate reads at most twenty patients per call; a longer list is read page by page, never sent whole.
+  const names=new Map<string,string>();let complete=true;
+  for(let offset=0;offset<ids.length;offset+=20){
+   const chunk=ids.slice(offset,offset+20);
+   const spec={mode:'list',population:'all',patientIds:chunk,sort:'name',limit:chunk.length,offset:0};
+   const value=patientResult.parse(await rpc('search_patients',{p_spec:JSON.stringify(spec),p_as_of:asOf},signal));
+   if(value.rows.some(row=>!chunk.includes(row.id))||new Set(value.rows.map(row=>row.id)).size!==value.rows.length)throw new AgentReadError('malformed');
+   for(const row of value.rows)if(row.first_name.trim()&&row.last_name.trim())names.set(row.id,`${row.first_name.trim()} ${row.last_name.trim()}`);
+   complete&&=value.total===chunk.length&&value.rows.length===chunk.length;
+  }
+  return {names,complete:complete&&names.size===ids.length};
  }
  return {rpc,readPatientNames};
 }

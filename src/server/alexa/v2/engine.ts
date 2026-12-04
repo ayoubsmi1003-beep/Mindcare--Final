@@ -24,7 +24,7 @@ import { naturalLead } from "./phrase";
 import { planQuestion, type PlannerInfer } from "./planner";
 import { routePlan, type Embed } from "./router";
 import { resolvePlan, type Memory } from "./resolve";
-import { planFor } from "./slots";
+import { planFor, patientSection } from "./slots";
 import { validatePlan } from "./validate";
 import type { Plan } from "@/shared/alexa/v2/plan";
 
@@ -144,6 +144,8 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
       }
       plan ??= { intent: "clarify", subject: { ref: "none" } };
     }
+    // An administrative field named in the words is an administrative read, even when the planner filed the question under the summary.
+    plan = patientSection(plan, input.text);
     // Whoever wrote the plan, the same deterministic gate checks it before anything is read.
     const checked = validatePlan(plan, { pagePatient: !!pagePatientId, focusPatient: !!memory.focusPatientId, listSize: memory.listIds.length }, input.text);
     if (!checked.ok) {

@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { executePlan, type ExecuteContext } from "@/server/alexa/v2/execute";
+import { patientSection } from "@/server/alexa/v2/slots";
 import type { Plan } from "@/shared/alexa/v2/plan";
 
 const mine = "11111111-1111-4111-8111-111111111111", other = "22222222-2222-4222-8222-222222222222";
 const asOf = "2026-12-01T10:00:00Z";
 const calls: { name: string; args: Record<string, unknown> }[] = [];
-function context(data: unknown, resolved: ExecuteContext["resolved"] = { ok: true }, memory: ExecuteContext["memory"] = { listIds: [], lastPlan: null }): ExecuteContext {
+function context(data: unknown, resolved: ExecuteContext["resolved"] = { ok: true }, memory: ExecuteContext["memory"] = { listIds: [], lastPlan: null }, text = "q"): ExecuteContext {
   calls.length = 0;
   const db: ExecuteContext["db"] = { rpc: async <T,>(name: string, args?: Record<string, unknown>) => { calls.push({ name, args: args ?? {} }); const rows = [data] as T[]; return { ok: true, data: rows }; } };
   const knowledge: ExecuteContext["knowledge"] = { rpc: async () => { throw new Error("unused"); } };
-  return { db, knowledge,input: { text: "q", conversationId: "c", clientTurnId: mine, appContext: { patientId: null, page: "/" } }, resolved, memory, asOf, signal: new AbortController().signal };
+  return { db, knowledge,input: { text, conversationId: "c", clientTurnId: mine, appContext: { patientId: null, page: "/" } }, resolved, memory, asOf, signal: new AbortController().signal };
 }
 const noPatients = { total: 0, rows: [], metrics: {}, unknownAge: 0, revision: "a".repeat(32), asOf, conditions: [], complete: true, offset: 0 };
 const spec = () => JSON.parse(calls[0]!.args.p_spec as string) as Record<string, unknown>;
@@ -72,5 +73,18 @@ describe("alexa v2 executor", () => {
     const done = await executePlan({ intent: "agenda", subject: { ref: "none" } }, context({ total: 0, rows: [], totals: {}, complete: true, offset: 0 }));
     expect(spec()).toMatchObject({ from: "2026-12-01T00:00:00+01:00", to: "2026-12-02T00:00:00+01:00" });
     expect(done.empty).toBe(true);
+  });
+  it("answers a phone asked by name from the record, never from the case story", async () => {
+    const profile = {
+      id: mine, record_number: "D-1", first_name: "Aicha", last_name: "Heddadj", birth_date: "1980-05-04", phone: "0550 00 00 00", phone_alt: null,
+      id_document_number: null, id_document_issuer: null, sex: "F", marital_status: null, address: null, emergency_contact: null, notes_admin: null, is_active: true,
+    };
+    const plan = patientSection({ intent: "patient", subject: { ref: "named", name: "Aicha Heddadj" }, section: "summary" }, "Tel Heddadj Aicha");
+    const said = await executePlan(plan, context(profile, { ok: true, patientId: mine }, { listIds: [], lastPlan: null }, "Tel Heddadj Aicha"));
+    expect(calls.map((call) => call.name)).toEqual(["get_patient"]);
+    expect(said.lead).toContain("0550 00 00 00");
+    const absent = await executePlan(patientSection({ intent: "patient", subject: { ref: "focus" }, section: "summary" }, "Quel est son numéro ?"),
+      context({ ...profile, phone: null }, { ok: true, patientId: mine }, { listIds: [], lastPlan: null }, "Quel est son numéro ?"));
+    expect(absent.lead).toContain("aucun numéro de téléphone");
   });
 });

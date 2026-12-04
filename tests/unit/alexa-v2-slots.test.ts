@@ -1,6 +1,6 @@
 // What the code reads from a question once its kind is known: names, dates, states, filters, and what it leaves unread.
 import { describe, expect, it } from "vitest";
-import { nameIn, planFor } from "@/server/alexa/v2/slots";
+import { nameIn, patientSection, planFor, profileFieldsIn } from "@/server/alexa/v2/slots";
 
 const ASOF = "2026-12-02T09:00:00+01:00";
 const none = { listSize: 0, pagePatient: false, focusPatient: false };
@@ -73,5 +73,30 @@ describe("alexa v2 slots", () => {
   });
   it("does not take « la dernière consultation » for a list rank", () => {
     expect(plan("patient_history", "la dernière consultation", { ...none, listSize: 5 }).plan.subject.ref).not.toBe("listItem");
+  });
+});
+
+describe("alexa v2 patient fields", () => {
+  it("reads the administrative field the words name", () => {
+    expect(profileFieldsIn("Tel Heddadj Aicha")).toEqual(["phone"]);
+    expect(profileFieldsIn("Quel est son numéro ?")).toEqual(["phone"]);
+    expect(profileFieldsIn("Quel est son numéro de dossier ?")).toEqual(["record_number"]);
+    expect(profileFieldsIn("Quel est le numéro de sa CNI ?")).toEqual(["id_document_number"]);
+    expect(profileFieldsIn("Quelle est sa date de naissance ?")).toEqual(["birth_date"]);
+    expect(profileFieldsIn("Quel âge a-t-elle ?")).toEqual(["age"]);
+    expect(profileFieldsIn("Donne-moi le téléphone secondaire")).toEqual(["phone_alt", "phone"]);
+  });
+  it("reads a complete administrative request as every field", () => {
+    expect(profileFieldsIn("Donne-moi toutes les informations administratives")).toEqual(expect.arrayContaining(["phone", "birth_date", "id_document_number", "address"]));
+  });
+  it("keeps a summary that names no administrative field", () => {
+    expect(profileFieldsIn("Où en est sa dépression ?")).toEqual([]);
+  });
+  it("turns a field question filed under the summary into a record read", () => {
+    const plan = { intent: "patient" as const, subject: { ref: "named" as const, name: "Aicha Heddadj" }, section: "summary" as const };
+    expect(patientSection(plan, "Tel Heddadj Aicha").section).toBe("profile");
+    expect(patientSection({ intent: "patient", subject: { ref: "focus" }, section: "treatments" }, "Tel Heddadj Aicha").section).toBe("treatments");
+    expect(patientSection({ intent: "patient", subject: { ref: "focus" } }, "son téléphone").section).toBe("profile");
+    expect(patientSection(plan, "Où en est sa dépression ?").section).toBe("summary");
   });
 });

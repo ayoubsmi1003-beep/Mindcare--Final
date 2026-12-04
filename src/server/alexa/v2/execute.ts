@@ -20,7 +20,7 @@ import { aftercareRadarRead, caseSummaryStatusRead, medicationTimelineRead, medi
 import { patientProfileSchema, profileAnswer } from "../profile-answer";
 import { gateReader, patientResult, recordResult } from "../readers/gates";
 import { assertScope } from "./grounding-v2";
-import { findPeriods, fold } from "./slots";
+import { findPeriods, fold, profileFieldsIn } from "./slots";
 import type { Period } from "./period";
 import type { ListSpec, Memory, Resolution } from "./resolve";
 
@@ -191,7 +191,7 @@ async function patientRecord(plan: Plan, c: ExecuteContext): Promise<Execution> 
   const { rpc } = gateReader(c.db), section = plan.section ?? "summary";
   if (c.resolved.compare || c.resolved.period && section !== "history" && section !== "notes") return ask(copy.periodNotHere);
   const read = (text: string, gate: string, empty = false) => say(text, { patientId, empty, sources: [patientSource(patientId), querySource(gate)] });
-  if (section === "profile") return read(profileAnswer(patientProfileSchema.parse(await rpc("get_patient", { p_id: patientId }, c.signal)), c.input.text, c.asOf), "get_patient");
+  if (section === "profile") return read(profileAnswer(patientProfileSchema.parse(await rpc("get_patient", { p_id: patientId }, c.signal)), c.input.text, c.asOf, profileFieldsIn(c.input.text)), "get_patient");
   if (section === "medication_timeline") {
     const found = medicationTimelineRead(await rpc("list_patient_medication_timeline", { p_id: patientId, p_limit: 21 }, c.signal, true, true));
     return read(found.text, "list_patient_medication_timeline", found.empty);

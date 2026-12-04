@@ -1,4 +1,5 @@
 import type { RouteLabel } from "@/i18n/alexa-routes";
+import type { ProfileField } from "../profile-answer";
 import { unknownNameRuns } from "@/shared/alexa/patient-question";
 import type { Plan } from "@/shared/alexa/v2/plan";
 import { resolvePeriod } from "./period";
@@ -8,6 +9,53 @@ export interface SlotState { readonly listSize: number; readonly pagePatient: bo
 export interface Slots { readonly plan: Plan; /** Words that may carry a condition nothing read: never answered silently. */ readonly unread: readonly string[] }
 
 export const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[’']/gu, "'").replace(/\s+/gu, " ").trim();
+
+/** Every administrative field of a record, in the order a complete answer reads them. */
+const PROFILE_FIELDS: readonly ProfileField[] = [
+  "phone", "phone_alt", "address", "birth_date", "age", "sex", "marital_status",
+  "id_document_number", "id_document_issuer", "record_number", "emergency_contact", "notes_admin", "is_active", "name",
+];
+
+/**
+ * The administrative fields the words themselves name, without asking a model.
+ * « Tel … » is the phone, « son numéro » is the phone, « CNI » the identity card; a complete-identity or file request reads the record.
+ */
+export function profileFieldsIn(question: string): ProfileField[] {
+  const t = fold(question), found: ProfileField[] = [];
+  const add = (...fields: ProfileField[]) => { for (const field of fields) if (!found.includes(field)) found.push(field); };
+  if (/\b(?:toutes les informations|informations (?:administratives?|generales?)|donnees (?:administratives?|generales?)|renseignements administrati\w*|dossier administratif|profil)\b/u.test(t)) return [...PROFILE_FIELDS];
+  if (/\burgence|personne a (?:contacter|prevenir)\b/u.test(t)) add("emergency_contact");
+  if (/\bnumero (?:de|du) dossier\b|\breference (?:de|du) dossier\b/u.test(t)) add("record_number");
+  if (/\b(?:nom|prenom|nom complet|identite complete)\b/u.test(t)) add("name");
+  if (/\b(?:cni|cin|carte (?:nationale )?d'identite|piece d'identite|identification nationale|numero national)\b/u.test(t)
+    || /\bidentite\b(?! complete)/u.test(t)) add("id_document_number");
+  if (/\b(?:delivre\w*|emetteur|autorite)\b/u.test(t)) add("id_document_issuer");
+  if (/\badresses?\b/u.test(t)) add("address");
+  if (/\bnaissance\b/u.test(t)) add("birth_date");
+  if (/\bages?\b/u.test(t)) add("age");
+  if (/\bsexes?\b/u.test(t)) add("sex");
+  if (/\bsituation familiale|\betat civil\b/u.test(t)) add("marital_status");
+  if (/\bnotes? administrati\w*\b/u.test(t)) add("notes_admin");
+  if (/\b(?:actifs?|actives?|archive\w*)\b/u.test(t)) add("is_active");
+  if (/\b(?:telephones?|tels?|mobiles?|portables?)\b/u.test(t)
+    || /\b(?:numeros?|nums?)\b/u.test(t) && !/\bnum(?:ero)?\s+(?:de|du|d')\s*(?:sa|son|la|le|ma|mon)?\s*(?:dossier|reference|cni|cin|carte|piece|identite|compte)/u.test(t)) {
+    if (/\b(?:secondaire|autre numero|deuxieme numero)\b/u.test(t)) add("phone_alt");
+    if (/\btelephones\b/u.test(t) && !/\bsecondaires?\b/u.test(t)) add("phone_alt");
+    add("phone");
+  }
+  if (/\bcoordonnees?\b/u.test(t)) add("phone", "phone_alt", "address");
+  return found;
+}
+
+/**
+ * A patient read that names an administrative field is a record read, whatever section the planner guessed.
+ * The planner often files « Tel … » under the case summary; answering it there would read the clinical story instead of the phone.
+ */
+export function patientSection(plan: Plan, question: string): Plan {
+  if (plan.intent !== "patient" || plan.section === "profile") return plan;
+  if (plan.section !== undefined && plan.section !== "summary") return plan;
+  return profileFieldsIn(question).length ? { ...plan, section: "profile" } : plan;
+}
 
 const PATIENT_LABELS: Partial<Record<RouteLabel, NonNullable<Plan["section"]>>> = {
   patient_summary: "summary", patient_treatments: "treatments", patient_medtimeline: "medication_timeline", patient_diagnoses: "diagnoses",

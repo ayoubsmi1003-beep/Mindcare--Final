@@ -3,7 +3,8 @@ import {alexaRecordCopy} from '@/i18n/alexa-records';
 import {profileCopy} from '@/i18n/alexa-profile';
 const text=z.string().nullable();
 export const patientProfileSchema=z.object({id:z.uuid(),record_number:z.string(),first_name:z.string(),last_name:z.string(),birth_date:z.union([z.string(),z.date()]).nullable(),phone:text,phone_alt:text,id_document_number:text,id_document_issuer:text,sex:text,marital_status:text,address:text,emergency_contact:z.json(),notes_admin:text,is_active:z.boolean()});
-type Field=keyof typeof alexaRecordCopy.fr.profile|'age'|'name';
+export type ProfileField=keyof typeof alexaRecordCopy.fr.profile|'age'|'name';
+type Field=ProfileField;
 function requestedProfileFields(question:string):Field[]|null{
  const copy=alexaRecordCopy.fr,requested=new Set<Field>(),plain=question.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase();
  const emergencyRequested=/\burgence|personne a (?:contacter|prevenir)\b/u.test(plain);
@@ -30,12 +31,13 @@ function requestedProfileFields(question:string):Field[]|null{
  return broad||missingAdministrative?Object.keys(copy.profile) as (keyof typeof copy.profile)[]:requested.size?[...requested]:null;
 }
 export const profileNeedsClarification=(question:string):boolean=>requestedProfileFields(question)===null;
-export function profileAnswer(p:z.infer<typeof patientProfileSchema>,question:string,asOf:string):string{
+/** `requested` is the deterministic slot reading of the question; when it names fields, it wins over the shared v1 phrasing table. */
+export function profileAnswer(p:z.infer<typeof patientProfileSchema>,question:string,asOf:string,requested?:readonly ProfileField[]):string{
  const copy=alexaRecordCopy.fr,labels:Readonly<Record<string,string>>=copy.labels;
  const display=(value:unknown):string=>value instanceof Date?value.toISOString().slice(0,10):typeof value==='string'?labels[value.trim()]??(value.trim()||copy.missing):copy.missing;
  const emergency=z.object({name:text.nullish(),relation:text.nullish(),phone:text.nullish()}).safeParse(p.emergency_contact);
  const contact=p.emergency_contact===null?copy.missing:emergency.success?Object.values(emergency.data).filter((value):value is string=>typeof value==='string'&&!!value.trim()).join(' · ')||copy.missing:JSON.stringify(p.emergency_contact);
- const fields=requestedProfileFields(question);if(!fields)return profileCopy.askField;
+ const fields=requested?.length?[...new Set(requested)]:requestedProfileFields(question);if(!fields)return profileCopy.askField;
  const valueFor=(key:Field):string=>{
   if(key==='name')return [p.first_name,p.last_name].map(value=>value.trim()).filter(Boolean).join(' ')||copy.missing;
   if(key==='emergency_contact')return contact;
