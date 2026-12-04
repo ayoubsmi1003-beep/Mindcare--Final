@@ -32,7 +32,7 @@ Specs: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | B3b | doing: acceptance run pending | Note content and sections | B2 | code committed; see WORK_STATE | ecaaf097 |
 | B3c1 | done | Administrative fields read deterministically; long name pages read in ≤20 | B2 | this session | b79962a6 |
 | B3c2 | doing: acceptance run pending | Reverse phone lookup over the audited matcher | B2, B3c1 | code committed; see WORK_STATE | 7a35c0ff |
-| B3d | ready | Documents versus prescriptions | B2 | — | — |
+| B3d | doing: acceptance run pending | Documents versus prescriptions | B2 | code committed | f5fc3bcc |
 | B3e | ready | Finance axes and one charge rule | B2, B1 | — | — |
 | B3f | done | Settle the « unsigned » definition | B2 | this session | d958ddbf |
 | B4 | waiting | Verifier, response planner, filter read-back | B2 | — | — |

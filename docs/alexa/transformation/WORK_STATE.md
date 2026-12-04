@@ -150,6 +150,19 @@ Fixed from its traces (85883a6e, 1 217 v2 tests pass, 5 skipped): the reverse ph
 Left for the rerun with the model: unsure turns (patients without phone, next appointment, garbled names).
 Pre-existing, not touched: `pnpm typecheck` also fails in `tests/unit/alexa-v2-readers.test.ts` (3 errors).
 
+## WP-B3d (f5fc3bcc) — prescriptions are not documents
+An « ordonnance » question for one patient reads `list_patient_medication_timeline` (prescriptions with or without a
+document; voided ones left out); practice-wide it is said unavailable; words asking for documents still list documents.
+1 221 v2 tests pass (5 skipped). Acceptance not met (no run). No gate returns the drugs or doses of a prescription.
+
+## Rerun prepared (not run)
+`.eval-out/dist-v3m` = server of 85883a6e (before B3d) + Qwen3-4B (hash 7485fe6f). From this worktree, Docker up:
+```powershell
+node --env-file=E:MindCarealexa-v8-final.env scripts/alexa-v2/eval/run.mjs --set dev --engine v2 --db mindcare_eval_1204 --dist .eval-out/dist-v3m/resources --label b3-modele --ids pat-sans-tel-1,pat-sans-tel-2,pat-sans-tel-3,pat-sans-tel-4,pat-sans-tel-5,pat-tel-aicha-1,pat-tel-aicha-2,pat-tel-aicha-3,pat-tel-aicha-4,pat-tel-aicha-5,pat-tel-inverse-1,pat-tel-inverse-2,pat-tel-inverse-3,pat-tel-inverse-4,pat-tel-inverse-5,con-plan-brahim-1,con-plan-brahim-2,con-plan-brahim-3,con-plan-brahim-4,con-plan-brahim-5,con-derniere-samia-1,con-derniere-samia-2,con-derniere-samia-3,con-derniere-samia-4,con-derniere-samia-5,age-prochain-aicha-1,age-prochain-aicha-2,age-prochain-aicha-3,age-prochain-aicha-4,age-prochain-aicha-5
+```
+Then: `node scripts/alexa-v2/eval/score.mjs --set dev --label b3-modele --db mindcare_eval_1204`. `.env` is under a
+Claude deny rule, so an agent does not run this itself.
+
 ## Environment (observed 2026-12-03)
 - Dev PC: i3-4150, 2 cores / 4 threads, 7.9 GB, Intel HD 4400, no usable NVIDIA GPU.
 - Doctor PC: i7 5th gen, 16 GB (owner). Core count and headroom **unmeasured**.

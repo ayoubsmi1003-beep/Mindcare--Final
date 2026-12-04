@@ -54,5 +54,5 @@ Found 2026-12-03 (WP-A1): `pnpm typecheck` fails in `tests/unit/alexa-v2-blind.t
 `contrat-workspace` charge tests (date) — from `../v2/PROGRESS.md`, baseline of 2026-11-30.
 
 ## 9. Next action
-**Rerun the 30 acceptance turns on a copy that holds Qwen3-4B** (`E:MindCarescratch-models` →
-`<dist>/resources/alexa/local-model`), then score and compare with `b3-acceptance`. Then **WP-B3d**. B3e, B1b, H1 ready.
+1. Run the prepared 30-turn rerun (WORK_STATE « Rerun prepared »), score it, compare with `b3-acceptance`.
+2. Then **WP-B3e** (finance axes, one charge rule). B1b and H1 are ready too. B3a–B3d and A3 await acceptance.
