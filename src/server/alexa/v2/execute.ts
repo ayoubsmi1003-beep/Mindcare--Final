@@ -190,7 +190,8 @@ async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
 async function phoneLookup(plan: Plan, c: ExecuteContext): Promise<Execution> {
   const { rpc } = gateReader(c.db), phone = plan.phone ?? "";
   // The audited matcher is cabinet-scoped and returns ten candidates at most; the phone number itself is never repeated.
-  const found = phoneCandidates.parse(await rpc("comm_matcher_patient", { p_telephone: phone }, c.signal));
+  // The gate returns a jsonb list, which the adapter hands back as the rows themselves: none, one or several.
+  const found = phoneCandidates.parse(await rpc("comm_matcher_patient", { p_telephone: phone }, c.signal, false, true));
   const source = querySource("comm_matcher_patient");
   if (!found.length) return say(copy.noPhoneMatch, { empty: true, sources: [source], listIds: [], listComplete: true });
   return say(copy.phoneMatches(found.length), {
@@ -219,6 +220,13 @@ async function noteSections(patientId: string, c: ExecuteContext): Promise<Execu
   return say(page.text, { patientId, empty: page.status === "empty", sources: [patientSource(patientId), ...page.evidence] });
 }
 
+/** « Quand l'ai-je vu pour la dernière fois ? » asks one date, not the history. */
+export function asksLastVisit(question: string): boolean {
+  const t = fold(question);
+  return /\b(?:quand|quel jour|date|remonte)\b/u.test(t) && /\b(?:dernier\w*|plus recente?)\b/u.test(t)
+    && !/\bnotes?\b|\bplan\b|conduite|ordonnance|traitement|paiement|rendez|\brdv\b|document|certificat/u.test(t);
+}
+
 async function patientRecord(plan: Plan, c: ExecuteContext): Promise<Execution> {
   const patientId = c.resolved.patientId;
   if (!patientId) return ask(copy.whichPatient);
@@ -243,6 +251,11 @@ async function patientRecord(plan: Plan, c: ExecuteContext): Promise<Execution> 
     const gate = PATIENT_SAFETY_GATES[section];
     const found = patientSafetyRead(section, (await rpc(gate, args[section]!, c.signal, true, true)) ?? []);
     return read(found.text, gate, found.empty);
+  }
+  if (section === "history" && asksLastVisit(c.input.text)) {
+    const latest = (await buildClinicalContext(c.db, { patientId }, { count: 1, ...(c.resolved.period ?? {}) }, c.signal)).consultations[0];
+    if (!latest) return read(copy.noVisit, "get_alexa_clinical_context", true);
+    return read(copy.lastVisit(new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Algiers", dateStyle: "long" }).format(new Date(latest.startedAt))), "get_alexa_clinical_context");
   }
   const context = await buildClinicalContext(c.db, { patientId }, { count: plan.limit ?? 100, all: section === "summary" && !plan.limit, ...(c.resolved.period ?? {}) }, c.signal);
   if (section === "summary") {

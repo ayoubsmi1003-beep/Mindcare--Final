@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { executePlan, type ExecuteContext } from "@/server/alexa/v2/execute";
+import { asksLastVisit, executePlan, type ExecuteContext } from "@/server/alexa/v2/execute";
 import { notesSection, patientSection, phoneLookupPlan } from "@/server/alexa/v2/slots";
 import type { Plan } from "@/shared/alexa/v2/plan";
 
@@ -87,15 +87,33 @@ describe("alexa v2 executor", () => {
       context({ ...profile, phone: null }, { ok: true, patientId: mine }, { listIds: [], lastPlan: null }, "Quel est son numéro ?"));
     expect(absent.lead).toContain("aucun numéro de téléphone");
   });
+  it("reads the matcher's list as the adapter really returns it: none, one or several", async () => {
+    // The database adapter hands a jsonb list back as the data itself, not wrapped in a row.
+    const raw = (list: unknown[]): ExecuteContext => ({ ...context(null), db: { rpc: async <T,>() => ({ ok: true as const, data: list as T[] }) } });
+    const plan = phoneLookupPlan({ intent: "app", subject: { ref: "none" }, view: "reception" }, "0550 12 34 56, qui ?");
+    const one = { patientId: mine, libelle: "Aicha Heddadj" };
+    expect((await executePlan(plan, raw([]))).empty).toBe(true);
+    expect((await executePlan(plan, raw([one]))).lines).toEqual(["Aicha Heddadj"]);
+    expect((await executePlan(plan, raw([one, { ...one, patientId: "00000000-0000-4000-8000-0000000000ee" }]))).lead).toBe("2 dossiers correspondent à ce numéro.");
+  });
+  it("tells a question about one visit date from a question about content", () => {
+    expect(asksLastVisit("Quand est-il venu pour la dernière fois ?")).toBe(true);
+    expect(asksLastVisit("date de sa consultation la plus récente")).toBe(true);
+    expect(asksLastVisit("que dit la dernière note")).toBe(false);
+    expect(asksLastVisit("son dernier traitement, c'était quand")).toBe(false);
+  });
   it("finds the dossiers behind a written number through the cabinet's own matcher", async () => {
     const text = "Qui est au 0550 12 34 56 ?";
     const plan = phoneLookupPlan({ intent: "patients", subject: { ref: "none" } }, text);
-    const said = await executePlan(plan, context([{ patientId: mine, libelle: "Aicha Heddadj" }], { ok: true }, { listIds: [], lastPlan: null }, text));
+    // The adapter hands the jsonb list back as the data itself.
+    const matcher = (list: unknown[]): ExecuteContext => { const base = context(null, { ok: true }, { listIds: [], lastPlan: null }, text);
+      return { ...base, db: { rpc: async <T,>(name: string, args?: Record<string, unknown>) => { calls.push({ name, args: args ?? {} }); return { ok: true as const, data: list as T[] }; } } }; };
+    const said = await executePlan(plan, matcher([{ patientId: mine, libelle: "Aicha Heddadj" }]));
     expect(calls[0]).toMatchObject({ name: "comm_matcher_patient", args: { p_telephone: "0550123456" } });
     expect(said.lead).toBe("1 dossier correspond à ce numéro.");
     expect(said.lines).toEqual(["Aicha Heddadj"]);
     expect(said.listIds).toEqual([mine]);
-    const none = await executePlan(plan, context([], { ok: true }, { listIds: [], lastPlan: null }, text));
+    const none = await executePlan(plan, matcher([]));
     expect(none.lead).toBe("Aucun dossier du cabinet ne correspond à ce numéro.");
     expect(none.empty).toBe(true);
   });

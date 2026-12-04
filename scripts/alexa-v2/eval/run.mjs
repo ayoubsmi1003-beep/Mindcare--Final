@@ -102,6 +102,10 @@ async function main(args) {
   mkdirSync(SORTIE, { recursive: true });
 
   const dist = path.resolve(option("--dist", distParDefaut("v1")));
+  // Without its model the v2 engine still answers, but every unsure turn becomes a question: such a run measures nothing.
+  if (cible === "harness" && moteur === "v2" && !existsSync(path.join(dist, "alexa", "local-model", "Qwen3-4B-Q4_K_M.gguf"))) {
+    throw new Error("copie de test sans le modèle de la v2 (alexa/local-model/Qwen3-4B-Q4_K_M.gguf)");
+  }
   const fichierDiag = path.join(SORTIE, `diag-${label}.json`);
   if (Object.keys(diag).length) {
     const parTexte = {};

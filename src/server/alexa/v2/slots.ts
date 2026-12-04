@@ -71,7 +71,8 @@ export function phoneLookupPlan(plan: Plan, question: string): Plan {
   const phone = phoneIn(question);
   if (!phone || plan.subject.ref === "named") return plan;
   if (plan.intent === "patients") return { ...plan, output: "list", phone };
-  if (plan.intent === "patient" || plan.intent === "clarify" || plan.intent === "general") return { intent: "patients", subject: { ref: "none" }, output: "list", phone };
+  // « 05… , qui ? » is a lookup wherever it was filed, including an application screen.
+  if (plan.intent === "patient" || plan.intent === "clarify" || plan.intent === "general" || plan.intent === "app") return { intent: "patients", subject: { ref: "none" }, output: "list", phone };
   return plan;
 }
 
@@ -81,6 +82,8 @@ export type NoteArea = "subjective" | "objective" | "assessment" | "plan" | "ame
 const NOTE_AREAS: readonly (readonly [NoteArea, RegExp])[] = [
   ["subjective", /\bsubjecti(?:f|fs|ve|ves)\b/u],
   ["plan", /\bconduite a tenir\b|\bce que j'avais prevu\b|\bplan (?:de (?:la |sa )?)?(?:consultation|seance|note)\b/u],
+  // The word « plan » said right before the note or visit it belongs to.
+  ["plan", /\bplant? (?:de |d')?(?:la |sa |cette |ma )?(?:derniere |precedente )?(?:consultations?|seances?|notes?)\b/u],
   ["amendment", /\bamendements?\b|\baddendums?\b|\bcorrections? de (?:la )?note\b/u],
   ["objective", /\bobjecti(?:f|fs|ve|ves)\b/u],
   ["assessment", /\bevaluation\b|\bassessment\b|\bconclusion\b/u],

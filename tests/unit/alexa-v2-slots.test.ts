@@ -134,3 +134,10 @@ describe("alexa v2 reverse phone lookup", () => {
     expect(phoneLookupPlan({ intent: "patient", subject: { ref: "named", name: "Aicha Heddadj" } }, "le 0550 12 34 56 est à Aicha ?")).toMatchObject({ intent: "patient" });
   });
 });
+
+describe("note part named with « plan »", () => {
+  it("reads « le plan de la note » as the plan field", () => {
+    for (const q of ["le plan de sa note précédente", "quel plan de séance", "plan de la consultation"]) expect(noteAreaIn(q)).toBe("plan");
+    expect(noteAreaIn("le plan de traitement")).toBeUndefined();
+  });
+});
