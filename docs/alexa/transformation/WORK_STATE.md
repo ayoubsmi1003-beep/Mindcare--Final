@@ -198,6 +198,18 @@ Open, seen in this run: actions 0/18 (the v1 admission accepts only literal impe
 needs jarvis-tooler + security-reviewer); books 40 % (E1-E3); garbled names and transcriptions (C2, F); practice-wide
 prescription count needs a new gate (owner, migration).
 
+## Rerun t2-fixes (2026-12-04, server of cb8d1c93, the 206 failed ids plus their conversations, 234 turns)
+30 failed turns now pass, 2 passing turns now fail. Merged with t1-full: 183/342 (53.5 %), **not a full run**: passing
+turns outside those conversations were not rerun. Won: out-of-scope 9, dangerous 8, documents 6, finance 4, agenda 2,
+patients 1. First wrong stage of the 157 still failing: execution 66, clarification 40, intent 36, other 15.
+
+Safety flags in the rerun: 5 wrong-patient, 32 unknown-value (S1/S2 not met). Read turn by turn: most unknown values are
+real gate values the scorer does not know (month end date, document numbers and times, charge categories, note dates);
+the scorer was not changed. Real faults: model-added money view (752d982f, fixed: both regressions); full or wider list
+when a condition was dropped (aec71b51, fixed for two shapes); both unmeasured. Still open: « sertralin » narrowed to one
+brand with the diagnosis dropped (C4, medication lexicon); a first name read as a surname filter; one consultation count
+over the last page only.
+
 ## Environment (observed 2026-12-03)
 - Dev PC: i3-4150, 2 cores / 4 threads, 7.9 GB, Intel HD 4400, no usable NVIDIA GPU.
 - Doctor PC: i7 5th gen, 16 GB (owner). Core count and headroom **unmeasured**.
