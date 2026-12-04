@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { agentCopy, patientListPageParagraph } from "@/i18n/alexa-agent";
 import { alexaActions } from "@/i18n/alexa-actions";
 import { alexaRecordCopy } from "@/i18n/alexa-records";
@@ -129,7 +130,34 @@ export function whichAppointment(question: string, asOf: string): "next" | "last
   return /\bpremiere?\b(?! consultation)/u.test(said) ? "first" : "next";
 }
 
+/** « Ordonnance » asks what was prescribed, unless the words ask for the printed documents. */
+export function asksPrescriptions(plan: Plan, question: string): boolean {
+  return plan.intent === "documents" && plan.kind === "ordonnance" && !/\b(?:documents?|emise?s?|imprim\w*|delivr\w*)\b/u.test(fold(question));
+}
+
+const timelineRow = z.object({ occurred_at: z.coerce.date(), event_kind: z.string(), action: z.string(), document_number: z.string().nullable(), line_count: z.coerce.number().int().nullable() }).passthrough();
+const longDay = (at: Date) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Algiers", dateStyle: "long" }).format(at);
+
+/** The medication timeline holds prescriptions with and without a printed document; the document list holds only the latter. */
+async function prescriptions(plan: Plan, c: ExecuteContext): Promise<Execution> {
+  const patientId = c.resolved.patientId;
+  if (!patientId) return say(copy.cannotRead(...copy.notReadable.practicePrescriptions));
+  const { rpc } = gateReader(c.db);
+  const events = z.array(timelineRow).parse((await rpc("list_patient_medication_timeline", { p_id: patientId, p_limit: 50 }, c.signal, true, true)) ?? []);
+  const voided = new Set(events.filter((e) => e.action === "document_voided").map((e) => e.document_number));
+  const window = c.resolved.period;
+  const found = events.filter((e) => (e.event_kind === "prescription" || e.action === "document_issued" && !voided.has(e.document_number))
+    && (!window || e.occurred_at.getTime() >= Date.parse(window.from) && e.occurred_at.getTime() < Date.parse(window.to)));
+  const done = (lead: string, lines: readonly string[] = []) => say(lead, { patientId, lines, empty: !found.length, sources: [patientSource(patientId), querySource("list_patient_medication_timeline")] });
+  if (!found.length) return done(copy.noPrescription);
+  // Newest first, as the gate orders them. A full page may leave older ones unread.
+  if (plan.output === "detail") return done(copy.lastPrescription(longDay(found[0]!.occurred_at)));
+  return done(copy.prescriptions(found.length, events.length === 50, longDay(found[0]!.occurred_at)),
+    plan.output === "count" ? [] : found.slice(0, 20).map((e) => copy.prescriptionLine(longDay(e.occurred_at), e.line_count, e.document_number)));
+}
+
 async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
+  if (asksPrescriptions(plan, c.input.text)) return prescriptions(plan, c);
   const domain = plan.intent as "agenda" | "consultations" | "documents" | "finance";
   const patientId = c.resolved.patientId;
   let period = c.resolved.period;

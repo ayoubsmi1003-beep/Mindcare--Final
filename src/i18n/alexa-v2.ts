@@ -13,6 +13,10 @@ export const alexaV2Copy = {
   phoneMatches: (count: number) => count === 1 ? "1 dossier correspond à ce numéro." : `${count} dossiers correspondent à ce numéro.`,
   lastVisit: (date: string) => `La dernière consultation date du ${date}.`,
   noVisit: "Je ne trouve aucune consultation terminée.",
+  prescriptions: (count: number, atLeast: boolean, date: string) => `${atLeast ? "Au moins " : ""}${count} ordonnance${count > 1 ? "s" : ""}, la plus récente le ${date}.`,
+  lastPrescription: (date: string) => `La dernière ordonnance date du ${date}.`,
+  noPrescription: "Aucune ordonnance enregistrée sur cette recherche.",
+  prescriptionLine: (date: string, lines: number | null, number: string | null) => [date, number, lines === null ? null : `${lines} ligne${lines > 1 ? "s" : ""}`].filter(Boolean).join(", "),
   noPhoneMatch: "Aucun dossier du cabinet ne correspond à ce numéro.",
   emptyRecord: "Rien n’est encore enregistré dans ce dossier.",
   noMore: "Je vous ai tout dit.",
@@ -20,6 +24,7 @@ export const alexaV2Copy = {
   /** A request whose only read would answer something else (registry `instead`). */
   cannotRead: (what: string, instead: string) => `Je ne sais pas encore ${what}. ${instead}`,
   notReadable: {
+    practicePrescriptions: ["compter ni lister les ordonnances rédigées pour tout le cabinet", "Je peux donner celles d'un patient, ou les documents émis."] as [string, string],
     timeline: ["lire la chronologie complète d'un dossier", "Je peux donner l'historique des consultations."] as [string, string],
     aftercare: ["préparer ce point de suivi", "Je peux donner la liste des patients à suivre."] as [string, string],
     pastAppointment: ["retrouver un rendez-vous passé précis", "Je peux donner la liste des rendez-vous de la période."] as [string, string],
