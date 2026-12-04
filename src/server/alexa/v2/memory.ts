@@ -20,7 +20,10 @@ const memorySchema = z.object({
   bookTopic: z.string().max(500).optional(),
   rest: z.array(z.string().max(4000)).max(100).optional(),
   said: z.array(z.string().max(4000)).max(10).optional(),
-  pending: z.object({ question: z.string().max(1000), labels: z.tuple([z.string(), z.string()]) }).optional(),
+  pending: z.object({
+    question: z.string().max(1000), labels: z.tuple([z.string(), z.string()]).optional(),
+    candidates: z.array(z.object({ patientId: z.uuid(), label: z.string().max(200) })).max(3).optional(),
+  }).optional(),
 });
 export const emptyMemory: Memory = { listIds: [], lastPlan: null };
 

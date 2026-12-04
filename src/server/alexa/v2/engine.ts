@@ -22,7 +22,7 @@ import { unsupportedFor } from "./capabilities";
 import { capabilityFor } from "./registry";
 import { diagnosticPlan } from "./diagnostic";
 import { describeCondition, groundedModelFilters, linkEntities } from "./entities";
-import { chooseReading } from "./clarify";
+import { chooseCandidate, chooseReading } from "./clarify";
 import { naturalLead } from "./phrase";
 import { planQuestion, type PlannerInfer } from "./planner";
 import { routePlan, type Embed } from "./router";
@@ -129,8 +129,15 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
   const parsed = turnInput.parse(rawInput);
   // A consultation open on screen fixes whom « ce patient » means, and a stale patient id cannot override it.
   const { input: seen } = await withConsultationPatient(parsed, deps.db, signal, deps.actor);
-  const picked = pending ? chooseReading(seen.text, { question: pending.question, labels: pending.labels as never }) : null;
-  const input = picked && pending ? { ...seen, text: pending.question } : seen;
+  const picked = pending?.labels ? chooseReading(seen.text, { question: pending.question, labels: pending.labels as never }) : null;
+  const chosen = pending?.candidates ? chooseCandidate(seen.text, pending.candidates) : null;
+  // « Oui » to several names: ask which, and keep the question for the answer.
+  if (chosen === "which" && pending?.candidates) {
+    say(copy.didYouMean(pending.candidates.map((c) => c.label)));
+    done("needs_input");
+    return { ...memory, pending };
+  }
+  const input = (picked || chosen) && pending ? { ...seen, text: pending.question } : seen;
   const pagePatientId = input.appContext.patientId ?? undefined;
   if (understandTurn(input.text, { selected: !!(pagePatientId ?? memory.focusPatientId) }).subject === "third_party") {
     say(alexaIdentityCopy.thirdParty);
@@ -239,12 +246,12 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
       done("needs_input");
       return memory;
     }
-    const resolved = await resolvePlan(deps.db, plan, { question: input.text, pagePatientId, memory, asOf, signal });
+    const resolved = await resolvePlan(deps.db, plan, { question: input.text, pagePatientId, memory, asOf, signal, chosen: chosen ?? undefined, onConsultation: !!input.appContext.consultationId });
     if (!resolved.ok) {
       say(resolved.ask);
       done("needs_input");
       // Offered names become the current list, so « le deuxième » picks one.
-      return resolved.candidates ? { ...memory, listIds: resolved.candidates.map((c) => c.patientId), listSpec: undefined, listComplete: true, rest: [] } : memory;
+      return resolved.candidates ? { ...memory, listIds: resolved.candidates.map((c) => c.patientId), listSpec: undefined, listComplete: true, rest: [], pending: { question: input.text, candidates: resolved.candidates } } : memory;
     }
     trace["resolution"] = { patient: !!resolved.patientId, patients: resolved.patientIds?.length, period: resolved.period, compare: resolved.compare };
     emit({ type: "stage", stage: "context" });

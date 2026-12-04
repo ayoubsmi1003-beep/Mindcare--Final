@@ -28,8 +28,8 @@ export interface Memory {
   readonly rest?: readonly string[] | undefined;
   /** What was just said, for « répète » and « plus court »; tied to the screen like `rest`. */
   readonly said?: readonly string[] | undefined;
-  /** The question asked back (« A ou B ? »), so the doctor's short answer finishes it. */
-  readonly pending?: { readonly question: string; readonly labels: readonly [string, string] } | undefined;
+  /** The question asked back (« A ou B ? », « voulez-vous dire X ? »), so the doctor's short answer finishes it. */
+  readonly pending?: { readonly question: string; readonly labels?: readonly [string, string] | undefined; readonly candidates?: readonly Choice[] | undefined } | undefined;
 }
 export interface Choice { readonly patientId: string; readonly label: string }
 export type Resolution =
@@ -47,11 +47,17 @@ const needsPatient = (plan: Plan) => plan.intent === "patient"
  */
 export async function resolvePlan(db: Pick<DbPort, "rpc">, plan: Plan, context: {
   readonly question: string; readonly pagePatientId?: string | undefined; readonly memory: Memory; readonly asOf: string; readonly signal: AbortSignal;
+  /** The patient the doctor just confirmed (« oui ») for this question. */
+  readonly chosen?: string | undefined;
+  /** A consultation is open on screen. */
+  readonly onConsultation?: boolean | undefined;
 }): Promise<Resolution> {
   const { memory, pagePatientId, asOf, signal } = context;
   let patientId: string | undefined, patientIds: readonly string[] | undefined;
   const { ref, name, ordinal } = plan.subject;
-  if (ref === "named") {
+  if (context.chosen && ref !== "list" && ref !== "listItem") {
+    patientId = context.chosen;
+  } else if (ref === "named") {
     if (!name || !` ${fold(context.question)} `.includes(` ${fold(name)} `)) return { ok: false, ask: copy.nameNotHeard };
     const found = await resolvePatient(db, { name }, signal, asOf);
     if (found.status === "resolved") patientId = found.patientId;
@@ -63,11 +69,11 @@ export async function resolvePlan(db: Pick<DbPort, "rpc">, plan: Plan, context: 
     patientId = pagePatientId ?? memory.focusPatientId;
     if (!patientId) return { ok: false, ask: copy.whichPatient };
   } else if (ref === "focus") {
-    // Asked about B while A is on screen: « son » is B. After moving to another screen it could be either: ask.
-    if (pagePatientId && memory.focusPatientId && pagePatientId !== memory.focusPatientId && memory.focusPage !== pagePatientId) {
-      return { ok: false, ask: copy.pageOrFocus };
-    }
-    patientId = memory.focusPatientId ?? pagePatientId;
+    // Asked about B while A is on screen: « son » is B. After moving to another screen it could be either: ask,
+    // except on a consultation screen, where it is the patient being seen (owner, 2026-12-04).
+    const moved = pagePatientId && memory.focusPatientId && pagePatientId !== memory.focusPatientId && memory.focusPage !== pagePatientId;
+    if (moved && !context.onConsultation) return { ok: false, ask: copy.pageOrFocus };
+    patientId = moved ? pagePatientId : memory.focusPatientId ?? pagePatientId;
     if (!patientId) return { ok: false, ask: copy.whichPatient };
   } else if (ref === "listItem") {
     if (!memory.listIds.length) return { ok: false, ask: copy.noList };

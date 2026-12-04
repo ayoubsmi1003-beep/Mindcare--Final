@@ -216,6 +216,8 @@ function subjectOf(t: string, question: string, label: RouteLabel, state: SlotSt
   if (!TAKES_SUBJECT.has(label)) return { ref: "none" };
   const name = nameIn(question);
   if (name) return { ref: "named", name };
+  // On a patient's screen, one past or next event with no name is theirs, not the practice's.
+  if (state.pagePatient && /\b(?:derniere?|precedente?|prochaine?|premiere?) (?:consultation|seance|visite|rendez[- ]vous|rdv)\b/u.test(t) && !/\b(?:patient(?:e)?s|cabinet|journee|aujourd'hui)\b/u.test(t)) return { ref: "page" };
   if (/\bce(?:tte)? (?:patiente?|dossier|monsieur|dame|personne|fiche)\b/u.test(t)) return { ref: "page" };
   // « y a-t-il », « est-il prévu » speak of nobody.
   const spoken = t.replace(/\bil y a\b|\by(?: en)? a[- ]t[- ]il\b|\best[- ]ce\b|\bs'il (?:te|vous) plait\b|\b(?:reste|faut)[- ]t?[- ]?il\b/gu, " ");

@@ -42,6 +42,10 @@ describe("alexa v2 resolution", () => {
   it("asks when the page and the conversation disagree", async () => {
     expect(await run({ intent: "patient", subject: { ref: "focus" } }, { pagePatientId: "other" })).toMatchObject({ ok: false });
   });
+  it("means the patient being seen on a consultation screen, and the confirmed one after « oui »", async () => {
+    expect(await run({ intent: "patient", subject: { ref: "focus" } }, { pagePatientId: "seen", onConsultation: true })).toMatchObject({ ok: true, patientId: "seen" });
+    expect(await run({ intent: "patient", subject: { ref: "named", name: "Zorblax" } }, { chosen: "picked" })).toMatchObject({ ok: true, patientId: "picked" });
+  });
   it("never reads for a name the doctor did not say", async () => {
     expect(await run({ intent: "patient", subject: { ref: "named", name: "Amel Zerrouki" } }, { question: "son traitement" })).toMatchObject({ ok: false });
   });

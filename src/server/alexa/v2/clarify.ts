@@ -22,3 +22,23 @@ export function chooseReading(reply: string, pending: Pending): RouteLabel | nul
   const [a, b] = [score(pending.labels[0]), score(pending.labels[1])];
   return a > b ? pending.labels[0] : b > a ? pending.labels[1] : null;
 }
+
+const YES = /^(?:oui|ouais|exact\w*|c'est (?:bien )?(?:ca|elle|lui)|voila|d'accord|absolument|tout a fait)\b/u;
+const RANK = [/\bpremi\w+|\b1\b/u, /\bdeuxi\w+|\bsecond\w*|\b2\b/u, /\btroisi\w+|\b3\b/u];
+
+/**
+ * The answer to « voulez-vous dire X (ou Y) ? »: the patient picked, "which" when « oui » does not say which of several,
+ * or null when it is something else (a refusal, a new question).
+ */
+export function chooseCandidate(reply: string, candidates: readonly { readonly patientId: string; readonly label: string }[]): string | "which" | null {
+  const t = fold(reply).replace(/[.!?,]+/gu, " ").trim();
+  if (!t || t.split(/\s+/u).length > 8 || /^non\b/u.test(t)) return null;
+  const rank = RANK.findIndex((r) => r.test(t));
+  if (rank >= 0) return candidates[rank]?.patientId ?? "which";
+  const said = new Set(t.split(/[^a-z0-9]+/u).filter((w) => w.length >= 3));
+  const hits = candidates.map((c) => fold(c.label).split(/[^a-z0-9]+/u).filter((w) => said.has(w)).length);
+  const best = Math.max(...hits);
+  if (best > 0 && hits.filter((h) => h === best).length === 1) return candidates[hits.indexOf(best)]!.patientId;
+  if (YES.test(t)) return candidates.length === 1 ? candidates[0]!.patientId : "which";
+  return null;
+}

@@ -59,6 +59,14 @@ describe("alexa v2 engine", () => {
     expect(result.said.join(" ")).toMatch(/aucun rendez-vous/iu);
     expect(result.memory.pending).toBeUndefined();
   });
+  it("answers the question it asked about once the name is confirmed", async () => {
+    const empty = { total: 0, rows: [], totals: {}, complete: true, offset: 0 };
+    const stored = { listIds: [], lastPlan: null, pending: { question: "les annulés demain", candidates: [{ patientId: id, label: "karim zorblax" }] } };
+    // « Oui » is not planned on its own: the stored question is.
+    const result = await turn("oui", stored, '{"intent":"agenda","subject":{"ref":"none"},"period":"demain","status":["cancelled"]}', empty);
+    expect(result.said.join(" ")).toMatch(/rendez-vous/iu);
+    expect(result.memory.pending).toBeUndefined();
+  });
   it("gives the rest of a long answer without asking the model", async () => {
     const result = await turn("la suite", { listIds: [], lastPlan: null, rest: ["quatrième", "cinquième"], restPage: "" }, "{}", null);
     expect(result.said).toEqual(["quatrième", "cinquième"]);
