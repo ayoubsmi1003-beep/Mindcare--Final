@@ -124,6 +124,12 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
   }
 
   const command = shortCommand(rawInput.text);
+  // « Stop »: nothing more is said and nothing waits for « la suite ». « On recommence »: the conversation is forgotten.
+  if (command === "stop" || command === "reset") {
+    say(command === "stop" ? copy.stopped : copy.reset);
+    done("completed");
+    return command === "stop" ? { ...memory, rest: [] } : emptyMemory;
+  }
   if (command) {
     // The same screen only: an answer about one patient is not said again over another.
     const previous = memory.restPage === (rawInput.appContext.patientId ?? "") ? memory.said ?? [] : [];

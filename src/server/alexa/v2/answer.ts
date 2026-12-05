@@ -38,7 +38,13 @@ export function saidAs(question: string, period: string): string {
 
 const REPEAT = /^(?:alexa )?(?:peux tu )?(?:repete|repetez|redis|redites)(?: ca| le| moi ca| s il te plait| s il vous plait)*$/u;
 const SHORTER = /^(?:alexa )?(?:fais |en )?(?:plus court|plus bref|en bref|resume)(?: s il te plait| s il vous plait| stp| svp)?$/u;
-export const shortCommand = (text: string): "repeat" | "shorter" | null => REPEAT.test(folded(text)) ? "repeat" : SHORTER.test(folded(text)) ? "shorter" : null;
+// Whole sentences only: « arrête la clozapine » is a request, « arrête » alone is stop.
+const STOP = /^(?:alexa )?(?:stop|arrete|arretez|arrete toi|ca suffit|c est assez|tais toi|taisez vous|silence)(?: alexa| s il te plait| s il vous plait| stp| svp| merci)*$/u;
+const RESET = /^(?:alexa )?(?:oublie(?: tout| ca)?|on (?:recommence|repart de zero|reprend a zero)|nouvelle conversation|recommence(?:ons)?|change(?:ons)? de sujet|on change de sujet)(?: s il te plait| s il vous plait| stp| svp)?$/u;
+export const shortCommand = (text: string): "repeat" | "shorter" | "stop" | "reset" | null => {
+  const t = folded(text);
+  return REPEAT.test(t) ? "repeat" : SHORTER.test(t) ? "shorter" : STOP.test(t) ? "stop" : RESET.test(t) ? "reset" : null;
+};
 
 const NEXT = /^(?:alexa )?(?:et )?(?:la suite|suite|continue|detaille|detaillez|plus de details|la liste complete)$/u;
 export const asksForTheRest = (text: string) => NEXT.test(text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}]+/gu, " ").trim());

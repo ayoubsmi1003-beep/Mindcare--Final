@@ -132,4 +132,17 @@ describe("alexa v2 engine: short commands", () => {
     expect((await turn("plus court", stored, "{}", null)).said).toEqual(["2 rendez-vous."]);
     expect((await turn("redis ça", { ...stored, restPage: id }, "{}", null)).said).toEqual(["Je n'ai rien à répéter ici."]);
   });
+  it("« stop » drops what waited for « la suite »; « on recommence » forgets the patient and the list; a request with « arrête » is not stop", async () => {
+    const stored = { listIds: [id], lastPlan: null, focusPatientId: id, rest: ["encore"], restPage: "" };
+    const stop = await turn("stop", stored, "{}", null);
+    expect(stop.planned).toHaveLength(0);
+    expect(stop.memory.rest).toEqual([]);
+    expect(stop.memory.focusPatientId).toBe(id);
+    const reset = await turn("On recommence.", stored, "{}", null);
+    expect(reset.memory.focusPatientId).toBeUndefined();
+    expect(reset.memory.listIds).toEqual([]);
+    const { shortCommand } = await import("@/server/alexa/v2/answer");
+    expect(shortCommand("arrête la clozapine")).toBeNull();
+    expect(shortCommand("Ça suffit, merci")).toBe("stop");
+  });
 });
