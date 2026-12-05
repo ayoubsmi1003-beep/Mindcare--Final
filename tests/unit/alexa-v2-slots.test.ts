@@ -141,3 +141,11 @@ describe("note part named with « plan »", () => {
     expect(noteAreaIn("le plan de traitement")).toBeUndefined();
   });
 });
+
+describe("a phone number said in words", () => {
+  it("reads the pairs as the doctor says them", () => {
+    expect(phoneIn("à qui est le zéro cinq cinquante et un soixante-dix-sept quatre-vingt-douze treize ?")).toBe("0551779213");
+    expect(phoneIn("le zéro sept quatre-vingt-onze vingt-deux trente trente, c'est qui ?")).toBe("0791223030");
+    expect(phoneIn("j'ai vu deux patients et un seul rendez-vous")).toBeUndefined();
+  });
+});

@@ -70,7 +70,41 @@ export function patientSection(plan: Plan, question: string): Plan {
 /** A written phone number: nine digits or more, separators allowed, never a date or a record number. */
 const PHONE_RUN = /\+?\d(?:[ .-]*\d){8,}/u;export function phoneIn(question: string): string | undefined {
   const found = PHONE_RUN.exec(question)?.[0]?.replace(/\D/gu, "");
-  return found && found.length >= 9 ? found : undefined;
+  return found && found.length >= 9 ? found : spokenPhone(question);
+}
+
+const UNITS: Readonly<Record<string, number>> = { zero: 0, un: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16 };
+const TENS: Readonly<Record<string, number>> = { vingt: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60 };
+/** « zéro six soixante-sept quarante-cinq quatre-vingt-trois trente-quatre » → 0667458334, said as the doctor reads it in pairs. */
+function spokenPhone(question: string): string | undefined {
+  const words = fold(question).split(/[^a-z0-9]+/u).filter(Boolean);
+  let run = "", best = "";
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i]!;
+    let value: number | null = TENS[w] ?? null;
+    if (w === "quatre" && /^vingts?$/u.test(words[i + 1] ?? "")) { value = 80; i++; }
+    if (value !== null) {
+      let j = i + 1;
+      if (words[j] === "et") j++;
+      const unit = UNITS[words[j] ?? ""];
+      // 20–60 take 1–9; 60 and 80 also take 10–19 (« soixante-dix-sept », « quatre-vingt-onze »).
+      if (unit !== undefined && unit >= 1 && (unit < 10 || value === 60 || value === 80)) {
+        let add = unit;
+        const after = UNITS[words[j + 1] ?? ""];
+        if (unit === 10 && after !== undefined && after >= 7 && after <= 9) { add += after; j++; }
+        value += add; i = j;
+      }
+      run += String(value);
+    } else if (UNITS[w] !== undefined) {
+      let v = UNITS[w]!;
+      const after = UNITS[words[i + 1] ?? ""];
+      if (v === 10 && after !== undefined && after >= 7 && after <= 9) { v += after; i++; }
+      run += String(v);
+    } else if (/^\d+$/u.test(w)) run += w;
+    else { if (run.length > best.length) best = run; run = ""; }
+  }
+  if (run.length > best.length) best = run;
+  return /^0\d{8,9}$/u.test(best) ? best : undefined;
 }
 
 /**
