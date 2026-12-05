@@ -571,10 +571,15 @@ export async function readKnowledge(client: ClientSql, question: string, signal?
     const meilleurLexical = lexicales.length === 0
       ? null
       : Math.max(...lexicales.map(({ preuve }) => preuve.evidence_relevance));
+    // WP-E2: a dense-only neighbour ranks after EVERY word match that clears the relevance bar, not only after the best one.
+    // Measured 2026-12-05 (scripts/alexa-v2/mesure-recherche.mjs): doctor set final 41→42/50, first three 39→41; dev book turns
+    // final 32→33/60, first three 26→27, MRR 0.438→0.444; no turn lost. The methadone withdrawal passage, rank 1 by its words,
+    // had lost to dense neighbours capped at the best word match.
+    const plancherLexical = Math.min(...lexicales.map(({ preuve }) => preuve.evidence_relevance).filter((r) => r >= SEUIL_PERTINENCE), Number.POSITIVE_INFINITY);
     const pertinenceEffective = (preuve: Preuve): number =>
       idsLexicaux.has(preuve.chunkId) || meilleurLexical === null
         ? preuve.evidence_relevance
-        : Math.min(preuve.evidence_relevance, meilleurLexical);
+        : Math.min(preuve.evidence_relevance, meilleurLexical, plancherLexical);
     // A criteria question is answered by the chunk of that very aspect ("<Disorder> — critères diagnostiques —"), found by the words, and relevant
     // enough to count. It leads: other chunks of the same disorder (differential diagnosis, comorbidity) mention the same words and tie with it.
     const feuilleDecisive = (preuve: Preuve): number =>
