@@ -266,8 +266,11 @@ const REQUIS = [
   ["resources/voix/assets/faster-whisper-small/config.json", "configuration faster-whisper small"],
   ["resources/voix/assets/faster-whisper-small/tokenizer.json", "tokenizer faster-whisper small"],
   ["resources/voix/assets/faster-whisper-small/vocabulary.txt", "vocabulaire faster-whisper small"],
-  ["resources/voix/assets/kokoro-v1.0.fp16.onnx", "Kokoro-82M v1.0"],
-  ["resources/voix/assets/voices-v1.0.bin", "voix Kokoro françaises"],
+  ["resources/alexa/local-model/Qwen3-4B-Q4_K_M.gguf", "le modèle Qwen3-4B d'Alexa v2 (moteur par défaut)"],
+  ["resources/voix/assets/piper-siwis-medium.onnx", "voix Piper siwis"],
+  ["resources/voix/assets/piper-siwis-medium.onnx.json", "configuration Piper siwis"],
+  ["resources/voix/piper_tts.py", "synthèse Piper"],
+  ["resources/voix/python/python.exe", "Python embarqué de la voix"],
   ["resources/voix/assets/vosk-model-small-fr-0.22/conf/model.conf", "modèle Vosk français"],
   ["resources/voix/health/fr-bonjour.wav", "échantillon de santé vocale"],
 ];
@@ -306,6 +309,11 @@ if (snapshotFichiers.length) {
   if (!String(m?.snapshot_version ?? "").startsWith("reference-") || m.patient_count !== 0 || c["app.patients"] !== 0
       || c["app.profiles"] !== 0 || c["auth.users"] !== 0 || m.sha256 !== dumpSha) {
     refuser("Une base clinique est incluse dans le paquet commun :", ["resources/snapshot/ n'est pas l'instantané de référence vide"]);
+  }
+  // A snapshot older than the shipped migrations made a fresh install refuse to start (2026-12-05).
+  let derniere = ""; try { derniere = readdirSync(path.join(CIBLE, "resources", "serveur", "supabase", "migrations")).filter(f => f.endsWith(".sql")).sort().at(-1)?.slice(0, -4) ?? ""; } catch {}
+  if (!derniere || m?.schema_version !== derniere) {
+    refuser("L'instantané de référence ne correspond pas aux migrations livrées :", [`manifeste ${String(m?.schema_version)} ≠ dernière migration ${derniere || "(aucune)"} — relancer node scripts/snapshot-reference.mjs`]);
   }
 }
 

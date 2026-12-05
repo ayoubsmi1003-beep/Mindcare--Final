@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const option = (nom) => (process.argv.includes(nom) ? process.argv[process.argv.indexOf(nom) + 1] : undefined);
 const RUNTIME = "runtime-b11429";
-const MODELE = "MiniCPM-V-4_7-1B-Q4_K_M.gguf";
+const MODELE = "Qwen3-4B-Q4_K_M.gguf"; // Alexa v2, moteur par défaut depuis 2026-12-05
 
 /** Dans une installation, le script est sous resources/cabinet ; dans le dépôt, sous scripts/alexa-v2. */
 function emplacements() {
@@ -22,7 +22,7 @@ function emplacements() {
     return { mode: "installation", voix: path.join(r, "voix"), llm: path.join(r, "alexa", "local-model"), e5: path.join(r, "serveur", "resources", "models", "e5-base") };
   }
   const depot = path.resolve(ICI, "..", "..");
-  return { mode: "dépôt", voix: path.join(depot, "resources", "voix"), llm: path.join(depot, ".cache", "alexa", "minicpm"),
+  return { mode: "dépôt", voix: path.join(depot, "resources", "voix"), llm: path.join(depot, "resources", "alexa", "local-model"),
     e5: path.join(process.env.LOCALAPPDATA ?? "", "MindCare", "modeles", "e5-base") };
 }
 
@@ -100,10 +100,11 @@ actifs, e5, temp = sys.argv[2], sys.argv[3], sys.argv[4]
 audio = os.path.join(temp, "phrase.wav")
 
 def voix():
-    from kokoro_onnx import Kokoro
-    kokoro, charge = chrono(lambda: Kokoro(os.path.join(actifs, "kokoro-v1.0.fp16.onnx"), os.path.join(actifs, "voices-v1.0.bin")))
+    sys.path.insert(1, os.path.dirname(actifs))  # piper_tts.py, next to the voice worker
+    from piper_tts import PiperVoice
+    piper, charge = chrono(lambda: PiperVoice(os.path.join(actifs, "piper-siwis-medium.onnx"), 2))
     texte = "Bonjour, voici la liste des rendez-vous prévus ce matin et cet après-midi au cabinet."
-    (echantillons, frequence), duree = chrono(lambda: kokoro.create(texte, voice="ff_siwis", speed=1.0, lang="fr-fr"))
+    (echantillons, frequence), duree = chrono(lambda: piper.synth(texte))
     with wave.open(audio, "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(frequence)
         w.writeframes((np.clip(echantillons, -1, 1) * 32767).astype("<i2").tobytes())
@@ -135,7 +136,7 @@ def recherche():
     _, duree = chrono(requete)
     return {"chargement": charge, "calcul": duree}
 
-mesurer("synthèse vocale (Kokoro)", voix)
+mesurer("synthèse vocale (Piper siwis)", voix)
 mesurer("transcription (Whisper small)", transcription)
 mesurer("recherche dans les livres (e5-base, une question)", recherche)
 `;
@@ -157,6 +158,16 @@ function voixEtRecherche(lieux) {
   }
 }
 
+/** Lecture seule : Paramètres → Confidentialité → Microphone, dont « applications de bureau » (MindCare en est une). */
+function microphone() {
+  const lire = (cle) => { try { return /Value\s+REG_SZ\s+(\w+)/u.exec(executer("reg", ["query", cle, "/v", "Value"]))?.[1] ?? "non défini"; } catch { return "non défini"; } };
+  const base = String.raw`\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone`;
+  const machine = lire(`HKLM${base}`), utilisateur = lire(`HKCU${base}`), bureau = lire(String.raw`HKCU${base}\NonPackaged`);
+  noter(`  accès au micro sur ce poste : ${machine} ; pour cet utilisateur : ${utilisateur} ; applications de bureau : ${bureau}`);
+  if ([machine, utilisateur, bureau].includes("Deny")) noter("  À FAIRE : Paramètres → Confidentialité → Microphone → autoriser l'accès, et « Autoriser les applications de bureau ».");
+  else noter("  micro autorisé (aucun refus Windows).");
+}
+
 const lieux = emplacements();
 const maintenant = new Date();
 const horodatage = new Date(maintenant.getTime() - maintenant.getTimezoneOffset() * 60_000).toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-");
@@ -164,11 +175,12 @@ noter(`MindCare — rapport matériel du ${maintenant.toLocaleString("fr-FR")} (
 noter("Comptez quelques minutes. Fermez les autres programmes pour une mesure juste.");
 section("Matériel", () => materiel(lieux));
 section("Lecture du disque", () => lectureDisque(path.join(lieux.e5, "model.onnx")));
-section("Modèle de langue (MiniCPM 1B)", () => {
+section("Modèle de langue (Qwen3-4B, Alexa v2)", () => {
   if (!existsSync(path.join(lieux.llm, MODELE))) throw new Error("modèle de langue absent");
   modeleDeLangue(lieux);
 });
 section("Voix et recherche", () => voixEtRecherche(lieux));
+section("Microphone (confidentialité Windows)", microphone);
 
 const bureau = path.join(os.homedir(), "Desktop");
 const sortie = option("--sortie") ?? path.join(existsSync(bureau) ? bureau : os.homedir(), `mindcare-rapport-materiel-${horodatage}.txt`);
