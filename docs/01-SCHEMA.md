@@ -762,6 +762,54 @@ ALTER TABLE app.jarvis_actions ADD CONSTRAINT jarvis_must_confirm
 ```
 > Ce n'est plus une convention applicative. C'est une contrainte. Elle ne peut pas être oubliée.
 
+### 11.1 Alexa — tours durables (ADR-055, migration 245)
+
+```sql
+CREATE TABLE app.alexa_turn_jobs (
+    client_turn_id        uuid PRIMARY KEY,
+    conversation_id       uuid NOT NULL,
+    user_id               uuid NOT NULL,          -- auth.uid() du créateur
+    cabinet_id            uuid NOT NULL,          -- app.current_cabinet()
+    seq                   integer NOT NULL,       -- sans trou par conversation (verrou de la conversation)
+    parent_client_turn_id uuid,
+    dialogue_act          text CHECK (length(dialogue_act) <= 40),
+    state                 text NOT NULL DEFAULT 'queued'
+                          CHECK (state IN ('queued','running','done','failed','cancelled','interrupted')),
+    stage                 text CHECK (length(stage) <= 40),
+    attempt               integer NOT NULL DEFAULT 1 CHECK (attempt BETWEEN 1 AND 10),
+    lease_owner           text CHECK (length(lease_owner) <= 80),   -- identifiant de démarrage du serveur
+    heartbeat_at          timestamptz,
+    queued_at             timestamptz NOT NULL DEFAULT now(),
+    started_at            timestamptz,
+    finished_at           timestamptz,
+    cancel_reason         text CHECK (cancel_reason IN ('stop','correction','replacement')),
+    failure_code          text CHECK (length(failure_code) <= 60),
+    UNIQUE (conversation_id, seq)
+);
+
+CREATE TABLE app.alexa_turn_events (
+    client_turn_id  uuid NOT NULL REFERENCES app.alexa_turn_jobs(client_turn_id),
+    seq             integer NOT NULL,             -- sans trou par tour, toutes tentatives (verrou du tour)
+    attempt         integer NOT NULL CHECK (attempt BETWEEN 1 AND 10),   -- 246 : tentative qui l'a écrit
+    kind            text NOT NULL CHECK (kind IN ('stage','sentence','proposal','done','progress')),
+    payload         jsonb NOT NULL CHECK (octet_length(payload::text) <= 16000),
+    created_at      timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (client_turn_id, seq)
+);
+```
+
+> RLS activée **et** forcée. `authenticated` lit ses seuls tours (`user_id = auth.uid()`,
+> événements via leur tour) ; aucune écriture directe, aucun `DELETE` pour personne.
+> Écritures par portes uniquement : `enqueue_alexa_turn`, `lease_next_alexa_turn`,
+> `heartbeat_alexa_turn`, `append_alexa_turn_event`, `finish_alexa_turn`, `cancel_alexa_turn` ;
+> lecture de reprise : `read_alexa_turn_events(after_seq)`. Un seul tour `running` par
+> conversation ; bail vivant = battement de cœur de moins de 120 s sous le même `lease_owner`,
+> sinon `interrupted`. `trg_audit` sur `alexa_turn_jobs`.
+> **Jeton de clôture (246).** `heartbeat`, `append` et `finish` exigent `attempt = p_attempt` :
+> un exécutant figé d'une tentative précédente ne peut plus écrire. `read_alexa_turn_events` ne
+> rend que les événements de la tentative courante. Le parent d'un tour est un tour de la même
+> conversation et du même utilisateur, sinon erreur générique.
+
 ---
 
 ## 12. JOURNAL D'AUDIT (R6)
