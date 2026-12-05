@@ -52,8 +52,17 @@ export async function runAlexaV2(rawInput: TurnInput, deps: V2Dependencies, emit
   if (clauses.length < 2 || refusalFor(rawInput.text)) return runOne(rawInput, deps, emit, signal);
   let carried: Memory | undefined, last: Extract<AlexaEvent, { type: "done" }> | undefined;
   const statuses: AgentTerminal[] = [];
+  // « Son poids et sa tension » read the same measurements twice: a sentence already said (name prefix aside) is not said again.
+  // Two different patients may get the same sentence: it is dropped only when no two different names lead it.
+  const said = new Map<string, string>();
+  const split = (text: string) => { const m = /^([^:\n]{1,80}) : /u.exec(text); return { who: m?.[1] ?? "", bare: m ? text.slice(m[0].length).trim() : text.trim() }; };
   for (const text of clauses) {
     carried = await runOne({ ...rawInput, text }, deps, (event) => {
+      if (event.type === "sentence") {
+        const { who, bare } = split(event.text), before = said.get(bare);
+        if (before !== undefined && (!before || !who || before === who)) return;
+        said.set(bare, who);
+      }
       if (event.type !== "done") { emit(event); return; }
       last = event; if (event.status) statuses.push(event.status);
     }, signal, carried);
@@ -181,7 +190,9 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
     let modelStatus: readonly string[] = [];
     let modelFilters: NonNullable<Plan["filters"]> = [];
     if (!plan && routed && routed.unread?.length && (routed.plan.intent === "patients" || routed.plan.intent === "clarify" || routed.label === "unclear" || (routed.p ?? 1) < 0.5)) {
-      const linked = await linkEntities(deps.db, routed.unread.join(" "), asOf, signal).catch(() => null);
+      // One retry: a read that fails under load (d6: 3 of 200 turns) would otherwise fall to the slow model and two readings.
+      const link = () => linkEntities(deps.db, routed.unread!.join(" "), asOf, signal);
+      const linked = await link().catch(() => { if (signal.aborted) return null; trace["linkRetry"] = true; return link(); }).catch(() => { trace["linkFailed"] = true; return null; });
       if (linked) {
         // « Et schizophrénie paranoïde ? » after a count of patients asks the same kind of answer.
         const carried = memory.lastPlan?.intent === "patients" && /^\s*(?:et|pas ça|non|plutôt)\b/iu.test(input.text) ? memory.lastPlan.output : undefined;

@@ -90,3 +90,9 @@ describe("a family name asked as a list", () => {
     expect(cuedPlan("liste des absents", undefined, { pagePatient: false })).toBeNull();
   });
 });
+
+describe("a consultation to come", () => {
+  it("« sa prochaine séance » is the next appointment, not past records", () => {
+    expect(cuedPlan("Sa prochaine séance, c'est quand ?", undefined, { pagePatient: true })).toMatchObject({ intent: "agenda", output: "detail", subject: { ref: "page" } });
+  });
+});

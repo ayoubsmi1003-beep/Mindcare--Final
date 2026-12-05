@@ -67,6 +67,11 @@ describe("alexa v2 engine", () => {
     expect(result.said.join(" ")).toMatch(/rendez-vous/iu);
     expect(result.memory.pending).toBeUndefined();
   });
+  it("does not say the same answer twice when two parts of one question read the same record", async () => {
+    const result = await turn("sa tension et son poids ?", { listIds: [], lastPlan: null, focusPatientId: id }, "{}", []);
+    expect(result.said.length).toBeGreaterThan(0);
+    expect(new Set(result.said).size).toBe(result.said.length);
+  });
   it("takes the one name offered when the next question speaks of « him »", async () => {
     const other = "33333333-3333-4333-8333-333333333333";
     const stored = { listIds: [], lastPlan: null, pending: { question: "combien de séances pour Zorblax", candidates: [{ patientId: other, label: "karim zorblax" }] } };
