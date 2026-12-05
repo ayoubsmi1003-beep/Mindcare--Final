@@ -24,6 +24,12 @@ describe("alexa v2 cues", () => {
     expect(cuedPlan("affiche tous ses rendez-vous", undefined, page)).toEqual({ intent: "agenda", subject: { ref: "page" }, output: "list" });
     expect(cuedPlan("tous les rendez-vous de demain", undefined, none)).toBeNull();
   });
+  it("hands a lowercase name after « rendez-vous de » to the resolver, never to the practice agenda", () => {
+    expect(cuedPlan("le prochain rdv de zerbouti", undefined, none)).toEqual({ intent: "agenda", subject: { ref: "named", name: "zerbouti" }, output: "detail" });
+    expect(cuedPlan("dernier rendez-vous pour karim zerbouti ?", undefined, none)).toMatchObject({ subject: { ref: "named", name: "karim zerbouti" } });
+    expect(cuedPlan("le prochain rendez-vous de demain", undefined, none)).toMatchObject({ subject: { ref: "none" } });
+    expect(cuedPlan("le prochain rendez-vous de la semaine", undefined, none)).toMatchObject({ subject: { ref: "none" } });
+  });
   it("leaves changes and other questions alone", () => {
     expect(cuedPlan("déplace son prochain rendez-vous à jeudi", undefined, page)).toBeNull();
     expect(cuedPlan("qui vient demain", undefined, none)).toBeNull();

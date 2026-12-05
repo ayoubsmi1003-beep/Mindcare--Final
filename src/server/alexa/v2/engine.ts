@@ -162,7 +162,12 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
     return { ...memory, rest: [] };
   }
 
-  const parsed = turnInput.parse(rawInput);
+  // After « De quel patient parlez-vous ? », a short reply with no question in it is the name: the question is asked again for it.
+  const reply = rawInput.text.trim().replace(/[.!]+$/u, "");
+  const forName = pending && !pending.labels && !pending.candidates && reply.split(/\s+/u).length <= 4 && !/[?]/u.test(reply)
+    && !/\b(?:quel|quelle|quand|combien|qui|ou|comment|pourquoi|et)\b/u.test(fold(reply)) ? reply.replace(/^(?:c'est|pour|de|chez)\s+/iu, "") : null;
+  if (forName) trace["dialogueAct"] = "name-for-pending";
+  const parsed = turnInput.parse(forName && pending ? { ...rawInput, text: `${pending.question.trim().replace(/[?.!\s]+$/u, "")} — ${forName}` } : rawInput);
   // A consultation open on screen fixes whom « ce patient » means, and a stale patient id cannot override it.
   const { input: typed } = await withConsultationPatient(parsed, deps.db, signal, deps.actor);
   // « conbien de dosier san numéro » is read as the practice words it misspells; names are never touched.
@@ -204,7 +209,7 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
     const otherAt = OTHER_ONE.test(fold(input.text)) && memory.lastPlan && memory.listIds.length === 2 && memory.focusPatientId ? memory.listIds.indexOf(memory.focusPatientId) : -1;
     const swapped: Plan | null = otherAt >= 0 && memory.lastPlan ? { ...memory.lastPlan, subject: { ref: "listItem", ordinal: otherAt === 0 ? 2 : 1 } } : null;
     if (swapped) trace["dialogueAct"] = "other-one";
-    const routed = injected ? { plan: injected, sure: true } as const : swapped ? { plan: swapped, sure: true } as const : picked ? { plan: planFor(picked, input.text, state, asOf).plan, sure: true } as const : await routePlan(input.text, state, asOf, deps.embed).catch(() => null);
+    const routed = injected ? { plan: injected, sure: true } as const : swapped ? { plan: swapped, sure: true } as const : picked ? { plan: planFor(picked, input.text, state, asOf).plan, sure: true } as const : await routePlan(forName && pending ? pending.question : input.text, state, asOf, deps.embed).catch(() => null);
     const cued = injected || picked ? null : cuedPlan(input.text, routed?.plan, { pagePatient: !!pagePatientId });
     // A list condition no gate holds (allergies, emergency contact…) is said at once, even when the reading is unsure: linking or the model would answer another question.
     const early = !cued && !injected && routed ? unsupportedFor(routed.plan, input.text) : null;
@@ -214,7 +219,7 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
       done("completed", { outcome: "capability_unavailable" });
       return memory;
     }
-    let plan = cued ?? (routed?.sure ? routed.plan : null);
+    let plan = cued ?? (routed?.sure || (forName && routed?.plan.intent === "patient") ? routed?.plan ?? null : null);
     // Words no slot read may name a diagnosis or a drug of the cabinet: ask the data, never a list of expressions. What was linked is said.
     let linkedLabels: readonly string[] = [];
     let modelStatus: readonly string[] = [];
@@ -265,13 +270,21 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
     plan = phoneLookupPlan(plan, input.text);
     plan = patientSection(plan, input.text);
     plan = notesSection(plan, input.text);
+    // « Le téléphone de rafik », « quel âge a samira »: one person's read with nobody in view. Before asking « de quel
+    // patient ? », the data says whether a word of the sentence is a patient's name; if so the resolver offers the names.
+    if (forName && plan.subject.ref !== "list" && plan.subject.ref !== "listItem") plan = { ...plan, subject: { ref: "named", name: forName } };
+    else if ((plan.subject.ref === "focus" || plan.subject.ref === "page") && !pagePatientId && !memory.focusPatientId) {
+      const linked = await linkEntities(deps.db, input.text, asOf, signal).catch(() => null);
+      if (linked?.surnameOnly) { plan = { ...plan, subject: { ref: "named", name: linked.surnameOnly } }; trace["nameFromData"] = true; }
+    }
     // Whoever wrote the plan, the same deterministic gate checks it before anything is read.
     const checked = validatePlan(plan, { pagePatient: !!pagePatientId, focusPatient: !!memory.focusPatientId, listSize: memory.listIds.length }, input.text);
     if (!checked.ok) {
       trace["verdict"] = `validator:${checked.reason}`;
       say(checked.reason === "no-patient" ? copy.whichPatient : copy.rephrase);
       done("needs_input");
-      return memory;
+      // « De quel patient ? »: the question waits one turn for a name.
+      return checked.reason === "no-patient" ? { ...memory, pending: { question: input.text } } : memory;
     }
     plan = checked.plan;
     trace["plan"] = shape(plan);
@@ -318,7 +331,8 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
       say(resolved.ask);
       done("needs_input");
       // Offered names become the current list, so « le deuxième » picks one.
-      return resolved.candidates ? { ...memory, listIds: resolved.candidates.map((c) => c.patientId), listSpec: undefined, listComplete: true, rest: [], pending: { question: input.text, candidates: resolved.candidates } } : memory;
+      return resolved.candidates ? { ...memory, listIds: resolved.candidates.map((c) => c.patientId), listSpec: undefined, listComplete: true, rest: [], pending: { question: input.text, candidates: resolved.candidates } }
+        : resolved.ask === copy.whichPatient ? { ...memory, pending: { question: input.text } } : memory;
     }
     trace["resolution"] = { patient: !!resolved.patientId, patients: resolved.patientIds?.length, period: resolved.period, compare: resolved.compare };
     emit({ type: "stage", stage: "context" });

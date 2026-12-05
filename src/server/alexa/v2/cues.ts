@@ -16,9 +16,15 @@ const PRONOUN =/\b(?:son|sa|elle|il|lui|cette patiente|ce patient)\b/u;
  * Questions whose words settle the read, whatever the router or the model hesitated about: a written phone number, and
  * « the next appointment ». Never for a request to change something. `routed` only supplies a name the router found.
  */
+/**
+ * « Le prochain rendez-vous de ouarous »: a word after « rendez-vous de / pour / chez » that is no time word is a person, even
+ * lowercase. It is handed to the resolver (found, asked or absent), never dropped to the practice's agenda.
+ */
+const OF_SOMEONE = /\b(?:rendez[- ]?vous|rdv|consultation|seance|visite)\s+(?:de|du|pour|chez)\s+(?!(?:demain|aujourd|apres|hier|avant|la |le |l'|les |ce |cet|cette|ces |mon |ma |mes |son |sa |ses |lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|\d|matin|soir|midi|patient|monsieur|madame|lui|elle)\b)([a-z][a-z'-]{2,30}(?: [a-z][a-z'-]{2,30})?)\s*(?:[?.!,]|$)/u;
 export function cuedPlan(question: string, routed: Plan | undefined, screen: { readonly pagePatient: boolean }): Plan | null {
   if (asksForAChange(question)) return null;
-  const named = routed?.subject.ref === "named" ? routed.subject : null;
+  const someone = OF_SOMEONE.exec(fold(question))?.[1];
+  const named = routed?.subject.ref === "named" ? routed.subject : someone ? { ref: "named" as const, name: someone } : null;
   if (!named && phoneIn(question)) return phoneLookupPlan({ intent: "patients", subject: { ref: "none" } }, question);
   const said = fold(question);
   // « Qui s'appelle Benali ? »: a search of the patients by that name, whatever screen the router thought of.

@@ -79,6 +79,18 @@ describe("alexa v2 engine", () => {
     expect(result.said.join(" ")).not.toMatch(/De quel patient/u);
     expect(result.memory.focusPatientId).toBe(other);
   });
+  it("after « de quel patient ? », a name alone asks the waiting question for that name; a new question does not", async () => {
+    process.env["ALEXA_TRACE"] = "1";
+    try {
+      const stored = { listIds: [], lastPlan: null, pending: { question: "il a quel âge ?" } };
+      const named = await turn("Karim Zorblax.", stored, "{}", []);
+      const trace = JSON.stringify(named.events.filter((e) => e.type === "trace"));
+      expect(trace).toContain("name-for-pending");
+      expect(trace).toContain("search_patients");
+      const other = await turn("qui vient demain ?", stored, '{"intent":"agenda","subject":{"ref":"none"},"period":"demain"}', { total: 0, rows: [], totals: {}, complete: true, offset: 0 });
+      expect(JSON.stringify(other.events)).not.toContain("name-for-pending");
+    } finally { delete process.env["ALEXA_TRACE"]; }
+  });
   it("gives the rest of a long answer without asking the model", async () => {
     const result = await turn("la suite", { listIds: [], lastPlan: null, rest: ["quatrième", "cinquième"], restPage: "" }, "{}", null);
     expect(result.said).toEqual(["quatrième", "cinquième"]);
