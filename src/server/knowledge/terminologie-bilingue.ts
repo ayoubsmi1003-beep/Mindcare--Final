@@ -69,7 +69,7 @@ const UNITES_INVARIANTES: ReadonlySet<string> = new Set([
 const MAX_REQUETES_BILINGUES = 6;
 
 /** Version de la table de terminologie — à changer à chaque évolution. */
-export const VERSION_TERMINOLOGIE = "fr-en-clinique-v4" as const;
+export const VERSION_TERMINOLOGIE = "fr-en-clinique-v5" as const;
 
 /**
  * Interrupteur global. `false` = aucune expansion, exactement le comportement
@@ -183,7 +183,7 @@ export const CORRESPONDANCES: readonly CorrespondanceTerminologie[] = [
   },
   {
     id: "arret-traitement",
-    fr: ["arret du traitement", "comment arreter", "sevrage"],
+    fr: ["arret du traitement", "comment arreter", "sevrage", "quand on arrete", "si on arrete", "on l arrete", "a l arret", "apres l arret", "arret brutal", "arreter brutalement"],
     en: ["how to stop", "tapering", "discontinuation"],
     rubriques: ["How to Stop"],
     origine: "livre",
