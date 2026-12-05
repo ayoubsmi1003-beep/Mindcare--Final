@@ -406,6 +406,14 @@ phrasings.** Verdicts `verdicts-hc2-a.json`, grader `.eval-out/grade-hc2.cjs`. N
    rdv de prévu ? ») (5); « les absents » counted patients (1); a diagnosis + drug count got an old v1 message (1).
 6. Books: the fact absent from the quoted passages in 24 of 40.
 Next honest measure: HC-3, after general work on these kinds (never sentence fixes).
+General work after HC-2 (bffc0356, e420dfcd, fc6caa25, 7d835722, 7fbc1587; 1 389 tests): shorthand table (ttt, diag,
+consult, atcd, ordo, péni, semaine/mois pro…); a title marks the next word as a name; counts naming no patient count
+people when nobody is in view; a lone name with an appointment / last-visit / phone question asks which one and keeps
+the read; « absents » are missed appointments (« il me manque » excluded after a d12 regression); unconfirmed
+appointments with no period are the upcoming ones; an unsure reading that read every word and holds a state or filter
+is used (measured: period alone 73 %, so excluded); diagnosis/drug conditions are linked before being called
+unsupported, and that message no longer claims patient lists cannot be filtered by them.
+d12-docteur (server of 7d835722): same as d11 except 016 (the « manque » regression, fixed in 7fbc1587) → 181/12/7.
 
 ## d10 and the HC-1 rerun (server 49ff3dad, coverage arbiter in)
 - d10-docteur: 182 / 12 / 6 (one regression, 046: the arbiter made a summary request unsure → model 268 s → case
