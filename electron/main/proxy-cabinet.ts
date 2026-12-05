@@ -49,7 +49,7 @@ function filtrerEntetes(entetes: IncomingHttpHeaders): IncomingHttpHeaders {
  */
 export function delaiAmontProxy(pathname: string): number {
   // Au-dessus du budget d'un tour Alexa (980 s, src/shared/alexa/agent.ts) : sinon le proxy coupe avant elle.
-  if (pathname === "/api/alexa/turn") return 1_020_000;
+  if (pathname === "/api/alexa/turn") return 3_660_000; // owner Q8: v2 may think up to the route's one-hour safety net (route.ts)
   const voix = ["/api/jarvis/jarvis-voice-session", "/api/jarvis/jarvis-voice-out", "/api/jarvis/jarvis-voice-in", "/api/jarvis/jarvis-wake"];
   return voix.includes(pathname) ? 660_000 : 120_000;
 }

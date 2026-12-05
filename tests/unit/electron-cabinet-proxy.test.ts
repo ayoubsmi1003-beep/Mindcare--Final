@@ -127,7 +127,7 @@ describe.skipIf(process.platform !== "win32" && !certDir)("clinic HTTPS transpor
     for (const route of ["jarvis-voice-session", "jarvis-voice-in", "jarvis-voice-out", "jarvis-wake"]) {
       expect(delaiAmontProxy(`/api/jarvis/${route}`)).toBeGreaterThan(360_000);
     }
-    expect(delaiAmontProxy("/api/alexa/turn")).toBeGreaterThan(980_000);
+    expect(delaiAmontProxy("/api/alexa/turn")).toBeGreaterThan(3_600_000);
     expect(delaiAmontProxy("/api/db/rpc")).toBe(120_000);
   });
   // T0.7 — « le micro marche mais rien n'est transcrit » : à froid, la préparation vocale dépasse les 120 s que le proxy

@@ -42,7 +42,7 @@ export interface AlexaTurnResult { texte: string; sources: AlexaSource[]; blocks
  * not heard yet are returned as stream records for the same reader. Null when the log cannot finish the turn.
  */
 async function resumedRecords(turnId: string, heard: number, proposalSeen: boolean, signal?: AbortSignal): Promise<string | null> {
-  for (let tries = 0; tries < 300; tries++) {
+  for (let tries = 0; tries < 1_800; tries++) { // 1 h at 2 s: a long v2 turn is still worth re-attaching to (owner Q8)
     if (signal?.aborted) return null;
     const read = await db().invokeFunction<{ state?: string; events?: { kind?: string; payload?: { type?: string } }[] }>("alexa-turn-reattach", { clientTurnId: turnId, after: 0 }, signal);
     if (!read.ok) return null;
