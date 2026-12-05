@@ -7,6 +7,7 @@ import { isSameOriginRequest } from "@/server/auth/same-origin";
 import { env } from "@/server/env";
 import { lireCorpsVoix } from "@/server/voice/corps";
 import { demanderVoixNative } from "@/server/voice/runtime";
+import { ALEXA_TTS_MODEL } from "@/server/alexa/model-policy";
 import { sessionVoix, voixLocaleConfiguree } from "@/server/voice/session";
 import { segmenterVoix } from "@/shared/jarvis/segments-voix";
 import { z } from "zod";
@@ -66,7 +67,7 @@ export async function POST(req: Request): Promise<Response> {
         return new Response(new Uint8Array(audio), {
           headers: {
             "X-Alexa-Voice-Provider": "local",
-            "X-Alexa-Voice-Model": "kokoro-82m-v1.0-ff_siwis",
+            "X-Alexa-Voice-Model": ALEXA_TTS_MODEL,
             "X-Alexa-Sample-Rate": String(audio.readUInt32LE(24)),
             "Content-Type": "audio/wav",
             "Cache-Control": "no-store",
@@ -110,8 +111,8 @@ export async function POST(req: Request): Promise<Response> {
     return new Response(new Uint8Array(audio), {
       headers: {
         "X-Alexa-Voice-Provider": "local",
-        "X-Alexa-Voice-Model": resultat.model ?? "kokoro-82m-v1.0-ff_siwis",
-        "X-Alexa-Sample-Rate": String(resultat.sampleRate ?? 24_000),
+        "X-Alexa-Voice-Model": resultat.model ?? ALEXA_TTS_MODEL,
+        "X-Alexa-Sample-Rate": String(resultat.sampleRate ?? 22_050),
         "Content-Type": "audio/wav",
         "Cache-Control": "no-store",
         "X-Alexa-Run-ID": v.data.runId,

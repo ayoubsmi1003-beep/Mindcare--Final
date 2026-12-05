@@ -73,6 +73,7 @@ extraResources:
     to: alexa/local-model
     filter:
       - "MiniCPM-V-4_7-1B-Q4_K_M.gguf"
+      - "Qwen3-4B-Q4_K_M.gguf"
       - "llama-b11429.zip"
       - "runtime-b11429/*.exe"
       - "runtime-b11429/*.dll"
@@ -104,6 +105,8 @@ extraResources:
       - "**/*"
       - "!**/__pycache__/**"
       - "!**/*.pyc"
+      - "!assets/kokoro-v1.0.fp16.onnx"
+      - "!assets/voices-v1.0.bin"
   # `resources/serveur` est assemblé par `scripts/preparer-paquet.mjs` : la
   # sortie autonome de Next, `public/`, `supabase/{bootstrap,migrations}` et
   # les trois seuls scripts livrés. Une racine unique, parce que le serveur,

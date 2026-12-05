@@ -44,7 +44,7 @@ function wav(): Buffer {
   b.writeUInt32LE(16, 16);
   b.writeUInt16LE(1, 20);
   b.writeUInt16LE(1, 22);
-  b.writeUInt32LE(24_000, 24);
+  b.writeUInt32LE(22_050, 24);
   b.writeUInt32LE(48_000, 28);
   b.writeUInt16LE(2, 32);
   b.writeUInt16LE(16, 34);
@@ -137,7 +137,7 @@ describe("local voice API boundary", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("X-Alexa-Voice-Provider")).toBe("local");
-    expect(response.headers.get("X-Alexa-Voice-Model")).toBe("kokoro-82m-v1.0-ff_siwis");
+    expect(response.headers.get("X-Alexa-Voice-Model")).toBe("piper-siwis-medium");
     expect(response.headers.get("Content-Type")).toBe("audio/wav");
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(audio.subarray(0, 4).toString()).toBe("RIFF");
@@ -150,13 +150,13 @@ describe("local voice API boundary", () => {
     native.mockResolvedValue({
       audioBase64: wav().toString("base64"),
       mimeType: "audio/wav",
-      sampleRate: 24_000,
-      model: "kokoro-82m-v1.0-ff_siwis",
+      sampleRate: 22_050,
+      model: "piper-siwis-medium",
     });
     const response = await tts(request({ ...ids, texte: "Bonjour. Comment allez-vous ?" }));
     expect(response.headers.get("X-Alexa-Voice-Provider")).toBe("local");
-    expect(response.headers.get("X-Alexa-Voice-Model")).toBe("kokoro-82m-v1.0-ff_siwis");
-    expect(response.headers.get("X-Alexa-Sample-Rate")).toBe("24000");
+    expect(response.headers.get("X-Alexa-Voice-Model")).toBe("piper-siwis-medium");
+    expect(response.headers.get("X-Alexa-Sample-Rate")).toBe("22050");
     expect(response.headers.get("Content-Type")).toBe("audio/wav");
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(response.headers.get("X-Alexa-Utterance-ID")).toBe(ids.utteranceId);
@@ -176,8 +176,8 @@ describe("local voice API boundary", () => {
     native.mockResolvedValue({
       audioBase64: wav().toString("base64"),
       mimeType: "audio/wav",
-      sampleRate: 24_000,
-      model: "kokoro-82m-v1.0-ff_siwis",
+      sampleRate: 22_050,
+      model: "piper-siwis-medium",
     });
 
     const response = await tts(request({ ...ids, texte }));

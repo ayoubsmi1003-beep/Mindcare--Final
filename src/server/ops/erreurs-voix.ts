@@ -16,7 +16,7 @@ const CODES = new Set([
   // workers Python (resources/voix/*.py)
   "action", "confiance", "json", "langue-non-supportee", "role", "silence", "volume", "health", "runtime", "network-disabled",
   "assets", "assets:health", "assets:stt", "assets:tts", "configuration:role", "configuration:threads", "health:stt", "health:tts",
-  "runtime:faster-whisper", "runtime:kokoro-onnx",
+  "runtime:faster-whisper", "runtime:phonemizer",
   // serveur (src/server/voice)
   "annulee", "occupe", "timeout", "format", "regle-metier", "live-read-unavailable",
   "configuration", "configuration: chemins", "configuration: modele", "configuration: sante", "configuration: session", "configuration: voix-locale",

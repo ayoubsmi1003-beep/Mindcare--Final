@@ -7,8 +7,8 @@ The clinic build includes the following local components:
 - **PyAV 19.0.2** — BSD-3-Clause. In-memory audio decoding.
 - **tokenizers 0.23.3** — Apache-2.0. Tokenizer runtime for faster-whisper.
 - **huggingface-hub 2.3.0** — Apache-2.0. Offline asset resolution only (`local_files_only=True`).
-- **Kokoro-82M v1.0** — Apache-2.0 weights; ONNX export from `thewh1teagle/kokoro-onnx` release `model-files-v1.1`, used under its MIT export code. Official weights SHA-256: `496dba118d1a58f5f3db2efc88dbdc216e0483fc89fe6e47ee1f2c53f18ad1e4`.
-- **Kokoro French voice `ff_siwis`** — CC-BY 4.0, derived from the SIWIS dataset. Attribution retained in `model-licenses/`.
+- **Piper voice `fr_FR-siwis-medium`** (file `piper-siwis-medium.onnx`) — trained on the SIWIS French speech dataset (University of Edinburgh, https://datashare.is.ed.ac.uk/handle/10283/2353), licensed CC-BY 4.0. Voice from `rhasspy/piper-voices`; Piper is MIT. Attribution: "SIWIS French Speech Synthesis Database", CC-BY 4.0.
+- **ONNX Runtime 1.30.0** — MIT. CPU inference for the Piper voice.
 - **Vosk 0.3.45 and `vosk-model-small-fr-0.22`** — Apache-2.0.
 - **espeak-ng runtime and data** (`espeakng-loader`) — GPL-3.0-or-later. The clinic installation retains this notice and the upstream licence/source offer. The worker is a separate process; the application does not relicense the GPL component.
 - **phonemizer 3.4.0** — GPL-3.0-or-later.

@@ -44,8 +44,8 @@ await modele("assets/faster-whisper-small/config.json", 2_370, "b55496ac7940a7ae
 await modele("assets/faster-whisper-small/model.bin", 483_546_902, "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671");
 await modele("assets/faster-whisper-small/tokenizer.json", 2_203_239, "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab");
 await modele("assets/faster-whisper-small/vocabulary.txt", 459_861, "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913");
-await modele("assets/kokoro-v1.0.fp16.onnx", 163_527_961, "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96");
-await modele("assets/voices-v1.0.bin", 28_214_398, "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d");
+await modele("assets/piper-siwis-medium.onnx", 63_149_190, "b015076c2bedcff22fbedd5da6ffb49b7d0abb2e3bdc51e1a7906e0000e411ed");
+await modele("assets/piper-siwis-medium.onnx.json", 4_875, "39479916c2db192b5ac9764daddd0c744d83e023ad890c6976c0633ae4df8959");
 check("worker STT/TTS", existsSync(join(VOIX, "native-voice-worker.py")));
 check("worker réveil", existsSync(join(VOIX, "wake-voice-worker.py")));
 check("santé vocale", existsSync(join(VOIX, "health", "fr-bonjour.wav")));
@@ -55,7 +55,8 @@ check("dépendances Python", existsSync(join(VOIX, "requirements.txt")));
 check("faster-whisper", existsSync(join(VOIX, "packages", "faster_whisper")));
 check("ctranslate2", existsSync(join(VOIX, "packages", "ctranslate2")));
 check("av", existsSync(join(VOIX, "packages", "av")));
-check("kokoro-onnx", existsSync(join(VOIX, "packages", "kokoro_onnx")));
+check("phonemizer", existsSync(join(VOIX, "packages", "phonemizer")));
+check("piper_tts.py", existsSync(join(VOIX, "piper_tts.py")));
 check("vosk", existsSync(join(VOIX, "packages", "vosk")));
 check("espeak-ng", existsSync(join(VOIX, "packages", "espeakng_loader", "espeak-ng.dll")));
 

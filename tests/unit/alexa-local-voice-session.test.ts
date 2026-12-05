@@ -7,7 +7,7 @@ const { prepare, stop, status, actor, config } = vi.hoisted(() => ({
   status: vi.fn().mockReturnValue({
     provider: "local",
     stt: "faster-whisper-small-int8",
-    tts: "kokoro-82m-v1.0-ff_siwis",
+    tts: "piper-siwis-medium",
     worker: "ready",
   }),
   actor: { id: "doctor" },
@@ -66,7 +66,7 @@ describe("local capture lifecycle", () => {
       data: {
         provider: "local",
         stt: "faster-whisper-small-int8",
-        tts: "kokoro-82m-v1.0-ff_siwis",
+        tts: "piper-siwis-medium",
       },
     });
     expect(prepare).toHaveBeenCalledWith("a".repeat(64), expect.any(AbortSignal), true);

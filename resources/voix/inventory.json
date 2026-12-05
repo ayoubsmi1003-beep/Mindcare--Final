@@ -1,13 +1,13 @@
 [
   {
     "path": "README.md",
-    "bytes": 2870,
-    "sha256": "f3440f1989d872894d125d38ae3fd909d89f30f9fc4f075c7c8b81e1c1ec0bed"
+    "bytes": 2823,
+    "sha256": "18a1135d06dd2d87005041fccb0f572b5bfefef392483529ffe8544895029bfe"
   },
   {
     "path": "THIRD-PARTY-NOTICES.md",
-    "bytes": 1786,
-    "sha256": "ed6306e7143cbcc048e7e6e135d7e9b437de8fb3d8ffeebcbe1da31c19d9ecd9"
+    "bytes": 1815,
+    "sha256": "5fc6fee8f885d6d0ce8a1bfbd66369c55b25b7ba08af6dff9ace6d1cced5bd7b"
   },
   {
     "path": "assets/faster-whisper-small/config.json",
@@ -30,14 +30,14 @@
     "sha256": "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913"
   },
   {
-    "path": "assets/kokoro-v1.0.fp16.onnx",
-    "bytes": 163527961,
-    "sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96"
+    "path": "assets/piper-siwis-medium.onnx",
+    "bytes": 63149190,
+    "sha256": "b015076c2bedcff22fbedd5da6ffb49b7d0abb2e3bdc51e1a7906e0000e411ed"
   },
   {
-    "path": "assets/voices-v1.0.bin",
-    "bytes": 28214398,
-    "sha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d"
+    "path": "assets/piper-siwis-medium.onnx.json",
+    "bytes": 4875,
+    "sha256": "39479916c2db192b5ac9764daddd0c744d83e023ad890c6976c0633ae4df8959"
   },
   {
     "path": "assets/vosk-model-small-fr-0.22/README",
@@ -116,23 +116,23 @@
   },
   {
     "path": "lock.json",
-    "bytes": 16537,
-    "sha256": "cee4a2e35e3f5440065dda6555dee58c38df6f3f97595c4b0d15feeb16c8f214"
+    "bytes": 16898,
+    "sha256": "e8460e049e30b078b283c6f74f0bcc2e3824b330e263988c8b64fe1f42403e2c"
   },
   {
     "path": "model-licenses/KOKORO-ff_siwis.txt",
-    "bytes": 685,
-    "sha256": "c282b8795783d197e18648553fbde572d922d175db63ecb69206d2b073034a61"
+    "bytes": 697,
+    "sha256": "b6f7374cb9e94e135cb79c72c72cbfe8b5b0bac8baab045330cf62e6a01dceb6"
   },
   {
     "path": "model-licenses/VOSK-fr-small.txt",
-    "bytes": 393,
-    "sha256": "107c5d901cbe11e8b29f56b8b721549ec250a2b15b9596c73e522603c5c1844b"
+    "bytes": 401,
+    "sha256": "cc775f58dfc61fbf3f3e64a1e5f81992872c23935b1708e5d7cde814a7c79471"
   },
   {
     "path": "native-voice-worker.py",
-    "bytes": 9991,
-    "sha256": "489a6b0f69eabf966c3c6ac785b8fa53248234be130c74443ac472f1cc9994c5"
+    "bytes": 9370,
+    "sha256": "cf78a321230d2f97a9e5820fa29fbd01d657168f64e4b0a0866558e445fac81d"
   },
   {
     "path": "packages/_cffi_backend.cp312-win_amd64.pyd",
@@ -16175,6 +16175,11 @@
     "sha256": "953408cd2570f0c83dc2fe39f7e4e388e41eeb05738aa69196a5f6ffcf6ba79e"
   },
   {
+    "path": "piper_tts.py",
+    "bytes": 3382,
+    "sha256": "d79ad78c1903b07e19b49d97e03229a8acf665e39a6a0080c5b11f84dbd5f24b"
+  },
+  {
     "path": "python/DLLs/_asyncio.pyd",
     "bytes": 75056,
     "sha256": "c32c4cde3ba5364fe60693cfdf77e7a5033b812e3b771c31cf3bf062c7694bb7"
@@ -21766,8 +21771,8 @@
   },
   {
     "path": "requirements.txt",
-    "bytes": 173,
-    "sha256": "36ef5cb076b298d2fdfa5107f1d7b49344d718800a0d1dee8837b1de41ca163d"
+    "bytes": 183,
+    "sha256": "67fb4e9912da51c23c8ada5d30795f6cf844ccd47cd5337382428491df7c0c92"
   },
   {
     "path": "wake-voice-worker.py",

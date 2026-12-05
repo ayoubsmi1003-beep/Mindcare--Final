@@ -9,7 +9,7 @@ import { normaliserModeleGratuit, type ModeleGratuit } from "@/server/egress/mod
 // One resident model per process: ALEXA_ENGINE=v2 runs on the planner model the owner chose (T4.3, 2026-12-01),
 // so every recorded provenance carries the model that really answered.
 export const ALEXA_CONVERSATION_MODEL = "MiniCPM-V-4_7-1B-Q4_K_M.gguf"; // read by scripts/prepare-alexa-model.mjs: keep this exact form
-// Owner decision 2026-12-03: Qwen3-4B (official Qwen Q4_K_M, Apache-2.0) is the main engine: 81 % of blind intents against 30 % for Qwen3.5-2B. Pinned for measurement; nothing packaged until the exam proves it.
+// Owner decision 2026-12-03: Qwen3-4B (official Qwen Q4_K_M, Apache-2.0) is the main engine: 81 % of blind intents against 30 % for Qwen3.5-2B. Packaged since 2026-12-05 (v2 default); read by scripts/lib/alexa-package-integrity.mjs: keep this exact form.
 export const ALEXA_V2_MODEL = "Qwen3-4B-Q4_K_M.gguf";
 export const ACTIVE_CONVERSATION_MODEL = process.env["ALEXA_ENGINE"] === "v2" ? ALEXA_V2_MODEL : ALEXA_CONVERSATION_MODEL;
 // Retained provider pin for dormant cloud qualification; conversation uses local MiniCPM.
@@ -17,8 +17,8 @@ export const ALEXA_DIRECT_MODEL = "gemini-3.5-flash";
 // Delivery speech is local only. These identifiers are the ones the native
 // worker reports; no provider key or network transport exists on the voice path.
 export const ALEXA_STT_MODEL = "faster-whisper-small-int8";
-export const ALEXA_TTS_MODEL = "kokoro-82m-v1.0-ff_siwis";
-export const ALEXA_TTS_VOICE = "ff_siwis";
+export const ALEXA_TTS_MODEL = "piper-siwis-medium";
+export const ALEXA_TTS_VOICE = "siwis";
 export const ALEXA_LIVE_MODEL = "gemini-3.8-live";
 
 // Legacy free-pool qualification policy; not Alexa's delivery transport.

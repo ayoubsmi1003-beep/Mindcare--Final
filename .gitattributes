@@ -10,3 +10,4 @@ resources/voix/model-licenses/** text eol=lf
 
 # Campagne scellée : octets chiffrés, jamais convertis.
 tests/eval/alexa-v2-555/*.enc binary
+resources/voix/assets/*.onnx.json text eol=lf

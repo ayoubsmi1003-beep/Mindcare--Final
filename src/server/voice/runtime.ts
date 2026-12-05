@@ -60,7 +60,7 @@ async function verifierModeles(): Promise<void> {
   }
   await verifierDossierModele(join(c.assets, MODELES_VOIX.stt.dir), MODELES_VOIX.stt);
   await verifierFichierModele(join(c.assets, MODELES_VOIX.ttsModel.file), MODELES_VOIX.ttsModel);
-  await verifierFichierModele(join(c.assets, MODELES_VOIX.ttsVoices.file), MODELES_VOIX.ttsVoices);
+  await verifierFichierModele(join(c.assets, MODELES_VOIX.ttsConfig.file), MODELES_VOIX.ttsConfig);
 }
 
 function detruire(role: RoleVoix): void {
@@ -80,7 +80,8 @@ function ouvrir(role: RoleVoix, sessionId: string): Travailleur {
   if (env().ALEXA_LOCAL_VOICE === "false") throw new Error("configuration: voix-locale");
   // Le préchargement ne reprend jamais un moteur déjà ouvert par une session.
   if (sessionId === SESSION_PRECHARGE && r.courant !== null && !r.courant.processus.killed) return r.courant;
-  if (r.courant !== null && r.courant.sessionId === SESSION_PRECHARGE && !r.courant.processus.killed) r.courant.sessionId = sessionId;
+  // An idle loaded worker is reused by the next session (re-login, reload): reloading costs 15-40 s for nothing.
+  if (r.courant !== null && (r.courant.sessionId === SESSION_PRECHARGE || r.courant.canal.libre) && !r.courant.processus.killed) r.courant.sessionId = sessionId;
   if (r.courant !== null && r.courant.sessionId !== sessionId) detruire(role);
   if (r.courant !== null && !r.courant.processus.killed) return r.courant;
 
@@ -105,10 +106,7 @@ function ouvrir(role: RoleVoix, sessionId: string): Travailleur {
       ALEXA_STT_THREADS: process.env["ALEXA_STT_THREADS"] ?? String(filsWhisper()),
       ALEXA_TTS_THREADS: process.env["ALEXA_TTS_THREADS"] ?? String(filsSynthese()),
       ALEXA_VOICE_STT_MODEL: join(c.assets, MODELES_VOIX.stt.dir),
-      ALEXA_KOKORO_MODEL: join(c.assets, MODELES_VOIX.ttsModel.file),
-      ALEXA_KOKORO_VOICES: join(c.assets, MODELES_VOIX.ttsVoices.file),
-      ALEXA_TTS_VOICE: "ff_siwis",
-      ALEXA_TTS_LANG: "fr-fr",
+      ALEXA_PIPER_MODEL: join(c.assets, MODELES_VOIX.ttsModel.file),
       ALEXA_VOICE_HEALTH: process.env["ALEXA_VOICE_HEALTH"] ?? "1",
     },
   });
@@ -304,8 +302,8 @@ export function statutVoixNative(): StatutVoixNative {
   return {
     provider: "local",
     stt: MODELES_VOIX.stt.id,
-    tts: `${MODELES_VOIX.ttsModel.id}-ff_siwis`,
-    voice: "ff_siwis",
+    tts: MODELES_VOIX.ttsModel.id,
+    voice: "siwis",
     worker,
     workers: { stt: stt.etat, tts: tts.etat },
     ready,

@@ -16,10 +16,10 @@ import { resoudreCheminsVoix } from "@/server/voice/chemins";
 const sha256 = (contenu: string | Buffer) => createHash("sha256").update(contenu).digest("hex");
 
 describe("canonical local voice identity", () => {
-  it("pins faster-whisper small int8 and Kokoro French as the only active speech models", () => {
+  it("pins faster-whisper small int8 and Piper siwis as the only active speech models", () => {
     expect(ALEXA_STT_MODEL).toBe("faster-whisper-small-int8");
-    expect(ALEXA_TTS_MODEL).toBe("kokoro-82m-v1.0-ff_siwis");
-    expect(ALEXA_TTS_VOICE).toBe("ff_siwis");
+    expect(ALEXA_TTS_MODEL).toBe("piper-siwis-medium");
+    expect(ALEXA_TTS_VOICE).toBe("siwis");
 
     expect(MODELES_VOIX.stt).toMatchObject({
       id: "faster-whisper-small-int8",
@@ -32,14 +32,14 @@ describe("canonical local voice identity", () => {
       ],
     });
     expect(MODELES_VOIX.ttsModel).toMatchObject({
-      file: "kokoro-v1.0.fp16.onnx",
-      bytes: 163_527_961,
-      sha256: "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+      file: "piper-siwis-medium.onnx",
+      bytes: 63_149_190,
+      sha256: "b015076c2bedcff22fbedd5da6ffb49b7d0abb2e3bdc51e1a7906e0000e411ed",
     });
-    expect(MODELES_VOIX.ttsVoices).toMatchObject({
-      file: "voices-v1.0.bin",
-      bytes: 28_214_398,
-      sha256: "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+    expect(MODELES_VOIX.ttsConfig).toMatchObject({
+      file: "piper-siwis-medium.onnx.json",
+      bytes: 4_875,
+      sha256: "39479916c2db192b5ac9764daddd0c744d83e023ad890c6976c0633ae4df8959",
     });
   });
 

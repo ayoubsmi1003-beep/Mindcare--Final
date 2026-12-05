@@ -3,7 +3,7 @@
  *
  * Dictée : `MediaRecorder` presser-pour-parler → PCM16 → route locale
  * `jarvis-voice-in` (faster-whisper small int8). Lecture : bouton par bulle → API
- * locale `jarvis-voice-out` (Kokoro `ff_siwis`) → WAV en mémoire.
+ * locale `jarvis-voice-out` (Piper siwis) → WAV en mémoire.
  *
  * ═══ FRONTIÈRES, ET ELLES NE BOUGENT PAS ═══
  * · Le transport passe PAR LE PORT (`invokeFunction`/`invokeFunctionStream`)

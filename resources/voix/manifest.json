@@ -1,7 +1,7 @@
 {
   "schema": 2,
-  "generatedAt": "2026-12-01T08:21:47.041Z",
-  "inventorySha256": "13ccad005df7a39b666713cb7c21b384e881701388e42bc23ddcfd0b874af96d",
+  "generatedAt": "2026-12-05T22:16:22.426Z",
+  "inventorySha256": "5149b8a8df4fb265b4525a842f53b2e6a46c961d97aa5f2988c92e84e3516f43",
   "models": [
     {
       "kind": "directory",
@@ -39,25 +39,25 @@
     },
     {
       "kind": "file",
-      "id": "kokoro-82m-v1.0",
-      "file": "kokoro-v1.0.fp16.onnx",
-      "bytes": 163527961,
-      "sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
-      "url": "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/kokoro-v1.0.fp16.onnx",
-      "source": "https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.1",
-      "revision": "model-files-v1.1",
-      "license": "Apache-2.0 weights; MIT ONNX export"
+      "id": "piper-siwis-medium",
+      "file": "piper-siwis-medium.onnx",
+      "bytes": 63149190,
+      "sha256": "b015076c2bedcff22fbedd5da6ffb49b7d0abb2e3bdc51e1a7906e0000e411ed",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx",
+      "source": "https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR/siwis/medium",
+      "revision": "vits-piper-fr_FR-siwis-medium",
+      "license": "CC-BY 4.0 (SIWIS dataset); MIT (Piper)"
     },
     {
       "kind": "file",
-      "id": "kokoro-v1.0-voices",
-      "file": "voices-v1.0.bin",
-      "bytes": 28214398,
-      "sha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-      "url": "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/voices-v1.0.bin",
-      "source": "https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.1",
-      "revision": "model-files-v1.1",
-      "license": "CC-BY 4.0 ff_siwis; Apache-2.0 model"
+      "id": "piper-siwis-medium-config",
+      "file": "piper-siwis-medium.onnx.json",
+      "bytes": 4875,
+      "sha256": "39479916c2db192b5ac9764daddd0c744d83e023ad890c6976c0633ae4df8959",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx.json",
+      "source": "https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR/siwis/medium",
+      "revision": "vits-piper-fr_FR-siwis-medium",
+      "license": "CC-BY 4.0 (SIWIS dataset); MIT (Piper)"
     },
     {
       "kind": "archive",

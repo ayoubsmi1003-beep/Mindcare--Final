@@ -42,7 +42,7 @@ const JSON_OUT = process.argv.includes("--json");
 const REPAIR = process.argv.includes("--repair");
 const CHECK = process.argv.includes("--check");
 const WITH_PACKAGES = process.argv.includes("--packages");
-const PAQUETS_REQUIS = ["faster_whisper", "ctranslate2", "av", "kokoro_onnx", "vosk"];
+const PAQUETS_REQUIS = ["faster_whisper", "ctranslate2", "av", "onnxruntime", "phonemizer", "espeakng_loader", "vosk"];
 
 const REVISION_STT = "536b0662742c02347bc0e980a01041f333bce120";
 const BASE_STT = `https://huggingface.co/Systran/faster-whisper-small/resolve/${REVISION_STT}`;
@@ -82,27 +82,29 @@ const MODELES = [
     revision: REVISION_STT,
     license: "MIT",
   },
+  // Piper siwis-medium, copied from the sherpa-onnx vits-piper-fr_FR-siwis-medium release (renamed: no fr_FR-* in assets).
+  // shortcut: --repair downloads from the rhasspy URL, whose bytes may differ from the pinned copy; copy by hand if it fails.
   {
     kind: "file",
-    id: "kokoro-82m-v1.0",
-    file: "kokoro-v1.0.fp16.onnx",
-    bytes: 163_527_961,
-    sha256: "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
-    url: "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/kokoro-v1.0.fp16.onnx",
-    source: "https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.1",
-    revision: "model-files-v1.1",
-    license: "Apache-2.0 weights; MIT ONNX export",
+    id: "piper-siwis-medium",
+    file: "piper-siwis-medium.onnx",
+    bytes: 63_149_190,
+    sha256: "b015076c2bedcff22fbedd5da6ffb49b7d0abb2e3bdc51e1a7906e0000e411ed",
+    url: "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx",
+    source: "https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR/siwis/medium",
+    revision: "vits-piper-fr_FR-siwis-medium",
+    license: "CC-BY 4.0 (SIWIS dataset); MIT (Piper)",
   },
   {
     kind: "file",
-    id: "kokoro-v1.0-voices",
-    file: "voices-v1.0.bin",
-    bytes: 28_214_398,
-    sha256: "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-    url: "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/voices-v1.0.bin",
-    source: "https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.1",
-    revision: "model-files-v1.1",
-    license: "CC-BY 4.0 ff_siwis; Apache-2.0 model",
+    id: "piper-siwis-medium-config",
+    file: "piper-siwis-medium.onnx.json",
+    bytes: 4_875,
+    sha256: "39479916c2db192b5ac9764daddd0c744d83e023ad890c6976c0633ae4df8959",
+    url: "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx.json",
+    source: "https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR/siwis/medium",
+    revision: "vits-piper-fr_FR-siwis-medium",
+    license: "CC-BY 4.0 (SIWIS dataset); MIT (Piper)",
   },
   {
     kind: "archive",
@@ -284,6 +286,8 @@ function listerBytecode(dossier, trouves = []) {
  * make the inventory hash change on every reinstall. `packages/` and `python/`
  * stay in the inventory because the package verifier pins their files.
  */
+// Kokoro is retired (Piper only, 2026-12-05): its files may remain in a checkout but are never inventoried or shipped.
+const RETIRES = new Set(["kokoro-v1.0.fp16.onnx", "voices-v1.0.bin"]);
 function inventaire(directory, base = directory, result = []) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const full = join(directory, entry.name);
@@ -294,7 +298,8 @@ function inventaire(directory, base = directory, result = []) {
       entry.isFile() &&
       !entry.name.endsWith(".pyc") &&
       entry.name !== "inventory.json" &&
-      entry.name !== "manifest.json"
+      entry.name !== "manifest.json" &&
+      !RETIRES.has(entry.name)
     ) {
       result.push({ path: relative(base, full).replaceAll("\\", "/"), bytes: taille(full), sha256: null });
     }

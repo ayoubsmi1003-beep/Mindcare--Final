@@ -17,21 +17,20 @@ command. Without it, the command stops with
 | Asset | Role | License |
 |---|---|---|
 | `faster-whisper-small/` | faster-whisper small, CTranslate2 `int8`, CPU — `Systran/faster-whisper-small` revision `536b0662742c02347bc0e980a01041f333bce120` | MIT |
-| `kokoro-v1.0.fp16.onnx` | Kokoro-82M v1.0 ONNX export, CPU | Apache-2.0 weights; MIT export |
-| `voices-v1.0.bin` | 54 Kokoro voices, including French `ff_siwis` | CC-BY 4.0 voice, Apache-2.0 model |
+| `piper-siwis-medium.onnx` (+ `.onnx.json`) | Piper VITS French voice siwis-medium, 22 050 Hz, CPU | CC-BY 4.0 (SIWIS data), MIT (Piper) |
 | `vosk-model-small-fr-0.22/` | Vosk French spotter, closed grammar « alexa » | Apache-2.0 |
 
 Runtime: pinned CPython 3.12.14, `faster-whisper 1.2.1`, `ctranslate2 4.8.4`,
 `av 19.0.2`, `tokenizers 0.23.3`, `huggingface-hub 2.3.0`,
-`onnxruntime 1.30.0`, `kokoro-onnx 0.6.1`, `vosk 0.3.45`, ONNX Runtime CPU.
+`onnxruntime 1.30.0`, `phonemizer 3.4.0`, `vosk 0.3.45`, ONNX Runtime CPU.
 Exact pins live in `requirements.txt`; `pnpm voix:preparer --packages` installs
 them into the git-ignored `packages/` directory with the provisioned embedded
 interpreter. No network
 occurs inside either worker: `local_files_only=True` and a blocked
 `socket.socket.connect` forbid any Hub or provider call.
 
-faster-whisper small int8 is the only transcription model. Kokoro is the only
-speech model; French uses `ff_siwis`. Kokoro v1.0 has no Arabic voice, so Arabic
+faster-whisper small int8 is the only transcription model. Piper siwis-medium is the only
+speech model (owner decision 2026-12-05). Kokoro v1.0 has no Arabic voice, so Arabic
 TTS is not claimed and must not be silently pronounced with French phonemes.
 
 The Python helper is a private authenticated server process; renderer IPC gains

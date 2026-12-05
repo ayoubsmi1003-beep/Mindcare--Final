@@ -1,4 +1,4 @@
-"""Pinned resident faster-whisper small int8 / Kokoro-82M worker.
+"""Pinned resident faster-whisper small int8 / Piper siwis-medium worker.
 
 No network, no audio files written by the app, no transcript logs.
 All audio and text stay in RAM and travel only over the authenticated local
@@ -10,6 +10,8 @@ from pathlib import Path
 sys.stdin.reconfigure(encoding="utf-8", errors="strict")
 sys.stdout.reconfigure(encoding="utf-8", errors="strict")
 sys.path.insert(0, sys.argv[1])
+# -I drops the script folder from the path; piper_tts.py lives next to this file.
+sys.path.insert(1, os.path.dirname(os.path.abspath(__file__)))
 # Keep the returned handle alive: dropping it removes the DLL search directory.
 DLL_DIR = None
 if sys.platform == "win32":
@@ -40,8 +42,8 @@ from importlib.metadata import version
 
 if ROLE != "tts" and version("faster-whisper") != "1.2.1":
     raise RuntimeError("runtime:faster-whisper")
-if ROLE != "stt" and version("kokoro-onnx") != "0.6.1":
-    raise RuntimeError("runtime:kokoro-onnx")
+if ROLE != "stt" and version("phonemizer") != "3.4.0":
+    raise RuntimeError("runtime:phonemizer")
 
 assets = Path(sys.argv[2]).resolve()
 whisper_path = Path(os.environ.get("ALEXA_VOICE_STT_MODEL", assets / "faster-whisper-small"))
@@ -50,22 +52,19 @@ if not whisper_path.is_absolute():
 if not whisper_path.is_dir() or not (whisper_path / "model.bin").is_file():
     raise RuntimeError("assets:stt")
 
-kokoro_path = Path(os.environ.get("ALEXA_KOKORO_MODEL", assets / "kokoro-v1.0.fp16.onnx"))
-voices_path = Path(os.environ.get("ALEXA_KOKORO_VOICES", assets / "voices-v1.0.bin"))
-if not kokoro_path.is_absolute():
-    kokoro_path = assets / kokoro_path
-if not voices_path.is_absolute():
-    voices_path = assets / voices_path
-if not kokoro_path.is_file() or not voices_path.is_file():
+piper_path = Path(os.environ.get("ALEXA_PIPER_MODEL", assets / "piper-siwis-medium.onnx"))
+if not piper_path.is_absolute():
+    piper_path = assets / piper_path
+if not piper_path.is_file() or not Path(str(piper_path) + ".json").is_file():
     raise RuntimeError("assets:tts")
 
-TTS_VOICE = os.environ.get("ALEXA_TTS_VOICE", "ff_siwis")
-TTS_LANG = os.environ.get("ALEXA_TTS_LANG", "fr-fr")
+TTS_MODEL = "piper-siwis-medium"
+TTS_VOICE = "siwis"
 HEALTH = os.environ.get("ALEXA_VOICE_HEALTH", "1") == "1"
 
 # The directory is pinned locally; local_files_only forbids any Hub download.
 whisper = None
-kokoro = None
+piper = None
 if ROLE != "tts":
     from faster_whisper import WhisperModel
 
@@ -78,14 +77,9 @@ if ROLE != "tts":
         local_files_only=True,
     )
 if ROLE != "stt":
-    import onnxruntime
-    from kokoro_onnx import Kokoro
-    from kokoro_onnx.session import resolve_providers
+    from piper_tts import PiperVoice
 
-    options = onnxruntime.SessionOptions()
-    options.intra_op_num_threads = TTS_THREADS
-    session = onnxruntime.InferenceSession(str(kokoro_path), options, providers=resolve_providers())
-    kokoro = Kokoro.from_session(session, str(voices_path))
+    piper = PiperVoice(piper_path, TTS_THREADS)
 
 FR_PROMPT = (
     "Alexa. Prochain patient. Dernière séance. Agenda. Ordonnance. "
@@ -127,13 +121,13 @@ def wav_base64(samples: np.ndarray, rate: int) -> str:
 
 
 def synth(text: str, langue: str):
-    if kokoro is None:
+    if piper is None:
         raise ValueError("role")
     if langue != "fr":
         raise ValueError("langue-non-supportee")
     if not text.strip() or len(text) > 2000:
         raise ValueError("volume")
-    samples, rate = kokoro.create(text, voice=TTS_VOICE, speed=1.0, lang=TTS_LANG)
+    samples, rate = piper.synth(text)
     return wav_base64(samples, rate), rate
 
 
@@ -173,7 +167,7 @@ def health() -> None:
         return
     if ROLE == "tts":
         audio, rate = synth("Bonjour. La voix locale est prête.", "fr")
-        if len(audio) < 44 or rate != 24000:
+        if len(audio) < 44 or rate != piper.rate:
             raise RuntimeError("health:tts")
         return
     health_path = assets.parent / "health" / "fr-bonjour.wav"
@@ -190,7 +184,7 @@ def health() -> None:
     if ROLE == "stt":
         return
     audio, rate = synth("Bonjour. La voix locale est prête.", "fr")
-    if len(audio) < 44 or rate != 24000:
+    if len(audio) < 44 or rate != piper.rate:
         raise RuntimeError("health:tts")
 
 
@@ -202,9 +196,9 @@ try:
                 "ready": True,
                 "role": ROLE,
                 "stt": "faster-whisper-small-int8",
-                "tts": "kokoro-82m-v1.0-ff_siwis",
+                "tts": TTS_MODEL,
                 "voice": TTS_VOICE,
-                "sampleRate": 24000,
+                "sampleRate": piper.rate if piper is not None else 22050,
             },
             ensure_ascii=True,
         )
@@ -236,7 +230,7 @@ for line in sys.stdin:
             result.update(texte=text, model="faster-whisper-small-int8")
         elif req["action"] == "tts":
             audio, rate = synth(req["texte"], req.get("langue", "fr"))
-            result.update(audioBase64=audio, mimeType="audio/wav", sampleRate=rate, model="kokoro-82m-v1.0-ff_siwis")
+            result.update(audioBase64=audio, mimeType="audio/wav", sampleRate=rate, model=TTS_MODEL)
         elif req["action"] == "health":
             health()
             result.update(ok=True, model="local", durationMs=(time.monotonic() - start) * 1000)
