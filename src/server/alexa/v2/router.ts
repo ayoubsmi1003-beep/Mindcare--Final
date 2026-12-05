@@ -260,6 +260,8 @@ export async function routePlan(question: string, state: SlotState & { readonly 
   // D5 coverage arbiter: below SURE_ALONE the top reading is kept only if the runner-up does not read every word too (or reads the
   // same intent). Measured on 158 gold dev turns: « sure » 70 % → 89 % precise for about as many turns (routeur.calib.ts).
   const rival = route.p < SURE_ALONE && route.alt ? planFor(route.alt, question, state, asOf) : null;
+  // A runner-up that reports no unread word by construction (a record section, an action) still opposes: measured, dropping
+  // that rule falls back to 73 % precision (30 turns) against 82 % (22) — a slow right answer beats a fast wrong one.
   const unopposed = !rival || !!rival.unread.length || rival.plan.intent === plan.intent;
   return { plan, sure: read || route.p >= CONFIDENT && !unread.length && route.label !== "unclear" && unopposed, label: route.label, alt: route.alt, p: route.p, unread: unread.length || route.p >= CONFIDENT ? unread : unreadOf(question, asOf, state.vocabulary) };
 }

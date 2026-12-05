@@ -203,3 +203,20 @@ describe("alexa v2 books against records", () => {
     expect(await traced("son portable, c'est lequel déjà ?", book)).not.toContain('"intent":"book"');
   });
 });
+
+describe("alexa v2 a name word found in the audited name list", () => {
+  it("hands a lowercase word that is a patient's name to the resolver; a word nobody carries is not taken", async () => {
+    const run = async (text: string) => {
+      process.env["ALEXA_TRACE"] = "1";
+      try {
+        const events: AlexaEvent[] = [];
+        const deps: V2Dependencies = { actor: id, asOf: "2026-12-01T10:00:00Z", infer: async () => "{}", knowledge: { rpc: async <T,>() => ({ data: null as T, error: null }) },
+          db: { rpc: async <T,>(name: string) => ({ ok: true, data: (name === "alexa_name_lexicon" ? [{ patient_id: id, first_name: "Karim", last_name: "Zerbouti", archived: false }] : []) as T[] }) } };
+        await runAlexaV2({ text, conversationId: id, clientTurnId: id, appContext: { patientId: null, page: "/jarvis" } }, deps, (e) => events.push(e), new AbortController().signal);
+        return JSON.stringify(events.filter((e) => e.type === "trace"));
+      } finally { delete process.env["ALEXA_TRACE"]; }
+    };
+    expect(await run("le numéro de téléphone de zerbouti")).toContain("nameFromData");
+    expect(await run("le numéro de téléphone de lounici")).not.toContain("nameFromData");
+  });
+});

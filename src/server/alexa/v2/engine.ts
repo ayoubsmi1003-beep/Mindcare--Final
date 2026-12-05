@@ -40,6 +40,19 @@ export function bookSourcesOf(sources: readonly { readonly type: string; readonl
 }
 /** « Sur quelle page ? », « c'est dans quel livre ? », « la référence ? » said alone, after a book answer. */
 const WHICH_SOURCE = /^(?:et )?(?:c'est )?(?:(?:sur|a|en) )?(?:quelle page|quel livre|dans quel livre|quelle reference|quelle source|la reference|la source|d'ou (?:ca|cela) vient|tu (?:l'as )?trouve (?:ca )?ou)(?: (?:c'est|ca|exactement|precisement|stp|svp|s'il te plait))*[ ?!.]*$/u;
+/** Words of a record question that are never the patient's name, even when some patient carries them. */
+const NEVER_A_NAME = new Set("quel quelle quels quelles quoi quand comment combien qui pour avec dans depuis age ages telephone numero portable adresse habite traitement traitements diagnostic allergies allergique poids taille tension dossier fiche infos informations administratives rendez vous prochain prochaine dernier derniere consultation consultations seance notes note prend prends donne donnez montre dis moi elle lui son sa ses mon ma mes est sont avait fait patient patiente monsieur madame docteur".split(" "));
+/**
+ * The first word of the sentence that IS a whole word of a visible patient's first or last name (audited lexicon,
+ * migration 244). Only ever handed to the resolver, which offers the names for confirmation.
+ */
+async function nameWordOf(db: V2Dependencies["db"], text: string, signal: AbortSignal): Promise<string | null> {
+  const read = await gateReader(db).rpc("alexa_name_lexicon", {}, signal, true, true).catch(() => null);
+  if (!Array.isArray(read)) return null;
+  const names = new Set(read.flatMap((r) => (typeof r === "object" && r ? [(r as { first_name?: unknown }).first_name, (r as { last_name?: unknown }).last_name] : []))
+    .flatMap((v) => (typeof v === "string" ? fold(v).split(/[^a-z']+/u) : [])).filter((w) => w.length >= 3));
+  return fold(text).split(/[^a-z']+/u).find((w) => w.length >= 3 && !NEVER_A_NAME.has(w) && names.has(w)) ?? null;
+}
 /** « Non, l'autre », « pas lui, l'autre patiente », said alone. */
 const OTHER_ONE = /^(?:non[ ,]+)?(?:pas (?:lui|elle|celui-la|celle-la)[ ,]+)?(?:c'est )?l'autre(?: patiente?| personne)?[ .!?]*$/u;
 /** Words that ask for one person's record, not a list of patients. */
@@ -278,8 +291,6 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
     plan = phoneLookupPlan(plan, input.text);
     plan = patientSection(plan, input.text);
     plan = notesSection(plan, input.text);
-    // « Le portable de zerbouti », « l'âge de karim »: one person's read with nobody in view. Before asking « de quel
-    // patient ? », the data says whether a word of the sentence is a patient's name; if so the resolver offers the names.
     // A record read about nobody (no name, nobody in view, no « son / il ») that names a drug or a disorder asks the books.
     if (plan.intent === "patient" && plan.subject.ref === "none" && !pagePatientId && !memory.focusPatientId && !forName && !nameIn(input.text, state.vocabulary)
       && (mentionsMedication(fold(input.text)) || mentionsBookTopic(input.text)) && !asksAboutThePatient(input.text)) {
@@ -287,9 +298,11 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
       trace["dialogueAct"] = "record-to-book";
     }
     if (forName && plan.subject.ref !== "list" && plan.subject.ref !== "listItem") plan = { ...plan, subject: { ref: "named", name: forName } };
-    else if ((plan.subject.ref === "focus" || plan.subject.ref === "page") && !pagePatientId && !memory.focusPatientId) {
-      const linked = await linkEntities(deps.db, input.text, asOf, signal).catch(() => null);
-      if (linked?.surnameOnly) { plan = { ...plan, subject: { ref: "named", name: linked.surnameOnly } }; trace["nameFromData"] = true; }
+    // « Le portable de zerbouti », « l'âge de karim »: one person's read with nobody in view. Before asking « de quel patient ? »,
+    // the audited name list says whether a word of the sentence IS a patient's first or last name; the resolver then offers the names.
+    else if (plan.intent === "patient" && plan.subject.ref !== "named" && plan.subject.ref !== "list" && plan.subject.ref !== "listItem" && !pagePatientId && !memory.focusPatientId) {
+      const word = await nameWordOf(deps.db, input.text, signal);
+      if (word) { plan = { ...plan, subject: { ref: "named", name: word } }; trace["nameFromData"] = true; }
     }
     // Whoever wrote the plan, the same deterministic gate checks it before anything is read.
     const checked = validatePlan(plan, { pagePatient: !!pagePatientId, focusPatient: !!memory.focusPatientId, listSize: memory.listIds.length }, input.text);
