@@ -25,6 +25,8 @@ export interface Memory {
   /** The patient on screen when `rest` was cut: it is not read out over another one. */
   readonly restPage?: string | undefined;
   readonly bookTopic?: string | undefined;
+  /** « Livre · p. N » of the passages last read, for « sur quelle page ? ». */
+  readonly bookSources?: readonly string[] | undefined;
   /** Lines not said yet, for « la suite ». */
   readonly rest?: readonly string[] | undefined;
   /** What was just said, for « répète » and « plus court »; tied to the screen like `rest`. */

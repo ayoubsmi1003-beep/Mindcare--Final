@@ -18,6 +18,7 @@ const memorySchema = z.object({
   restPage: z.string().optional(),
   lastPlan: planSchema.nullable(),
   bookTopic: z.string().max(500).optional(),
+  bookSources: z.array(z.string().max(300)).max(5).optional(),
   rest: z.array(z.string().max(4000)).max(100).optional(),
   said: z.array(z.string().max(4000)).max(10).optional(),
   pending: z.object({
@@ -36,13 +37,15 @@ export function readMemory(value: unknown): Memory {
 /** What this turn adds. A turn that listed nothing keeps the previous list, so « le deuxième » stays meaningful. */
 export function nextMemory(previous: Memory, turn: {
   readonly patientId?: string | undefined; readonly listIds?: readonly string[] | undefined;
-  readonly plan?: Memory["lastPlan"]; readonly bookTopic?: string | undefined;
+  readonly plan?: Memory["lastPlan"]; readonly bookTopic?: string | undefined; readonly bookSources?: readonly string[] | undefined;
   readonly listSpec?: Memory["listSpec"]; readonly listComplete?: boolean | undefined;
   readonly page?: string | undefined;
 }): Memory {
   // A new list replaces its conditions with it.
   const list = turn.listIds ? { listSpec: turn.listSpec, listComplete: turn.listComplete } : previous;
   const bookTopic = turn.bookTopic ?? previous.bookTopic;
+  // The book and page of the last passages read, for « sur quelle page ? ».
+  const bookSources = turn.bookSources ?? previous.bookSources;
   const focusPatientId = turn.patientId ?? previous.focusPatientId;
   const focusPage = turn.patientId ? turn.page ?? "" : previous.focusPage;
   return {
@@ -53,5 +56,6 @@ export function nextMemory(previous: Memory, turn: {
     // A clarification is not a question to build on.
     lastPlan: turn.plan && turn.plan.intent !== "clarify" ? turn.plan : previous.lastPlan,
     ...(bookTopic ? { bookTopic } : {}),
+    ...(bookSources?.length ? { bookSources: [...bookSources] } : {}),
   };
 }

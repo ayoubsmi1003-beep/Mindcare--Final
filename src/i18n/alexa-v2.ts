@@ -58,6 +58,8 @@ export const alexaV2Copy = {
   nothingToRepeat: "Je n'ai rien à répéter ici.",
   stopped: "D'accord.",
   reset: "D'accord, on repart de zéro.",
+  sourcesWere: (sources: readonly string[]) => `Ces passages viennent de : ${sources.join(" ; ")}.`,
+  noSourceYet: "Je n'ai pas encore cité de livre dans cette conversation.",
   nothingToExplain: "Je n'ai pas encore répondu à une question dans cette conversation.",
   understood: (parts: readonly string[]) => `J'ai compris : ${parts.join(", ")}.`,
   domains: { patients: "les patients", patient: "un dossier patient", consultations: "les consultations", agenda: "les rendez-vous", documents: "les documents", finance: "les paiements", app: "un écran de l'application", book: "les livres", action: "une action à préparer", navigate: "une ouverture d'écran", general: "une question générale", clarify: "une demande à préciser" } as const,

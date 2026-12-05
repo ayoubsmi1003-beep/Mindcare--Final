@@ -151,8 +151,21 @@ describe("alexa v2 engine: short commands", () => {
       expect(gates).toContain(other);
       expect(gates).not.toContain(`"p_id":"${id}"`);
     } finally { delete process.env["ALEXA_TRACE"]; }
+    const page = await turn("Et c'est à quelle page ?", { listIds: [], lastPlan: null, bookSources: ["DSM-5, page 158"] }, "{}", null);
+    expect(page.planned).toHaveLength(0);
+    expect(page.said[0]).toContain("DSM-5, page 158");
+    expect((await turn("quel livre ?", null, "{}", null)).said[0]).toContain("pas encore cité");
     const { shortCommand } = await import("@/server/alexa/v2/answer");
     expect(shortCommand("arrête la clozapine")).toBeNull();
     expect(shortCommand("Ça suffit, merci")).toBe("stop");
+  });
+});
+
+describe("alexa v2 book source read back", () => {
+  it("keeps the book title and the page of each passage, once", async () => {
+    const { bookSourcesOf } = await import("@/server/alexa/v2/engine");
+    const label = "DSM-5 — Manuel diagnostique et statistique des troubles mentaux · Section II — Critères diagnostiques et codes › Troubles bipolaires · 5e éd. · p. 158";
+    expect(bookSourcesOf([{ type: "knowledge", label }, { type: "knowledge", label }, { type: "query", label: "x" }])).toEqual(["DSM-5, page 158"]);
+    expect(bookSourcesOf([{ type: "knowledge", label: "The Maudsley Prescribing Guidelines · Chapter 4 › Cannabis" }])).toEqual(["The Maudsley Prescribing Guidelines"]);
   });
 });

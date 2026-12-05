@@ -29,6 +29,15 @@ import { routePlan, type Embed } from "./router";
 import { resolvePlan, type Memory } from "./resolve";
 import { planFor, patientSection, notesSection, phoneLookupPlan, documentKindIn, financeModeIn, unreadByFullList, asksAboutTheLast, asksChangeIn, numbersLeftOut, correctTypos, fold, nameIn, profileFieldsIn } from "./slots";
 
+/** « Livre · p. N » from a passage's source label (« Titre · Section › … · 5e éd. · p. 158 »). */
+export function bookSourcesOf(sources: readonly { readonly type: string; readonly label: string }[]): string[] {
+  return [...new Set(sources.filter((s) => s.type === "knowledge").map((s) => {
+    const parts = s.label.split(" · "), page = parts.find((p) => /^p\. ?\S+/u.test(p.trim()));
+    return `${parts[0]!.split(" — ")[0]!.trim()}${page ? `, ${page.trim().replace(/^p\. ?/u, "page ")}` : ""}`;
+  }))].slice(0, 5);
+}
+/** « Sur quelle page ? », « c'est dans quel livre ? », « la référence ? » said alone, after a book answer. */
+const WHICH_SOURCE = /^(?:et )?(?:c'est )?(?:(?:sur|a|en) )?(?:quelle page|quel livre|dans quel livre|quelle reference|quelle source|la reference|la source|d'ou (?:ca|cela) vient|tu (?:l'as )?trouve (?:ca )?ou)(?: (?:c'est|ca|exactement|precisement|stp|svp|s'il te plait))*[ ?!.]*$/u;
 /** « Non, l'autre », « pas lui, l'autre patiente », said alone. */
 const OTHER_ONE = /^(?:non[ ,]+)?(?:pas (?:lui|elle|celui-la|celle-la)[ ,]+)?(?:c'est )?l'autre(?: patiente?| personne)?[ .!?]*$/u;
 /** Words that ask for one person's record, not a list of patients. */
@@ -126,6 +135,12 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
   }
 
   const command = shortCommand(rawInput.text);
+  // « Sur quelle page ? »: the book and page of the passages just read, from memory; nothing is searched again.
+  if (WHICH_SOURCE.test(fold(rawInput.text))) {
+    say(memory.bookSources?.length ? copy.sourcesWere(memory.bookSources) : copy.noSourceYet);
+    done("completed");
+    return memory;
+  }
   // « Stop »: nothing more is said and nothing waits for « la suite ». « On recommence »: the conversation is forgotten.
   if (command === "stop" || command === "reset") {
     say(command === "stop" ? copy.stopped : copy.reset);
@@ -336,7 +351,7 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
       porteIdentite: plan.intent !== "book" && plan.intent !== "general",
       ...(execution.navigation ? { navigation: execution.navigation } : {}),
     });
-    const next = nextMemory(memory, { patientId: execution.patientId, listIds: execution.listIds?.length ? execution.listIds : undefined, listSpec: execution.listSpec, listComplete: execution.listComplete, plan, bookTopic: execution.bookTopic, page: pagePatientId });
+    const next = nextMemory(memory, { patientId: execution.patientId, listIds: execution.listIds?.length ? execution.listIds : undefined, listSpec: execution.listSpec, listComplete: execution.listComplete, plan, bookTopic: execution.bookTopic, bookSources: execution.kind === "knowledge" ? bookSourcesOf(execution.sources) : undefined, page: pagePatientId });
     return { ...next, said: sentences.slice(0, 10).map((s, i) => (i === 0 && other ? `${other} : ${s}` : s).slice(0, 4000)), rest: rest.slice(0, 100), restPage: rawInput.appContext.patientId ?? "" };
   } catch (error) {
     if (signal.aborted) { done("cancelled"); return memory; }
