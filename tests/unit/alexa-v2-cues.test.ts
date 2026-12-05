@@ -21,6 +21,8 @@ describe("alexa v2 cues", () => {
     expect(cuedPlan("à quand remonte son dernier rendez-vous honoré ?", undefined, page)).toEqual({ intent: "agenda", subject: { ref: "page" }, output: "detail", status: ["completed"] });
     expect(cuedPlan("le dernier rendez-vous de demain ?", undefined, none)).toBeNull();
     expect(cuedPlan("son avant-dernier rendez-vous ?", undefined, page)).toBeNull();
+    expect(cuedPlan("affiche tous ses rendez-vous", undefined, page)).toEqual({ intent: "agenda", subject: { ref: "page" }, output: "list" });
+    expect(cuedPlan("tous les rendez-vous de demain", undefined, none)).toBeNull();
   });
   it("leaves changes and other questions alone", () => {
     expect(cuedPlan("déplace son prochain rendez-vous à jeudi", undefined, page)).toBeNull();

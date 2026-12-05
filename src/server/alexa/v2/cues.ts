@@ -38,6 +38,10 @@ export function cuedPlan(question: string, routed: Plan | undefined, screen: { r
     const subject: Plan["subject"] = named ?? { ref: screen.pagePatient ? "page" : "focus" };
     return { intent: "agenda", subject, output: "detail", ...(routed?.period ? { period: routed.period } : {}), ...(/\bhonor\w*|\bvenu\w*\b/u.test(said) ? { status: ["completed"] } : {}) };
   }
+  // « Tous ses rendez-vous », « l'ensemble de ses rendez-vous, passés et à venir »: that person's appointments, listed.
+  if (/\b(?:tous|l'ensemble de|la liste de) (?:ses|les) (?:rendez[- ]?vous|rdv)\b/u.test(said) && (named || /\bses\b/u.test(said))) {
+    return { intent: "agenda", subject: named ?? { ref: screen.pagePatient ? "page" : "focus" }, output: "list", ...(routed?.period ? { period: routed.period } : {}) };
+  }
   if (!NEXT_VISIT.test(said)) return null;
   const subject: Plan["subject"] = named ?? (PRONOUN.test(said) ? { ref: screen.pagePatient ? "page" : "focus" } : { ref: "none" });
   return { intent: "agenda", subject, output: "detail" };

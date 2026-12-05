@@ -297,10 +297,10 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
     emit({ type: "stage", stage: "context" });
     const executed = await executePlan(plan, { db: deps.db, knowledge: deps.knowledge, input, resolved, memory, asOf, signal });
     // The gate's sentence, said the way a person would; figures are checked to come back unchanged.
+    // A number is said with the period it was counted over, in the doctor's own words, once: the sentence then leaves it out.
+    const scoped = plan.period && (plan.output === "count" || plan.output === "totals") && !plan.finance && executed.status === "completed" && executed.lead;
     const execution = executed.kind === "fact" && executed.status === "completed" && !executed.proposal && !executed.navigation
-      ? { ...executed, lead: naturalLead(plan, executed.lead, `${input.conversationId}${input.text}`) } : executed;
-    // A number is said with the period it was counted over, in the doctor's own words.
-    const scoped = plan.period && (plan.output === "count" || plan.output === "totals") && !plan.finance && execution.status === "completed" && execution.lead;
+      ? { ...executed, lead: naturalLead(scoped ? { ...plan, period: undefined } : plan, executed.lead, `${input.conversationId}${input.text}`) } : executed;
     const answered = scoped ? { ...execution, lead: `${saidAs(input.text, plan.period!).replace(/^./u, (c) => c.toUpperCase())} : ${execution.lead}` } : execution;
     trace["linked"] = linkedLabels.length;
     trace["execution"] = { status: execution.status, kind: execution.kind, empty: !!execution.empty, lines: execution.lines.length, gates: execution.sources.filter((s) => s.type === "query").map((s) => s.label) };

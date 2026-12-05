@@ -97,6 +97,7 @@ describe("alexa v2 patient fields", () => {
     expect(profileFieldsIn("Tel Heddadj Aicha")).toEqual(["phone"]);
     expect(profileFieldsIn("Quel est son numéro ?")).toEqual(["phone"]);
     expect(profileFieldsIn("Quel est son numéro de dossier ?")).toEqual(["record_number"]);
+    expect(profileFieldsIn("ses infos administratives, s'il te plaît").length).toBeGreaterThan(10);
     expect(profileFieldsIn("Quel est le numéro de sa CNI ?")).toEqual(["id_document_number"]);
     expect(profileFieldsIn("Quelle est sa date de naissance ?")).toEqual(["birth_date"]);
     expect(profileFieldsIn("Quel âge a-t-elle ?")).toEqual(["age"]);
@@ -157,5 +158,7 @@ describe("alexa v2 a change of treatment is the timeline", () => {
     expect(plan("patient_treatments", "son neuroleptique, on l'a augmenté ?", page).plan).toMatchObject({ section: "medication_timeline" });
     expect(plan("patient_summary", "donne-moi la chronologie de ses ordonnances", page).plan).toMatchObject({ section: "medication_timeline" });
     expect(plan("patient_treatments", "quel est son traitement en ce moment ?", page).plan).toMatchObject({ section: "treatments" });
+    expect(plan("patient_treatments", "son anxiolytique, la dose a-t-elle évolué ?", page).plan).toMatchObject({ section: "medication_timeline" });
+    expect(plan("patient_treatments", "change son traitement", page).plan).toMatchObject({ section: "treatments" });
   });
 });

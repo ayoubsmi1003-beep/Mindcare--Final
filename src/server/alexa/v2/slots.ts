@@ -32,7 +32,7 @@ const PROFILE_FIELDS: readonly ProfileField[] = [
 export function profileFieldsIn(question: string): ProfileField[] {
   const t = fold(question), found: ProfileField[] = [];
   const add = (...fields: ProfileField[]) => { for (const field of fields) if (!found.includes(field)) found.push(field); };
-  if (/\b(?:toutes les informations|informations (?:administratives?|generales?)|donnees (?:administratives?|generales?)|renseignements administrati\w*|dossier administratif|profil)\b/u.test(t)) return [...PROFILE_FIELDS];
+  if (/\b(?:toutes les informations|(?:informations|infos?) (?:administratives?|generales?)|donnees (?:administratives?|generales?)|renseignements administrati\w*|dossier administratif|profil)\b/u.test(t)) return [...PROFILE_FIELDS];
   if (/\burgence|personne a (?:contacter|prevenir)\b/u.test(t)) add("emergency_contact");
   if (/\bnumero (?:de|du) dossier\b|\breference (?:de|du) dossier\b/u.test(t)) add("record_number");
   if (/\b(?:nom|prenom|nom complet|identite complete)\b/u.test(t)) add("name");
@@ -281,7 +281,8 @@ export function nameIn(question: string, vocabulary?: ReadonlySet<string>): stri
  * « il prend », « à lui », « ma patiente », « son traitement ». A possessive next to a drug or a disorder (« sa demi-vie ») is the book's.
  */
 const AT_THE_PERSON = /\b(?:il|elle) (?:prend|prenait|est sous|etait sous)\b|\b(?:a|chez|pour) (?:lui|elle)\b|\b(?:mon|ma) patiente?\b|\b(?:ce|cette) (?:patiente?|monsieur|dame)\b|\b(?:son|sa|ses) (?:antidepresseurs?|anxiolytiques?|antipsychotiques?|neuroleptiques?|traitements?|medicaments?|ordonnances?)\b/u;
-const TREATMENT_CHANGE = /\b(?:a|ont|a-t-(?:il|elle)|ont-ils|ont-elles) (?:\w+ )?(?:change|bouge|ete (?:modifiee?s?|changee?s?)|evolue|augmente|diminue|baisse)\b|\bmodifications?\b|\bchangements?\b|\bhistorique\b|\bchronologie\b|\bretrace\w*/u;
+// The participle alone: « a-t-elle » is rewritten by the typo reader before this test runs.
+const TREATMENT_CHANGE = /\b(?:change|bouge|modifiee?s?|evolue|augmentee?|diminuee?|baissee?)\b|\bmodifications?\b|\bchangements?\b|\bhistorique\b|\bchronologie\b|\bretrace\w*/u;
 const TREATMENT_WORD = /\b(?:traitements?|doses?|posologies?|prescriptions?|medicaments?|antidepresseur|anxiolytique|antipsychotique|neuroleptique|ordonnances?)\b/u;
 const HIS_RECORD = /\b(?:il|elle) (?:a|avait|est|etait|habite|vient|consulte|tolere|supporte)\b|\b(?:son|sa|ses) (?:traitements?|doses?|posologies?|diagnostics?|allergies?|ordonnances?|medicaments?|poids|tension|dossier|observance|suivi|antidepresseur|anxiolytique|antipsychotique|neuroleptique|bilans?|notes?|consultations?|seances?|rendez-vous|rdv|prise en charge)\b/u;
 export function asksAboutThePatient(question: string): boolean {
@@ -524,7 +525,7 @@ export function planFor(label: RouteLabel, question: string, state: SlotState, a
       return { ...agenda, plan: { ...agenda.plan, subject } };
     }
     // « Sa dose a-t-elle bougé ? », « l'historique de ses prescriptions »: what changed is the treatment timeline, not today's treatments.
-    if ((section === "treatments" || section === "current" || section === "summary" || section === "history") && TREATMENT_CHANGE.test(t) && TREATMENT_WORD.test(t)) {
+    if ((section === "treatments" || section === "current" || section === "summary" || section === "history") && TREATMENT_CHANGE.test(t) && TREATMENT_WORD.test(t) && !/^(?:change|modifie|augmente|diminue|baisse)\b/u.test(t)) {
       return done({ ...base, intent: "patient", section: "medication_timeline" });
     }
     return done({ ...base, intent: "patient", section });
