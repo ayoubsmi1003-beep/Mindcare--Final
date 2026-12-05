@@ -62,6 +62,8 @@ const SCAFFOLD = new Set([
   // ils ne décrivent pas le contenu. Dans une porte lexicale en ET, « combien »
   // ou « faut » suffit à rendre la requête introuvable (mesuré : 0 ligne).
   "combien", "faut",
+  // Spoken framing (« ça dure combien ? », « atteint-il son pic ? »): the text says « durée », « pic », never « ça dure ».
+  "ca", "dure", "durent", "durer", "atteint", "atteindre",
   // Mots de liaison français sans contenu clinique : ils ne doivent pas
   // empêcher la variante anglaise (l'ET de la porte est strict).
   "pendant", "faire", "cas", "selon", "concernant", "avec", "emploi",

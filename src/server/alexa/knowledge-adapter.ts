@@ -538,8 +538,14 @@ export async function readKnowledge(client: ClientSql, question: string, signal?
     // lecture la plus littérale de la question), puis les rubriques par ordre
     // de couverture décroissante du corpus.
     const tous: { preuve: Preuve; lot: number; rang: number }[] = [];
+    // A bibliography or the back-of-book index lists the words of the question without answering it (measured: « trouble
+    // psychotique bref » matched only « Références — Trouble psychotique bref », which then capped the criteria passage
+    // found by meaning). They stay out unless the question asks for references.
+    const listeSansReponse = (section: string | null | undefined): boolean => !!section
+      && /(?:^|›)\s*(?:R[ée]f[ée]rences|References|Bibliograph\w*|Index)\b|^Annexes\s*›\s*Index\b/u.test(section);
+    const demandeReferences = /\b(?:r[ée]f[ée]rences?|bibliograph\w*|[ée]tudes?|articles?|auteurs?|publications?)\b/iu.test(question);
     parLot.forEach((evidences, lot) => {
-      evidences.forEach((preuve, rang) => tous.push({ preuve, lot, rang }));
+      evidences.forEach((preuve, rang) => { if (demandeReferences || !listeSansReponse(preuve.section)) tous.push({ preuve, lot, rang }); });
     });
     const vus = new Set<string>();
     const preuves: Preuve[] = [];
