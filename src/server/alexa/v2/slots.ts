@@ -534,7 +534,8 @@ export function planFor(label: RouteLabel, question: string, state: SlotState, a
   if (label !== "patients" && subject.ref === "none" && !state.pagePatient && /\b(?:sans (?:aucune )?(?:consultation|seance|visite)s?|(?:pas|plus) (?:re)?vus?) depuis\b/u.test(t)) return planFor("patients", question, state, asOf);
   // « Les absents de la semaine », « ceux qui ont manqué leur rendez-vous »: an absence is a state of an appointment, never a
   // silent patient list (« pas venus depuis 3 mois » is the time since the last visit, read above).
-  if (label === "patients" && /\babsen\w*|\bmanqu\w*|\blapins?\b|\bpas (?:\w+ )?venue?s?\b(?! depuis)/u.test(t) && !/\bdepuis\b/u.test(t)) return planFor("appointments", question, state, asOf);
+  // « Il me manque un contact » is something missing, not a missed appointment: « manqué » counts only before an appointment word.
+  if (label === "patients" && /\babsen\w*|\bmanque\w* (?:\w+ )?(?:rendez|rdv|consultation|seance|visite)|\blapins?\b|\bpas (?:\w+ )?venue?s?\b(?! depuis)/u.test(t) && !/\bdepuis\b/u.test(t)) return planFor("appointments", question, state, asOf);
   const section = PATIENT_LABELS[label];
   if (section) {
     // « Combien de personnes ont une allergie ? », « qui est allergique… ? »: the practice's people, not one record.

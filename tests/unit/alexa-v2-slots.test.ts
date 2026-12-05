@@ -213,3 +213,10 @@ describe("alexa v2 an absence is an appointment state", () => {
     expect(plan("patients", "les patients pas venus depuis 3 mois").plan).toMatchObject({ intent: "patients", filters: [{ field: "no_completed_months", value: 3 }] });
   });
 });
+
+describe("alexa v2 something missing is not a missed appointment", () => {
+  it("keeps « il me manque … » a patient condition and « ont manqué leur rendez-vous » an absence", () => {
+    expect(plan("patients", "chez qui me manque-t-il une personne à prévenir ?").plan.intent).toBe("patients");
+    expect(plan("patients", "ceux qui ont manqué leur rendez-vous la semaine passée").plan).toMatchObject({ intent: "agenda", status: ["no_show"] });
+  });
+});
