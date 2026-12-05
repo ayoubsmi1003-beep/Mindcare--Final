@@ -342,6 +342,12 @@ function patientFilters(t: string): { filters: Condition[]; rest: string; sort?:
   if (women !== men) filters.push({ field: "sex", op: "eq", value: women ? "F" : "M" });
   rest = rest.replace(/\b(?:femmes?|dames?|patientes|hommes?|messieurs|filles?|garcons?)\b/gu, " ");
   const age = (op: Condition["op"], value: string) => filters.push({ field: "age", op, value: Number(value) });
+  // Before any age: « pas vus depuis plus de 2 ans » is a time since the last visit, never an age over 2.
+  take(/\b(?:(?:pas|plus)(?: ete)? (?:re)?(?:vus?|vues?|venus?|consultes?)|sans (?:aucune )?(?:consultation|seance|visite)s?) depuis (?:plus (?:de |d'))?(\d{1,3}|un) (mois|ans?|annees?|jours?)\b/u, (m) => {
+    const n = m[1] === "un" ? 1 : Number(m[1]);
+    if (m[2]!.startsWith("jour")) { filters.push({ field: "no_completed_days", op: "eq", value: n }); return; }
+    filters.push({ field: "no_completed_months", op: "eq", value: m[2] === "mois" ? n : n * 12 });
+  });
   take(/\bentre (\d{1,3}) et (\d{1,3}) ans\b/u, (m) => { age("gte", m[1]!); age("lte", m[2]!); });
   take(/\b(?:de )?plus de (\d{1,3}) ans\b|\bau[- ]dessus de (\d{1,3}) ans\b/u, (m) => age("gt", m[1] ?? m[2]!));
   take(/\b(?:de )?moins de (\d{1,3}) ans\b|\ben dessous de (\d{1,3}) ans\b/u, (m) => age("lt", m[1] ?? m[2]!));
@@ -376,11 +382,6 @@ function patientFilters(t: string): { filters: Condition[]; rest: string; sort?:
     filters.push({ field: "outstanding_balance", op: "gt", value: 0 }); sort = "outstanding_desc";
   });
   take(/\bjamais (?:\w+ )?(?:vus?|consultes?|venus?|revenus?)\b/u, () => filters.push({ field: "completed_consultations", op: "eq", value: 0 }));
-  take(/\b(?:(?:pas|plus)(?: ete)? (?:re)?(?:vus?|venus?|consultes?)|sans (?:aucune )?(?:consultation|seance|visite)s?) depuis (?:plus de )?(\d{1,3}|un) (mois|ans?|annee|jours?)\b/u, (m) => {
-    const n = m[1] === "un" ? 1 : Number(m[1]);
-    if (m[2]!.startsWith("jour")) { filters.push({ field: "no_completed_days", op: "eq", value: n }); return; }
-    filters.push({ field: "no_completed_months", op: "eq", value: m[2] === "mois" ? n : n * 12 });
-  });
   let population: "archived" | "all" | undefined;
   take(/\barchives?\b|\barchivees?\b/u, () => { population = "archived"; });
   return { filters, rest, ...(sort ? { sort } : {}), ...(population ? { population } : {}) };
@@ -403,7 +404,8 @@ function unreadWords(rest: string, periods: readonly string[], name?: string): s
 const DOMAIN_WORDS = ["combien", "patient", "patients", "patiente", "patientes", "telephone", "numero", "traitement", "traitements", "actuel", "actuelle",
   "consultation", "consultations", "seance", "seances", "ordonnance", "diagnostic", "allergie", "allergies", "derniere", "prochaine", "dossier",
   "identite", "medicament", "medicaments", "rendez-vous"];
-const DOMAIN = new Set(DOMAIN_WORDS);
+// Words read as they are, never « corrected » into a near practice word (« allergiques » is not « allergies »).
+const DOMAIN = new Set([...DOMAIN_WORDS, "allergique", "allergiques", "allergiquement", "vus", "revus", "vues", "revues"]);
 /** Edit distance with swapped neighbours counted once (« conslutation »), stopped early past `max`. */
 function distance(a: string, b: string, max: number): number {
   if (Math.abs(a.length - b.length) > max) return max + 1;

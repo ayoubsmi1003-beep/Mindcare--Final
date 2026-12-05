@@ -98,11 +98,17 @@ export async function wordsNotNames(db: Pick<DbPort, "rpc">, question: string, a
   return found;
 }
 
+const ACRONYMS: Readonly<Record<string, string>> = {
+  toc: "trouble obsessionnel compulsif", tspt: "stress post traumatique", espt: "stress post traumatique", ptsd: "stress post traumatique",
+  tag: "anxiete generalisee", tdah: "deficit de l'attention hyperactivite", tca: "trouble des conduites alimentaires", edm: "episode depressif",
+};
 export async function linkEntities(db: Pick<DbPort, "rpc">, phrase: string, asOf: string, signal: AbortSignal): Promise<Linked | null> {
   const text = phrase.trim().slice(0, 120);
   if (text.length < 3) return null;
   const surname = await linkSurname(db, fold(text).split(/[^a-z0-9]+/u), asOf, signal).catch(() => null);
-  const rest = surname ? fold(text).split(/[^a-z0-9]+/u).filter((w) => w !== surname).join(" ") : text;
+  const withoutName = surname ? fold(text).split(/[^a-z0-9]+/u).filter((w) => w !== surname).join(" ") : text;
+  // Acronyms a psychiatrist says for a diagnosis the records spell out (data, not rules): linked only if the data has it.
+  const rest = fold(withoutName).replace(/\b[a-z]{2,5}\b/gu, (w) => ACRONYMS[w] ?? w);
   const found = rest.trim().length >= 3 ? linkResult.parse(await gateReader(db).rpc("alexa_link_entities", { p_phrase: rest, p_as_of: asOf }, signal)) : { diagnoses: [], medications: [] };
   // Something nobody has in a dossier is not a condition of the practice: it is a word that was not understood.
   const diagnoses = found.diagnoses.filter((d) => d.patients > 0), medications = found.medications.filter((m) => m.patients > 0);

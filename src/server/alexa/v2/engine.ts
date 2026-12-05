@@ -226,6 +226,12 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
     let linkedLabels: readonly string[] = [];
     let modelStatus: readonly string[] = [];
     let modelFilters: NonNullable<Plan["filters"]> = [];
+    // Unsure between readings, one of them the practice's patients: when the patient-list reader understood every word and
+    // found a condition, that reading is complete and needs no model (an allergy, « pas vus depuis un an », an age range).
+    if (!plan && routed && !routed.sure && "label" in routed && (routed.label === "patients" || routed.alt === "patients")) {
+      const asPatients = planFor("patients", input.text, state, asOf);
+      if (!asPatients.unread?.length && asPatients.plan.filters?.length) { plan = asPatients.plan; trace["readAsPatients"] = true; }
+    }
     if (!plan && routed && routed.unread?.length && (routed.plan.intent === "patients" || routed.plan.intent === "clarify" || routed.label === "unclear" || (routed.p ?? 1) < 0.5)) {
       // One retry: a read that fails under load (d6: 3 of 200 turns) would otherwise fall to the slow model and two readings.
       const link = () => linkEntities(deps.db, routed.unread!.join(" "), asOf, signal);

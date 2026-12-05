@@ -89,3 +89,16 @@ describe("a sex the model adds must be said", () => {
     expect(groundedModelFilters([{ field: "sex", op: "missing" }], "à qui manque homme ou femme ?")).toBe(true);
   });
 });
+
+describe("alexa v2 linking of what a psychiatrist abbreviates", () => {
+  it("sends the spelt-out diagnosis of an acronym to the data, and nothing else of the sentence changes", async () => {
+    const phrases: string[] = [];
+    const db = { rpc: async <T,>(name: string, args?: Record<string, unknown>) => {
+      if (name === "alexa_link_entities") phrases.push(String(args?.["p_phrase"]));
+      return { ok: true, data: [name === "alexa_link_entities" ? { diagnoses: [{ code: "F42", label: "Trouble obsessionnel compulsif", patients: 3 }], medications: [] } : { total: 0, rows: [], metrics: {}, unknownAge: 0, revision: "a".repeat(32), asOf, conditions: [], complete: true, offset: 0 }] as T[] };
+    } };
+    const linked = await linkEntities(db, "mes patients avec un toc", asOf, signal);
+    expect(phrases[0]).toContain("trouble obsessionnel compulsif");
+    expect(linked?.labels).toEqual(["Trouble obsessionnel compulsif"]);
+  });
+});

@@ -1,6 +1,6 @@
 // What the code reads from a question once its kind is known: names, dates, states, filters, and what it leaves unread.
 import { describe, expect, it } from "vitest";
-import { nameIn, noteAreaIn, notesSection, patientSection, phoneIn, phoneLookupPlan, planFor, profileFieldsIn } from "@/server/alexa/v2/slots";
+import { correctTypos, nameIn, noteAreaIn, notesSection, patientSection, phoneIn, phoneLookupPlan, planFor, profileFieldsIn } from "@/server/alexa/v2/slots";
 
 const ASOF = "2026-12-02T09:00:00+01:00";
 const none = { listSize: 0, pagePatient: false, focusPatient: false };
@@ -172,5 +172,15 @@ describe("alexa v2 page follow-ups read the part asked", () => {
   it("notes asked with no consultation open are the last visit's notes", () => {
     expect(plan("patient_current", "on avait écrit quoi la dernière fois ?", onPatient).plan).toMatchObject({ intent: "patient", section: "notes" });
     expect(plan("patient_current", "on avait écrit quoi la dernière fois ?", { ...onPatient, page: "/consultations/x" }).plan).toMatchObject({ section: "current" });
+  });
+});
+
+describe("alexa v2 patient conditions read whole", () => {
+  const filtersOf = (q: string) => plan("patients", correctTypos(q)).plan.filters;
+  it("reads a time since the last visit before any age, and an allergy to a substance as such", () => {
+    expect(filtersOf("ceux qu'on n'a pas vus depuis plus de trois ans")).toEqual([{ field: "no_completed_months", op: "eq", value: 36 }]);
+    expect(filtersOf("les dossiers pas revus depuis plus d'un an")).toEqual([{ field: "no_completed_months", op: "eq", value: 12 }]);
+    expect(filtersOf("qui est allergique au latex ?")).toEqual([{ field: "allergy", op: "eq", value: "latex" }]);
+    expect(filtersOf("les patients de plus de 80 ans")).toEqual([{ field: "age", op: "gt", value: 80 }]);
   });
 });
