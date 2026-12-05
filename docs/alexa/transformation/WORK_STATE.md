@@ -424,6 +424,8 @@ next honest measure. Failure themes (generalisable, not sentence fixes):
   4/4 PASS — double submit runs once (200 + 409, one done event); a follow-up waits and both finish in order; a turn the
   client left still ends; a server killed mid-turn: after restart the same id is answered « interrupted », the dead job
   becomes interrupted with 0 done events, the next turn of the conversation runs. Not tested: database down, model killed.
+- Migration 247 (f3e13191): `medication present` (« sous traitement »); review OK; checkpoint 600 s. **Perf finding to
+  investigate:** a search_patients call with a treatment condition takes 10–16 s in the eval DB (already true in 243).
 - H2 done: migrations 245–246 (fencing after a BLOCKING review; recheck OK), 15b467a0. H3 done for v2 (c07aa4fe):
   queue, lease, heartbeat, event log, finish, memory write retried. Next: H4 re-attach GET
   `/api/alexa/turn/[clientTurnId]?after=seq` over `read_alexa_turn_events`, client resume, chaos tests (§6); H5, H6.
