@@ -375,6 +375,25 @@ next honest measure. Failure themes (generalisable, not sentence fixes):
 6. Book retrieval: the fact is absent from the quoted passages in 16 of 40 (all three books), and 3 book questions were
    offered as two readings.
 
+## After HC-1 (2026-12-05 evening) — general fixes, d9, and the router measured
+- d9-docteur (server e2c25e92): **183 / 11 / 6** by hand (058 was a harness ECONNRESET; rerun alone it is right).
+- Fixed, all by rule, none by sentence (a5f50be1, e47aa0d1, b6cbc010, 1cf5fd45, 14eb96d6; 1 388 tests):
+  a lowercase name after « rendez-vous de » goes to the resolver (was: another patient's appointment — safety class);
+  a record question with nobody in view asks the data for a name before « de quel patient ? », and keeps the question for
+  the name given next; a drug question about nobody asks the books; a drug's standing on a patient page is that patient's;
+  a record part asked with a patient in view leaves a book conversation; « pèse / mesure / portable » name record parts;
+  on a page, an appointment asked about the person is the agenda, notes with no consultation open are the last visit's;
+  **« pas vus depuis plus de N ans » was read as age > N** (found by probing) — now a time since the last visit;
+  « allergiques » was « corrected » to « allergies »; diagnosis acronyms (TOC, TSPT, TAG, TDAH, TCA, EDM) linked to the
+  data; an unsure route whose patient reading is complete needs no model.
+- Gate gap noted: « sous traitement » (has an active treatment) is not a filter of `search_patients` (only `missing`).
+  A migration can add `medication present` (owner OK for migrations) — batched with the next gate change.
+- **D5 measured** (`scripts/alexa-v2/calibration/routeur.calib.ts`, 158 stand-alone dev turns with one gold intent):
+  router intent right 86/158; precision ≥ p: 0.25 → 78 % (74 turns), 0.35 → 87 % (47), 0.45 → 96 % (25). Today « sure »
+  covers 37 turns at 70 % precision — the root of most HC-1 misroutes. Raising the threshold alone sends most turns to the
+  4B model (minutes on an 8 GB PC) or to « two readings »; D5's arbiter-on-disagreement is the fix, not a number.
+- Lesson recorded in memory: never quote eval sentences in comments; commit only on a green leak guard.
+
 ## Run t6-docteur (2026-12-05, old 555 dev set, 357 turns, server of 51771387)
 Machine score 48.0 % (164/342), follow-ups 14/63, book page 27/60. **Not comparable with t3-full (54.4 %)**: the eval
 database was filled between them and the SQL truth changed on 151 of 357 turns (t3 got many « aucun » right on empty
