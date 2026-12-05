@@ -406,6 +406,18 @@ next honest measure. Failure themes (generalisable, not sentence fixes):
   25→22/40 — mmarco on chunk heads hurts everywhere; stays off. HC-1 retrieval without it: right page among candidates
   29/40, in final 25, first 20 → both recall (11 never found) and ranking.
 
+## Stop point (2026-12-05 night, usage limit) — where to resume
+- Voice: G1 adapter proven (siwis-medium 0 unmapped / 100, RTF 0.18; `piper-essai.py`), NOT wired into the worker
+  (pinned inventory + owner licence decision). G2 speech normaliser live in the voice-out route (40f4b798).
+  Running when stopped: Kokoro round-trip baseline (`.eval-out/voix-piper/kokoro.log`), then F1 suite
+  (`.eval-out/voix-piper/f1.log`, script `f1-voix-synthetique.py`) — read both logs first.
+- H2 done: migrations 245–246 (fencing after a BLOCKING review; recheck OK), 15b467a0. H3 done for v2 (c07aa4fe):
+  queue, lease, heartbeat, event log, finish, memory write retried. Next: H4 re-attach GET
+  `/api/alexa/turn/[clientTurnId]?after=seq` over `read_alexa_turn_events`, client resume, chaos tests (§6); H5, H6.
+- Then: E2 evidence windows (books are the weakest: HC-1 15/40), C4–C5, D5 model arbiter, HC-2 blind set.
+- Owner list: push/merge, default flip, v1 retirement, Piper licence + packaging, `sous traitement` gate filter
+  migration, delete `resources/serveur-failed` and old `serveur-*` copies, `/login` for claude-mem, clinic PC report.
+
 ## Run t6-docteur (2026-12-05, old 555 dev set, 357 turns, server of 51771387)
 Machine score 48.0 % (164/342), follow-ups 14/63, book page 27/60. **Not comparable with t3-full (54.4 %)**: the eval
 database was filled between them and the SQL truth changed on 151 of 357 turns (t3 got many « aucun » right on empty
