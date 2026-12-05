@@ -15,6 +15,13 @@ describe("alexa v2 cues", () => {
     const named = { intent: "patient", subject: { ref: "named", name: "Nadir" } } as const;
     expect(cuedPlan("prochain rendez-vous de Nadir", named, none)).toMatchObject({ subject: { ref: "named", name: "Nadir" } });
   });
+  it("reads the last appointment of the person meant, kept ones when « honoré » is said, never the practice's", () => {
+    const named = { intent: "patient", subject: { ref: "named", name: "Nadir" } } as const;
+    expect(cuedPlan("le dernier rendez-vous de Nadir, c'était quand ?", named, none)).toEqual({ intent: "agenda", subject: { ref: "named", name: "Nadir" }, output: "detail" });
+    expect(cuedPlan("à quand remonte son dernier rendez-vous honoré ?", undefined, page)).toEqual({ intent: "agenda", subject: { ref: "page" }, output: "detail", status: ["completed"] });
+    expect(cuedPlan("le dernier rendez-vous de demain ?", undefined, none)).toBeNull();
+    expect(cuedPlan("son avant-dernier rendez-vous ?", undefined, page)).toBeNull();
+  });
   it("leaves changes and other questions alone", () => {
     expect(cuedPlan("déplace son prochain rendez-vous à jeudi", undefined, page)).toBeNull();
     expect(cuedPlan("qui vient demain", undefined, none)).toBeNull();

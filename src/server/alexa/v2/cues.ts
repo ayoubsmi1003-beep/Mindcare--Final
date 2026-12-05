@@ -5,6 +5,7 @@ import { fold, phoneIn, phoneLookupPlan } from "./slots";
 // « Que se passe-t-il quand… » is no visit: only « vient / viendra » ask when someone comes.
 // « Sa prochaine consultation » is an appointment to come: only past consultations are records.
 const NEXT_VISIT = /\bprochaine? (?:rendez[- ]?vous|rdv|consultation|seance|visite)\b|\b(?:re)?(?:vient|viendra)\b.*\bquand\b|\bquand\b.*\b(?:re)?(?:vient|viendra)\b|\brendez[- ]?vous (?:a venir|prevus?)\b/u;
+const LAST_VISIT = /(?<!avant[- ])\b(?:dernier|precedent) (?:rendez[- ]?vous|rdv)\b/u;
 const BY_NAME = /\b(?:s'appell?e(?:nt)?|au nom de|du nom de|dont le nom est)\s+([a-z][a-z'-]+)/u;
 const NOTE_SEARCH = /\b(?:il est question|est-il question|question|parle\w*|mentionne\w*|evoque\w*|il s'agit)\s+(?:de |d'|du |des )(?:la |le |l'|les )?([a-z][a-z' -]{2,40}?)(?=\s*(?:\?|$|,|\.|\bdans\b))/u;
 // No `i` flag: the capital of the name is the evidence.
@@ -32,6 +33,11 @@ export function cuedPlan(question: string, routed: Plan | undefined, screen: { r
   if (family && !/^(?:patient|rendez|rdv|consultation|seance|document|ordonnance|certificat|paiement|absent|femme|homme|enfant|mineur|fille|garcon)/u.test(fold(family[1]!))) return { intent: "patients", subject: { ref: "none" }, output: "list", query: fold(family[1]!) };
   const byName = BY_NAME.exec(said);
   if (byName) return { intent: "patients", subject: { ref: "none" }, output: /\bcombien\b|\bnombre\b/u.test(said) ? "count" : "list", query: byName[1]! };
+  // « Son dernier rendez-vous (honoré) » : that person's latest appointment, kept or all. The practice's « dernier de demain » is not cued.
+  if (LAST_VISIT.test(said) && (named || PRONOUN.test(said))) {
+    const subject: Plan["subject"] = named ?? { ref: screen.pagePatient ? "page" : "focus" };
+    return { intent: "agenda", subject, output: "detail", ...(routed?.period ? { period: routed.period } : {}), ...(/\bhonor\w*|\bvenu\w*\b/u.test(said) ? { status: ["completed"] } : {}) };
+  }
   if (!NEXT_VISIT.test(said)) return null;
   const subject: Plan["subject"] = named ?? (PRONOUN.test(said) ? { ref: screen.pagePatient ? "page" : "focus" } : { ref: "none" });
   return { intent: "agenda", subject, output: "detail" };

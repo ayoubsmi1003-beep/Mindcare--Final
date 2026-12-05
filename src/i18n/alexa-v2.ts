@@ -11,7 +11,7 @@ export const alexaV2Copy = {
     requested: () => "à confirmer", confirmed: (many: boolean) => `confirmé${many ? "s" : ""}`, cancelled: (many: boolean) => `annulé${many ? "s" : ""}`,
     no_show: (many: boolean) => `manqué${many ? "s" : ""}`, completed: (many: boolean) => `honoré${many ? "s" : ""}`, arrived: (many: boolean) => `arrivé${many ? "s" : ""}`,
   } as Readonly<Record<string, (many: boolean) => string>>,
-  aroundToday: "Sur les six mois passés et les six prochains :",
+  aroundToday: "Sur les dix dernières années et l'année à venir :",
   youngest: "Le plus jeune :",
   oldest: "Le plus âgé :",
   oneAppointment:{ next: "Prochain rendez-vous :", last: "Dernier rendez-vous :", first: "Premier rendez-vous :" } as const,

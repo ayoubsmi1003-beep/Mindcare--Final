@@ -144,13 +144,26 @@ describe("alexa v2 executor", () => {
     expect(said.empty).toBe(true);
     expect(said.lead).toContain("Aucune note");
   });
-  it("reads one patient's appointments on both sides of today when past and future are asked, and says the window", async () => {
-    const ctx = context({ total: 0, rows: [], totals: {}, complete: true, offset: 0 }, { ok: true, patientId: mine }, undefined, "tous ses rendez-vous, passés et à venir");
+  it("reads one patient's appointments a year at a time, the year ahead and ten back, when past and future are asked", async () => {
+    const ctx = context({ total: 1, rows: [{ id: other, patientId: mine, label: "x", at: "2025-01-01T09:00:00Z", status: "completed", amount: null }], totals: {}, complete: true, offset: 0 }, { ok: true, patientId: mine }, undefined, "tous ses rendez-vous, passés et à venir");
     const said = await executePlan({ intent: "agenda", subject: { ref: "page" }, output: "list" }, ctx);
-    const read = spec();
-    expect(Date.parse(String(read.from))).toBeLessThan(Date.parse(asOf));
-    expect(Date.parse(String(read.to))).toBeGreaterThan(Date.parse(asOf));
-    expect(said.lead).toMatch(/^Sur les six mois passés et les six prochains/u);
+    const windows = calls.map((call) => JSON.parse(call.args.p_spec as string) as { from: string; to: string });
+    expect(windows).toHaveLength(11);
+    expect(windows.every((w) => Date.parse(w.to) - Date.parse(w.from) <= 366 * 86400000)).toBe(true);
+    expect(Date.parse(windows[0]!.to)).toBeGreaterThan(Date.parse(asOf));
+    expect(said.lead).toMatch(/^Sur les dix dernières années et l'année à venir : 11 rendez-vous/u);
+  });
+  it("finds one patient's last appointment years back, stopping at the first year that has one", async () => {
+    let n = 0;
+    const ctx = context(null, { ok: true, patientId: mine }, undefined, "son dernier rendez-vous, c'était quand ?");
+    ctx.db.rpc = async <T,>(name: string, args?: Record<string, unknown>) => {
+      calls.push({ name, args: args ?? {} });
+      const found = ++n === 3;
+      return { ok: true, data: [{ total: found ? 1 : 0, rows: found ? [{ id: other, patientId: mine, label: "x", at: "2024-10-06T10:30:00Z", status: "completed", amount: null }] : [], totals: {}, complete: true, offset: 0 }] as T[] };
+    };
+    const said = await executePlan({ intent: "agenda", subject: { ref: "page" }, output: "detail" }, ctx);
+    expect(calls).toHaveLength(3);
+    expect(said.lead).toContain("2024");
   });
 });
 

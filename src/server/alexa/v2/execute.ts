@@ -62,7 +62,8 @@ const say = (lead: string, extra: Partial<Execution> = {}): Execution => ({ stat
 const ask = (lead: string): Execution => say(lead, { status: "needs_input" });
 const cannot = (lead: string = copy.unavailable): Execution => say(lead, { status: "failed" });
 const labels: Readonly<Record<string, string>> = alexaRecordCopy.fr.labels;
-const when = (at: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Algiers", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(at));
+// The year is said when it is not this one: « dimanche 6 octobre » alone would mean this October.
+const when = (at: string, asOf: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Algiers", weekday: "long", day: "numeric", month: "long", ...(civilDay(at).slice(0, 4) !== civilDay(asOf).slice(0, 4) ? { year: "numeric" } : {}), hour: "2-digit", minute: "2-digit" }).format(new Date(at));
 const civilDay = (iso: string) => aujourdHuiCabinet(new Date(iso));
 const lastDay = (period: Period) => civilDay(new Date(Date.parse(period.to) - 1).toISOString());
 const patientSource = (id: string): AlexaSource => ({ id, type: "patient", label: "Dossier patient" });
@@ -172,7 +173,7 @@ async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
   if (plan.intent === "finance" && !plan.unpriced && /\bconsultations?\b.{0,30}\b(?:non|pas) (?:ete )?(?:payee?s?|reglee?s?)\b/u.test(fold(c.input.text))) return ask(copy.pendingOrUnpriced);
   const domain = plan.intent as "agenda" | "consultations" | "documents" | "finance";
   const patientId = c.resolved.patientId;
-  let period = c.resolved.period, around = false;
+  let period = c.resolved.period;
   const status = plan.status?.filter((s) => s !== "all");
   // A condition this read cannot apply is asked about, never dropped.
   if (c.resolved.patientIds) return ask(copy.listNotHere);
@@ -182,16 +183,13 @@ async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
   const which = domain === "agenda" && plan.output === "detail" ? whichAppointment(c.input.text, c.asOf) : "next";
   // The next appointment of a window already over would be « none »: ask for « le premier » or « le dernier » of it instead.
   if (domain === "agenda" && plan.output === "detail" && which === "next" && period && Date.parse(period.to) <= Date.parse(c.asOf)) return say(copy.cannotRead(...copy.notReadable.pastAppointment));
+  // One patient's last appointment, or all of them: read a year at a time (the gate's limit), back ten years.
+  const years = domain === "agenda" && !period && patientId ? (which === "last" ? "last" : plan.output !== "detail" && bothWays(c.input.text) ? "all" : null) : null;
   if (domain === "agenda") {
     if (period && Date.parse(period.to) - Date.parse(period.from) > 366 * 86400000) return ask(copy.windowTooLong);
     // The gate needs a window: today for the practice, the year ahead for one patient's next appointment.
-    if (!period && which === "last") period = { from: new Date(Date.parse(c.asOf) - 364 * 86400000).toISOString(), to: c.asOf };
-    // « Tous ses rendez-vous, passés et à venir »: a year centred on today (the gate reads one year at most), said in the answer.
-    else if (!period && patientId && plan.output !== "detail" && bothWays(c.input.text)) {
-      period = { from: new Date(Date.parse(c.asOf) - 182 * 86400000).toISOString(), to: new Date(Date.parse(c.asOf) + 182 * 86400000).toISOString() };
-      around = true;
-    }
-    else if (!period) {
+    if (!period && which === "last" && !years) period = { from: new Date(Date.parse(c.asOf) - 364 * 86400000).toISOString(), to: c.asOf };
+    else if (!period && !years) {
       const today = aujourdHuiCabinet(new Date(c.asOf));
       period = patientId || plan.output === "detail" ? { from: c.asOf, to: new Date(Date.parse(c.asOf) + 364 * 86400000).toISOString() } : { from: `${today}T00:00:00+01:00`, to: `${ajouterJours(today, 1)}T00:00:00+01:00` };
     }
@@ -209,12 +207,25 @@ async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
   if (domain === "documents" && plan.query) spec.query = plan.query;
   const { rpc } = gateReader(c.db);
   const readRows = async () => recordResult.parse(await rpc("query_alexa_records", { p_domain: domain, p_spec: JSON.stringify(spec), p_as_of: c.asOf }, c.signal));
-  let value = await readRows();
-  // The agenda comes oldest first, 20 at a time: the latest one is on the last page.
-  if (which === "last" && value.total > value.rows.length) {
-    spec.offset = Math.min(10000, value.total - value.rows.length);
-    value = await readRows();
-  }
+  const readAll = async () => {
+    const first = await readRows();
+    // The agenda comes oldest first, 20 at a time: the latest one is on the last page.
+    if (which !== "last" || first.total <= first.rows.length) return first;
+    spec.offset = Math.min(10000, first.total - first.rows.length);
+    return readRows();
+  };
+  let value: Awaited<ReturnType<typeof readRows>>;
+  if (years) {
+    const day = 86400000, now = Date.parse(c.asOf), parts: (typeof value)[] = [];
+    const windowOf = async (from: number, to: number) => { spec.from = new Date(from).toISOString(); spec.to = new Date(to).toISOString(); spec.offset = 0; parts.push(await readAll()); };
+    if (years === "all") await windowOf(now, now + 364 * day);
+    for (let y = 0; y < 10; y++) {
+      await windowOf(now - (y + 1) * 364 * day, now - y * 364 * day);
+      if (years === "last" && parts.at(-1)!.total) break;
+    }
+    const rows = parts.flatMap((p) => p.rows).sort((a, b) => (a.at ?? "").localeCompare(b.at ?? ""));
+    value = { ...parts[0]!, rows, total: parts.reduce((n, p) => n + p.total, 0), complete: true as const };
+  } else value = await readAll();
   assertScope(value.rows, patientId ? [patientId] : undefined);
   // The state asked is said with the count: « aucun rendez-vous à confirmer demain », never « aucun rendez-vous demain ».
   const asked = domain === "agenda" && status?.length === 1 ? copy.appointmentState[status[0]!] : undefined;
@@ -225,7 +236,7 @@ async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
   const shown = plan.output !== "detail" ? value.rows
     : domain === "agenda" ? (which === "last" ? value.rows.slice(-1) : which === "first" ? value.rows.slice(0, 1) : value.rows.filter((r) => !r.at || r.at >= c.asOf).slice(0, 1))
       : [...value.rows].sort((a, b) => (b.at ?? "").localeCompare(a.at ?? "")).slice(0, 1);
-  const lines = shown.map((r) => [r.label.trim(), r.at ? when(r.at) : null, labels[r.status] ?? null, r.amount !== null ? `${r.amount} DZD` : null].filter(Boolean).join(", "));
+  const lines = shown.map((r) => [r.label.trim(), r.at ? when(r.at, c.asOf) : null, labels[r.status] ?? null, r.amount !== null ? `${r.amount} DZD` : null].filter(Boolean).join(", "));
   const totals = domain === "finance" ? Object.entries(value.totals).map(([key, amount]) => `${labels[key] ?? key} : ${amount} DZD`).join(". ") : "";
   const total = shown === value.rows ? value.total : shown.length;
   // The window of a payment depends on its state: the date used is said.
@@ -233,7 +244,7 @@ async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
   const axis = state === "collected" || state === "pending" ? ` (${copy.axis[state]})` : "";
   // One appointment asked (« le premier de demain », « son prochain »): that appointment is the answer, not a count of one.
   const one = domain === "agenda" && plan.output === "detail" && lines.length === 1 ? `${copy.oneAppointment[which]} ${lines[0]}.` : null;
-  return say((around ? `${copy.aroundToday} ` : "") + (one ?? (total ? `${total} ${noun}${plural}${stateSaid(total > 1)}${axis}.${totals ? ` ${totals}.` : ""}` : `Aucun ${noun}${stateSaid(false)} sur cette recherche${axis}.`)), {
+  return say((years === "all" ? `${copy.aroundToday} ` : "") + (one ?? (total ? `${total} ${noun}${plural}${stateSaid(total > 1)}${axis}.${totals ? ` ${totals}.` : ""}` : `Aucun ${noun}${stateSaid(false)} sur cette recherche${axis}.`)), {
     lines: plan.output === "count" || one ? [] : lines, empty: !total,
     sources: [querySource("query_alexa_records"), ...(patientId ? [patientSource(patientId)] : [])],
     ...(patientId ? { patientId } : { listIds: value.rows.map((r) => r.patientId ?? ""), listComplete: value.rows.length === value.total }),
