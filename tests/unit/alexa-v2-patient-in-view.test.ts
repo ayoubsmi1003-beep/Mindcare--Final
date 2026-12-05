@@ -108,6 +108,8 @@ describe("questions about the practice's people", () => {
     const read = (q: string) => planFor("patients", q, nobody, asOf).plan;
     expect(read("les patients allergiques à l'aspirine").filters).toEqual([{ field: "allergy", op: "eq", value: "aspirine" }]);
     expect(read("combien ont une allergie connue").filters).toEqual([{ field: "allergy", op: "present", value: null }]);
+    expect(planFor("patients", "combien de personnes ont une allergie notée ?", nobody, asOf).unread).toEqual([]);
+    expect(planFor("patients", "parmi elles, laquelle est la plus jeune ?", { ...nobody, listSize: 5 }, asOf).unread).toEqual([]);
     expect(read("les dossiers sans contact d'urgence").filters).toEqual([{ field: "emergency_contact", op: "missing", value: null }]);
     expect(read("les patients sans adresse").filters).toEqual([{ field: "address", op: "missing", value: null }]);
     expect(read("combien de patients divorcés").filters).toEqual([{ field: "marital_status", op: "eq", value: "divorce" }]);

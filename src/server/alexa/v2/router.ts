@@ -137,6 +137,8 @@ export async function classify(question: string, embed: Embed = vecteurRequeteSe
   const ours = asksAboutOurPatients(question, context);
   if (ours) {
     p = p.map((v, i) => (LABELS[i] === "book" || LABELS[i] === "general" || LABELS[i] === "app_medication" ? 0 : v));
+    // About the patient in view, the part of the record the words name wins outright (« sa prise en charge »: the summary, not the practice's consultations).
+    if (section && context.patient) { const top = Math.max(...p); p = p.map((v, i) => (LABELS[i] === section ? Math.max(v, top * 1.05) : v)); }
     const left = p.reduce((a, b) => a + b, 0) || 1;
     p = p.map((v) => v / left);
   }
