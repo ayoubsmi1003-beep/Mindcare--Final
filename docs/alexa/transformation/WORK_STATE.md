@@ -339,6 +339,27 @@ All 7 wrong are book turns (093, 094, 098, 186, 190, 192, 195). e1eba4f1: « qua
 0.444 (no loss). Tried and reverted: aliases retient→retention, neutrophiles→neutrophil (doctor no gain, dev −1).
 192: the right Maudsley page (p.520) is a lexical candidate but loses the final ranking to p.535.
 
+## Owner go (2026-12-05 afternoon) and the order since
+Owner: « yes for all new migrations » (tables included). Order agreed: HC-1 blind hold-out → H1 → C → D → E → C4–C5 →
+voice (G1, F) → H2–H6. Migration numbers move past the applied 243: name lexicon = **244** (plan said 241), durable
+turns will be 245 (plan said 240), medication lexicon 246 (plan said 242).
+- **I1** (97c37847, d6d11125): HC-1 written by a fresh agent that never opened src/, scripts/alexa-v2, tests/unit or the
+  other sets: 110 turns (70 app: 38 general, 20 patient page, 12 consultation, 12 conversations / 21 follow-ups; 40 book:
+  13 DSM-5, 13 Maudsley, 14 Stahl, books never named), every oracle executed, every fact a verbatim chunk substring.
+  Sealed by the leak guard (path + id). 15 everyday phrasings already existed in older code/tests (ids in
+  `.eval-out/alexa-v2-555/holdout-common-ids.txt`): HC-1 is scored with and without them. Not read by the authors.
+- **H1** (222aaaba): see RESOURCE_SCHEDULER §1 — 7.9 GB dev PC, llama-server 2.7 GB resident, 317 MB free under the
+  eval; no duplicate ONNX session.
+- **C1** (fe87e9b1): `app.alexa_name_lexicon()`; checkpoint with a practitioner fixture (owner 1558, practitioner 5 of
+  5 assigned, assistant 1558, patient refused 42501, one audit row each); security review OK.
+- **C2/C3** (f23482f4, 7526020f, then the frozen rerun): multi-key name scorer; wired where the audited search finds
+  nobody — always offered for confirmation (one name when decisive, up to three otherwise), never resolved silently.
+  τ 0.90, μ 0.08, 0 wrong pick on 1 854 written mis-writings + 300 absent names; dropped vowels are the weak family.
+- **D**: « stop », « on recommence » (2758fe0a); « non, l'autre » (e932031f). **E4**: « sur quelle page ? » from memory
+  (3f0100a6).
+- **t8** stopped at 91/357 (model turns 3–14× slower than t6 under memory pressure); on those 91: 2 wrong → right,
+  0 regressions vs t6.
+
 ## Run t6-docteur (2026-12-05, old 555 dev set, 357 turns, server of 51771387)
 Machine score 48.0 % (164/342), follow-ups 14/63, book page 27/60. **Not comparable with t3-full (54.4 %)**: the eval
 database was filled between them and the SQL truth changed on 151 of 357 turns (t3 got many « aucun » right on empty
