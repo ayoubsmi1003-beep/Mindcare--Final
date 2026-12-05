@@ -293,6 +293,14 @@ and future appointments of one patient (144), how care evolved (143), lost conne
 ## Doctor set d3-docteur (2026-12-05, server of 1c54e8fa): 164 good, 22 partly, 14 wrong
 Then 695f54cd fixed allergy counts, « lequel » lists, and the record part named about the patient in view.
 
+## Doctor set d4 / d5 (2026-12-05, graded by hand)
+d4 (server of b19b0db2): 168 good, 23 partly, 9 wrong. d5 (server of 51771387): **169 good, 22 partly, 9 wrong**; admin
+18/18, agenda 9/9, écran 24/24. Time for 200: 76 min (d1) → 34 → 18 → 8 min (d5); median 0.6 s, p90 4 s, max 130 s.
+Slow turns were the local model called because one ordinary word was unread. Still wrong: 066 (pronoun after an
+unanswered « did you mean »), 144 (past and future appointments of one patient), 7 book questions (see below).
+Caution: five rounds were tuned on this set; it is now a development set. Generalisation is checked on the older 555 dev
+set (run t6-docteur) and must later be proven on a blind hold-out (I1).
+
 ## WP-E2 book work (2026-12-05) — measured with `mesure-recherche.mjs --fichier tests/eval/alexa-v2-docteur/questions.json`
 A passage counts when it holds every expected fact. Baseline: doctor set final 41/50, first three 39, MRR 0.732; dev
 book turns final 32/60, first three 26, MRR 0.438. Adopted (no turn lost on either set): dense-only neighbours rank after
