@@ -416,6 +416,11 @@ next honest measure. Failure themes (generalisable, not sentence fixes):
   this 8 GB PC. Names are the weakness: supports the lexicon second pass (F3-F5 over C2). Beam stays 1.
   Earlier note: F1 suite
   (`.eval-out/voix-piper/f1.log`, script `f1-voix-synthetique.py`) — read both logs first.
+- d11-docteur on the durable-turn server (82451ed5): same answers as d10 (182/12/6; one wording change). Turn log in
+  the eval DB after the run: 200 jobs done, 673 events, every job has its done event, none left running. 11.2 min (d10
+  9.7 min: about 15 % for the log writes).
+- H4 done (3744d54f, 82451ed5): POST /api/alexa/turn/reattach; the client finishes a broken stream from the log without
+  repeating a sentence or a proposal. Chaos tests (§6) next.
 - H2 done: migrations 245–246 (fencing after a BLOCKING review; recheck OK), 15b467a0. H3 done for v2 (c07aa4fe):
   queue, lease, heartbeat, event log, finish, memory write retried. Next: H4 re-attach GET
   `/api/alexa/turn/[clientTurnId]?after=seq` over `read_alexa_turn_events`, client resume, chaos tests (§6); H5, H6.
