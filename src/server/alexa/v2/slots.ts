@@ -424,7 +424,24 @@ function distance(a: string, b: string, max: number): number {
  * A misspelt practice word is read as the word: one letter off (two for long words). Capitalised words are left alone (a surname is
  * never corrected), and so is every word the readers already know. « San » before a noun is « sans ».
  */
+/** A doctor's shorthand, said or typed, read as the word (data, not rules). */
+const SHORTHAND: Readonly<Record<string, string>> = {
+  ttt: "traitement", tt: "traitement", trt: "traitement", ttts: "traitements", diag: "diagnostic", diags: "diagnostics", dg: "diagnostic",
+  consult: "consultation", consults: "consultations", cs: "consultation", atcd: "antécédents", atcds: "antécédents", nb: "nombre", qqch: "quelque chose",
+  qqn: "quelqu'un", tél: "téléphone", ordo: "ordonnance", ordos: "ordonnances", péni: "pénicilline", peni: "pénicilline",
+  rdvs: "rendez-vous", aujd: "aujourd'hui", auj: "aujourd'hui", dem: "demain", sem: "semaine", ados: "adolescents", ado: "adolescent",
+};
+const TITLE = /\b(mr|m\.|mme|mlle|monsieur|madame|mademoiselle)\s+(?!(?:le|la|les|de|du|des|qui|que|votre|son|sa)\b)([a-zà-ÿ][\p{L}'-]+)/giu;
 export function correctTypos(question: string): string {
+  const expanded = question
+    .replace(/[\p{L}.]+/gu, (raw) => SHORTHAND[raw.toLowerCase()] ?? raw)
+    // « la semaine pro », « le mois pro »: the next one.
+    .replace(/\b(semaine|année|annee) pro\b/giu, "$1 prochaine").replace(/\b(mois|trimestre) pro\b/giu, "$1 prochain")
+    // « mr larbi », « mme rachdi »: the word after a title is a name, written with its capital.
+    .replace(TITLE, (_, title: string, name: string) => `${title} ${name.charAt(0).toUpperCase()}${name.slice(1)}`);
+  return correctWords(expanded);
+}
+function correctWords(question: string): string {
   return question.replace(/[\p{L}-]+/gu, (raw) => {
     const w = fold(raw);
     if (/^\p{Lu}/u.test(raw) || w.length < 4 || DOMAIN.has(w) || known(w)) return raw;
@@ -518,7 +535,9 @@ export function planFor(label: RouteLabel, question: string, state: SlotState, a
   const section = PATIENT_LABELS[label];
   if (section) {
     // « Combien de personnes ont une allergie ? », « qui est allergique… ? »: the practice's people, not one record.
-    if (subject.ref === "none" && GROUP_QUESTION.test(t)) return planFor("patients", question, state, asOf);
+    // With nobody in view, « combien d'intolérants au gluten ? », « combien sont sous lithium ? » count the practice's people too.
+    const countOfPeople = !state.pagePatient && !state.focusPatient && /\bcombien (?:sont|ont|d'(?!autres?\b)|de (?!fois\b|temps\b|jours?\b|semaines?\b|mois\b|ans?\b|consultations?\b|seances?\b|visites?\b|rendez|rdv\b))/u.test(t);
+    if (subject.ref === "none" && (GROUP_QUESTION.test(t) || countOfPeople)) return planFor("patients", question, state, asOf);
     // « Combien de fois l'ai-je vu ? »: a count of this patient's completed consultations.
     if (section === "history" && count && (subject.ref !== "none" || state.pagePatient)) {
       return done({ ...base, subject: subject.ref === "none" ? { ref: "page" } : subject, intent: "consultations", output: "count", status: ["closed"] }, []);

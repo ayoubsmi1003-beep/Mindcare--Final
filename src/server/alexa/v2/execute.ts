@@ -191,7 +191,8 @@ async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
     if (!period && which === "last" && !years) period = { from: new Date(Date.parse(c.asOf) - 364 * 86400000).toISOString(), to: c.asOf };
     else if (!period && !years) {
       const today = aujourdHuiCabinet(new Date(c.asOf));
-      period = patientId || plan.output === "detail" ? { from: c.asOf, to: new Date(Date.parse(c.asOf) + 364 * 86400000).toISOString() } : { from: `${today}T00:00:00+01:00`, to: `${ajouterJours(today, 1)}T00:00:00+01:00` };
+      // « Les rendez-vous pas encore confirmés » with no period: the ones still to come, not only today's.
+      period = patientId || plan.output === "detail" || status?.length === 1 && status[0] === "requested" ? { from: c.asOf, to: new Date(Date.parse(c.asOf) + 364 * 86400000).toISOString() } : { from: `${today}T00:00:00+01:00`, to: `${ajouterJours(today, 1)}T00:00:00+01:00` };
     }
     if (status?.length) spec.statuses = status;
   } else if (status?.length) {

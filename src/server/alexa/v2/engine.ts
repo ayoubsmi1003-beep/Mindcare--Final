@@ -245,6 +245,10 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
       const asPatients = planFor("patients", input.text, state, asOf);
       if (!asPatients.unread?.length && asPatients.plan.filters?.length) { plan = asPatients.plan; trace["readAsPatients"] = true; }
     }
+    // Unsure, but the top reading read every word and holds a state or a filter: that reading. Measured (routeur.calib.ts):
+    // with a period alone it was 73 % right on 11 gold turns, so a period alone does not count.
+    if (!plan && routed && !routed.sure && !routed.unread?.length && routed.plan.intent !== "clarify" && routed.plan.intent !== "book"
+      && (routed.plan.status?.length || routed.plan.filters?.length)) { plan = routed.plan; trace["readWhole"] = true; }
     if (!plan && routed && routed.unread?.length && (routed.plan.intent === "patients" || routed.plan.intent === "clarify" || routed.label === "unclear" || (routed.p ?? 1) < 0.5)) {
       // One retry: a read that fails under load (d6: 3 of 200 turns) would otherwise fall to the slow model and two readings.
       const link = () => linkEntities(deps.db, routed.unread!.join(" "), asOf, signal);

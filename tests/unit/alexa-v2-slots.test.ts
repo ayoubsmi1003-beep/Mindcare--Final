@@ -193,3 +193,16 @@ describe("alexa v2 « sous traitement » (migration 247)", () => {
     expect(filtersOf("les patients sous traitement par lithium") ?? []).not.toContainEqual({ field: "medication", op: "present", value: null });
   });
 });
+
+describe("alexa v2 a doctor's shorthand and titles", () => {
+  it("reads clinical shorthand as the word, a lone « pro » as the next one, and the word after a title as a name", () => {
+    expect(correctTypos("le ttt et le diag de ce monsieur")).toBe("le traitement et le diagnostic de ce monsieur");
+    expect(correctTypos("le mois pro, combien de consults")).toBe("le mois prochain, combien de consultations");
+    expect(correctTypos("mme zerbouti, son atcd")).toBe("mme Zerbouti, son antécédents");
+    expect(correctTypos("un tel cas")).toBe("un tel cas");
+  });
+  it("counts the practice's people when a count names no patient and nobody is in view", () => {
+    expect(plan("patient_allergies", correctTypos("combien d'allergiques aux sulfamides")).plan).toMatchObject({ intent: "patients", output: "count" });
+    expect(plan("patient_history", "combien de consultations le mois passé", { ...none, pagePatient: true }).plan).not.toMatchObject({ intent: "patients" });
+  });
+});

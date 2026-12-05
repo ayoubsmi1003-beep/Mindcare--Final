@@ -14,7 +14,7 @@ const cases = JSON.parse(readFileSync(path.join(root, "tests/eval/alexa-v2-555/f
 const gold = JSON.parse(readFileSync(path.join(root, "tests/eval/alexa-v2-555/intentions.dev.json"), "utf8")) as Record<string, { intent?: string[] }>;
 
 it("measures intent precision by router confidence", async () => {
-  const rows: { p: number; ok: boolean; sure: boolean; covered: boolean }[] = [];
+  const rows: { p: number; ok: boolean; sure: boolean; covered: boolean; whole: boolean }[] = [];
   for (const c of cases) {
     if (c.conversation) continue;
     const intent = (gold[c.id] ?? gold[c.family])?.intent;
@@ -27,14 +27,15 @@ it("measures intent precision by router confidence", async () => {
     const state = { listSize: 0, pagePatient, focusPatient: false, page: c.appContext.page };
     const top = planFor(routed.label!, c.say, state, "2026-12-05T09:00:00+01:00"), alt = routed.alt ? planFor(routed.alt, c.say, state, "2026-12-05T09:00:00+01:00") : null;
     const covered = !top.unread?.length && (!alt || !!alt.unread?.length || alt.plan.intent === top.plan.intent);
-    rows.push({ p: routed.p, ok: routed.plan.intent === intent[0], sure: routed.sure, covered });
+    const whole = !routed.sure && !routed.unread?.length && routed.plan.intent !== "clarify" && routed.plan.intent !== "book" && !!(routed.plan.status?.length || routed.plan.filters?.length);
+    rows.push({ p: routed.p, ok: routed.plan.intent === intent[0], sure: routed.sure, covered, whole });
   }
   const rule = (lo: number, hi: number) => { const kept = rows.filter((r) => r.p >= hi || (r.p >= lo && r.covered)); return { lo, hi, n: kept.length, precision: kept.length ? +(kept.filter((r) => r.ok).length / kept.length).toFixed(3) : null }; };
   const arbiter = [[0.2, 0.45], [0.25, 0.45], [0.25, 0.4], [0.3, 0.45], [0.15, 0.45]].map(([lo, hi]) => rule(lo!, hi!));
   const at = (t: number) => { const above = rows.filter((r) => r.p >= t); return { t, n: above.length, precision: above.length ? +(above.filter((r) => r.ok).length / above.length).toFixed(3) : null }; };
   const table = [0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.6, 0.7].map(at);
   const sure = rows.filter((r) => r.sure);
-  const result = { cases: rows.length, correct: rows.filter((r) => r.ok).length, sureNow: { n: sure.length, precision: +(sure.filter((r) => r.ok).length / Math.max(1, sure.length)).toFixed(3) }, table, arbiter };
+  const result = { cases: rows.length, correct: rows.filter((r) => r.ok).length, sureNow: { n: sure.length, precision: +(sure.filter((r) => r.ok).length / Math.max(1, sure.length)).toFixed(3) }, table, arbiter, readWhole: { n: rows.filter((r) => r.whole).length, precision: +(rows.filter((r) => r.whole && r.ok).length / Math.max(1, rows.filter((r) => r.whole).length)).toFixed(3) } };
   writeFileSync(path.join(root, ".eval-out", "calibration-routeur.json"), JSON.stringify(result, null, 1));
   console.log(JSON.stringify(result));
   expect(rows.length).toBeGreaterThan(30);
