@@ -17,7 +17,7 @@ const PRONOUN =/\b(?:son|sa|elle|il|lui|cette patiente|ce patient)\b/u;
  * « the next appointment ». Never for a request to change something. `routed` only supplies a name the router found.
  */
 /**
- * « Le prochain rendez-vous de ouarous »: a word after « rendez-vous de / pour / chez » that is no time word is a person, even
+ * « Le prochain rdv pour zerbouti »: a word after « rendez-vous de / pour / chez » that is no time word is a person, even
  * lowercase. It is handed to the resolver (found, asked or absent), never dropped to the practice's agenda.
  */
 const OF_SOMEONE = /\b(?:rendez[- ]?vous|rdv|consultation|seance|visite)\s+(?:de|du|pour|chez)\s+(?!(?:demain|aujourd|apres|hier|avant|la |le |l'|les |ce |cet|cette|ces |mon |ma |mes |son |sa |ses |lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|\d|matin|soir|midi|patient|monsieur|madame|lui|elle)\b)([a-z][a-z'-]{2,30}(?: [a-z][a-z'-]{2,30})?)\s*(?:[?.!,]|$)/u;

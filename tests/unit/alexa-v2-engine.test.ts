@@ -82,7 +82,7 @@ describe("alexa v2 engine", () => {
   it("after « de quel patient ? », a name alone asks the waiting question for that name; a new question does not", async () => {
     process.env["ALEXA_TRACE"] = "1";
     try {
-      const stored = { listIds: [], lastPlan: null, pending: { question: "il a quel âge ?" } };
+      const stored = { listIds: [], lastPlan: null, pending: { question: "donne-moi l'âge exact de ce monsieur" } };
       const named = await turn("Karim Zorblax.", stored, "{}", []);
       const trace = JSON.stringify(named.events.filter((e) => e.type === "trace"));
       expect(trace).toContain("name-for-pending");

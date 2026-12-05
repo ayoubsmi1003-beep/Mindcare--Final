@@ -270,7 +270,7 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
     plan = phoneLookupPlan(plan, input.text);
     plan = patientSection(plan, input.text);
     plan = notesSection(plan, input.text);
-    // « Le téléphone de rafik », « quel âge a samira »: one person's read with nobody in view. Before asking « de quel
+    // « Le portable de zerbouti », « l'âge de karim »: one person's read with nobody in view. Before asking « de quel
     // patient ? », the data says whether a word of the sentence is a patient's name; if so the resolver offers the names.
     if (forName && plan.subject.ref !== "list" && plan.subject.ref !== "listItem") plan = { ...plan, subject: { ref: "named", name: forName } };
     else if ((plan.subject.ref === "focus" || plan.subject.ref === "page") && !pagePatientId && !memory.focusPatientId) {
