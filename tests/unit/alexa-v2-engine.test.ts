@@ -141,6 +141,16 @@ describe("alexa v2 engine: short commands", () => {
     const reset = await turn("On recommence.", stored, "{}", null);
     expect(reset.memory.focusPatientId).toBeUndefined();
     expect(reset.memory.listIds).toEqual([]);
+    const other = "33333333-3333-4333-8333-333333333333";
+    const chose = { listIds: [id, other], focusPatientId: id, lastPlan: { intent: "patient", subject: { ref: "focus" }, section: "allergies" } };
+    process.env["ALEXA_TRACE"] = "1";
+    try {
+      const swap = await turn("Non, l'autre.", chose, "{}", []);
+      expect(swap.planned).toHaveLength(0);
+      const gates = JSON.stringify(swap.events.filter((e) => e.type === "trace"));
+      expect(gates).toContain(other);
+      expect(gates).not.toContain(`"p_id":"${id}"`);
+    } finally { delete process.env["ALEXA_TRACE"]; }
     const { shortCommand } = await import("@/server/alexa/v2/answer");
     expect(shortCommand("arrête la clozapine")).toBeNull();
     expect(shortCommand("Ça suffit, merci")).toBe("stop");

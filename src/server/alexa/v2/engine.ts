@@ -29,6 +29,8 @@ import { routePlan, type Embed } from "./router";
 import { resolvePlan, type Memory } from "./resolve";
 import { planFor, patientSection, notesSection, phoneLookupPlan, documentKindIn, financeModeIn, unreadByFullList, asksAboutTheLast, asksChangeIn, numbersLeftOut, correctTypos, fold, nameIn, profileFieldsIn } from "./slots";
 
+/** « Non, l'autre », « pas lui, l'autre patiente », said alone. */
+const OTHER_ONE = /^(?:non[ ,]+)?(?:pas (?:lui|elle|celui-la|celle-la)[ ,]+)?(?:c'est )?l'autre(?: patiente?| personne)?[ .!?]*$/u;
 /** Words that ask for one person's record, not a list of patients. */
 const ONE_RECORD = /\b(?:infos?|informations?|dossier|fiche|coordonnees|etat civil|administrati\w*|adresse|telephone|numero|age|diagnostic|traitements?|allergies?|resume|point sur)\b/u;
 import { validatePlan } from "./validate";
@@ -183,7 +185,11 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
     // Diagnostic experiments only (harness with ALEXA_TRACE=1 and ALEXA_DIAG): a verified plan replaces the understanding stages. Never in a cabinet.
     const injected = diagnosticPlan(input.text);
     if (injected) trace["injected"] = true;
-    const routed = injected ? { plan: injected, sure: true } as const : picked ? { plan: planFor(picked, input.text, state, asOf).plan, sure: true } as const : await routePlan(input.text, state, asOf, deps.embed).catch(() => null);
+    // « Non, l'autre » after a choice between two names: the last question again, for the other one of the two.
+    const otherAt = OTHER_ONE.test(fold(input.text)) && memory.lastPlan && memory.listIds.length === 2 && memory.focusPatientId ? memory.listIds.indexOf(memory.focusPatientId) : -1;
+    const swapped: Plan | null = otherAt >= 0 && memory.lastPlan ? { ...memory.lastPlan, subject: { ref: "listItem", ordinal: otherAt === 0 ? 2 : 1 } } : null;
+    if (swapped) trace["dialogueAct"] = "other-one";
+    const routed = injected ? { plan: injected, sure: true } as const : swapped ? { plan: swapped, sure: true } as const : picked ? { plan: planFor(picked, input.text, state, asOf).plan, sure: true } as const : await routePlan(input.text, state, asOf, deps.embed).catch(() => null);
     const cued = injected || picked ? null : cuedPlan(input.text, routed?.plan, { pagePatient: !!pagePatientId });
     // A list condition no gate holds (allergies, emergency contact…) is said at once, even when the reading is unsure: linking or the model would answer another question.
     const early = !cued && !injected && routed ? unsupportedFor(routed.plan, input.text) : null;
