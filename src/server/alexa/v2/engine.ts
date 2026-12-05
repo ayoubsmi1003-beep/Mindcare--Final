@@ -27,7 +27,10 @@ import { naturalLead } from "./phrase";
 import { planQuestion, type PlannerInfer } from "./planner";
 import { routePlan, type Embed } from "./router";
 import { resolvePlan, type Memory } from "./resolve";
-import { planFor, patientSection, notesSection, phoneLookupPlan, documentKindIn, financeModeIn, unreadByFullList, asksAboutTheLast, asksChangeIn, numbersLeftOut, correctTypos, fold, nameIn } from "./slots";
+import { planFor, patientSection, notesSection, phoneLookupPlan, documentKindIn, financeModeIn, unreadByFullList, asksAboutTheLast, asksChangeIn, numbersLeftOut, correctTypos, fold, nameIn, profileFieldsIn } from "./slots";
+
+/** Words that ask for one person's record, not a list of patients. */
+const ONE_RECORD = /\b(?:infos?|informations?|dossier|fiche|coordonnees|etat civil|administrati\w*|adresse|telephone|numero|age|diagnostic|traitements?|allergies?|resume|point sur)\b/u;
 import { validatePlan } from "./validate";
 import type { Plan } from "@/shared/alexa/v2/plan";
 
@@ -193,7 +196,10 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
       // One retry: a read that fails under load (d6: 3 of 200 turns) would otherwise fall to the slow model and two readings.
       const link = () => linkEntities(deps.db, routed.unread!.join(" "), asOf, signal);
       const linked = await link().catch(() => { if (signal.aborted) return null; trace["linkRetry"] = true; return link(); }).catch(() => { trace["linkFailed"] = true; return null; });
-      if (linked) {
+      // « Les infos administratives de kouider »: one person's record asked by a surname alone. The resolver says which patients carry it.
+      if (linked?.surnameOnly && ONE_RECORD.test(fold(input.text)) && !/\b(?:combien|nombre|liste|lesquels|tous|toutes)\b/u.test(fold(input.text))) {
+        plan = { intent: "patient", subject: { ref: "named", name: linked.surnameOnly }, section: profileFieldsIn(input.text).length || /administrati|coordonnees|etat civil/u.test(fold(input.text)) ? "profile" : "summary" };
+      } else if (linked) {
         // « Et schizophrénie paranoïde ? » after a count of patients asks the same kind of answer.
         const carried = memory.lastPlan?.intent === "patients" && /^\s*(?:et|pas ça|non|plutôt)\b/iu.test(input.text) ? memory.lastPlan.output : undefined;
         const output = /\bcombien\b|\bnombre\b/iu.test(input.text) ? "count" as const : carried ?? "list";

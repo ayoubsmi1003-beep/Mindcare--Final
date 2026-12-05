@@ -42,6 +42,8 @@ describe("alexa v2 entity linking", () => {
     const people = [{ first_name: "Karim", last_name: "Chergui" }, { first_name: "Aya", last_name: "Chergui" }];
     const linked = await linkEntities(db(none, people), "chergui", asOf, signal);
     expect(linked?.plan(base)).toEqual({ query: "chergui" });
+    expect(linked?.surnameOnly).toBe("chergui");
+    expect((await linkEntities(db({ diagnoses: [{ code: null, label: "Trouble anxieux", patients: 3 }], medications: [] }, people), "chergui anxiete", asOf, signal))?.surnameOnly).toBeUndefined();
     expect(await linkEntities(db(none, [{ first_name: "Marie", last_name: "Benali" }]), "mari", asOf, signal)).toBeNull();
   });
   it("links nothing when the data knows nothing like it", async () => {

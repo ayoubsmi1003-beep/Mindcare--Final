@@ -19,7 +19,7 @@ const linkResult = z.object({
 }).strict();
 
 type Condition = NonNullable<Plan["filters"]>[number];
-export interface Linked { readonly labels: readonly string[]; /** The plan fields to add to the plan that was read. */ readonly plan: (base: Plan) => Pick<Plan, "filters" | "anyOf" | "query"> }
+export interface Linked { readonly labels: readonly string[]; /** A patient surname linked, when it is the only thing linked. */ readonly surnameOnly?: string; /** The plan fields to add to the plan that was read. */ readonly plan: (base: Plan) => Pick<Plan, "filters" | "anyOf" | "query"> }
 
 const clip = (text: string) => text.trim().slice(0, 80);
 
@@ -117,6 +117,7 @@ export async function linkEntities(db: Pick<DbPort, "rpc">, phrase: string, asOf
   const labels = [...(surname ? [surname] : []), ...(both ? [said.join(" et ")] : said)];
   return {
     labels,
+    ...(surname && all.length === 0 ? { surnameOnly: surname } : {}),
     plan: (base) => {
       const shared = base.filters ?? [], query = surname ? { query: surname } : {};
       if (all.length === 0) return query;
