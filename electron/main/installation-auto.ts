@@ -70,6 +70,9 @@ Get-Process -Name 'MindCare OS' -ErrorAction SilentlyContinue | Stop-Process -Fo
 # « resources » survivait à la suppression (constaté le 2026-11-26). Le serveur du cabinet le redémarre.
 Stop-Service -Name 'mindcare-postgres' -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 1
+# The service points at the old folder's binaries, which is kept below: unregister it, the clinic server
+# registers it again from the new folder at its next start (data untouched, ADR-043).
+& sc.exe delete 'mindcare-postgres' | Out-Null
 
 # ═══ 2. REPARTIR D'UN DOSSIER PROPRE ═════════════════════════════════════════
 # Les données du cabinet vivent dans %ProgramData%\\MindCare, jamais ici. Un
@@ -80,7 +83,11 @@ if (Test-Path -LiteralPath $cible) {
     Start-Sleep -Seconds 8
     exit 1
   }
-  Remove-Item -LiteralPath $cible -Recurse -Force -ErrorAction SilentlyContinue
+  # ADR-043: the previous version is kept beside the new one (rollback = rename back), never deleted outright.
+  $precedente = Join-Path (Split-Path -Parent $cible) 'MindCare OS (precedente)'
+  if (Test-Path -LiteralPath $precedente) { Remove-Item -LiteralPath $precedente -Recurse -Force -ErrorAction SilentlyContinue }
+  Rename-Item -LiteralPath $cible -NewName 'MindCare OS (precedente)' -ErrorAction SilentlyContinue
+  if (Test-Path -LiteralPath $cible) { Remove-Item -LiteralPath $cible -Recurse -Force -ErrorAction SilentlyContinue }
 }
 New-Item -ItemType Directory -Force -Path $cible | Out-Null
 

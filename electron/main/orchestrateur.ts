@@ -51,6 +51,8 @@ import {
   provisionnerComptesParDefaut,
 } from "./provisionnement.js";
 import type { Commande } from "./pg-cluster.js";
+import { mettreAJourBase } from "./mise-a-jour-base.js";
+import { descellerSecretMachine, scellerSecretMachine } from "./secret-machine.js";
 import { arreterBackend, observerSortieBackend } from "./processus-backend.js";
 
 // ── Constantes packagées ────────────────────────────────────────────────────
@@ -361,7 +363,7 @@ export async function verifierMigrations(
   bin: BinairesPg,
   serveurDir: string,
   fichierEnv: string,
-): Promise<{ ok: boolean; detail?: string }> {
+): Promise<{ ok: boolean; detail?: string; manquantes?: string[] }> {
   // Charger DATABASE_URL depuis fichierEnv (même logique que verifier-base.mjs)
   let url: string | undefined = process.env["MINDCARE_DATABASE_URL"];
   if (url === undefined || url.trim() === "") {
@@ -466,9 +468,38 @@ export async function verifierMigrations(
   );
   const manquantes = attendues.filter((v) => !appliquees.has(v));
   if (manquantes.length > 0) {
-    return { ok: false, detail: `${manquantes.length} migration(s) manquante(s) : ${manquantes.slice(0, 5).join(", ")}` };
+    return { ok: false, detail: `${manquantes.length} migration(s) manquante(s) : ${manquantes.slice(0, 5).join(", ")}`, manquantes };
   }
   return { ok: true };
+}
+
+/** `%ProgramData%\MindCare\private\pg-super.dpapi` (ADR-043). */
+export function fichierSecretSuper(dataDir: string): string {
+  return path.join(path.dirname(dataDir), "private", "pg-super.dpapi");
+}
+
+function lancerPg(cmd: string, args: string[], env: NodeJS.ProcessEnv): Promise<void> {
+  return new Promise((resoudre, rejeter) => {
+    const p = spawn(cmd, args, { env, windowsHide: true });
+    let erreur = "";
+    p.stderr?.on("data", (d: Buffer) => { erreur += d.toString(); });
+    p.stdout?.resume();
+    p.on("error", rejeter);
+    p.on("exit", (code) => (code === 0 ? resoudre() : rejeter(new Error(`${path.basename(cmd)} code ${code} : ${erreur.slice(0, 500)}`))));
+  });
+}
+
+/** Backup, verify, then apply the missing migrations as superuser (ADR-043). */
+async function mettreAJourCabinet(bin: BinairesPg, contexte: ContexteDemarrage, manquantes: readonly string[], superPwd: string | null): Promise<void> {
+  const motDePasse = superPwd ?? await descellerSecretMachine(fichierSecretSuper(contexte.dataDir))
+    .catch(() => { throw new Error("Mise à jour impossible : le secret d'administration de la base est absent sur ce poste."); });
+  const env = postgresProcessEnvironment({ ...process.env, PGHOST: HOTE_PG, PGPORT: String(PORT_PG), PGDATABASE: NOM_BASE, PGUSER: SUPER_UTILISATEUR, PGPASSWORD: motDePasse });
+  const resultat = await mettreAJourBase(manquantes, path.join(contexte.serveurDir, "supabase", "migrations"), path.join(path.dirname(contexte.dataDir), "backups"), {
+    sauvegarder: (fichier) => lancerPg(bin.pgDump, ["-Fc", "-f", fichier], env),
+    verifierSauvegarde: (fichier) => lancerPg(bin.pgRestore, ["--list", fichier], env),
+    appliquer: (fichier) => lancerPg(bin.psql, ["-X", "-v", "ON_ERROR_STOP=1", "-q", "-f", fichier], env),
+  });
+  console.log(`[mindcare] mise à jour : ${resultat.appliquees.length} migration(s) appliquée(s) après sauvegarde ${path.basename(resultat.sauvegarde)}.`);
 }
 
 // ── Init cluster (premier lancement) ────────────────────────────────────────
@@ -501,6 +532,12 @@ async function initialiserCluster(
 ): Promise<string> {
   const superPwd = randomBytes(32).toString("base64url");
   mkdirSync(path.dirname(dataDir), {recursive:true});
+  // ADR-043: sealed BEFORE initdb so a later build can back up and migrate this cabinet.
+  if (process.platform === "win32") {
+    const fichier = fichierSecretSuper(dataDir);
+    mkdirSync(path.dirname(fichier), { recursive: true });
+    await scellerSecretMachine(fichier, superPwd);
+  }
   writeFileSync(path.join(path.dirname(dataDir),"clinic-initialization.pending"),"Initialisation en cours\n");
   await avecFichierMotDePasseTemporaire(dossierTemp, superPwd, async (pwfile) => {
     await executer(commandeInitdb(bin, dataDir, pwfile));
@@ -865,7 +902,15 @@ export async function orchestrerDemarrage(
         // ou restaurée) correspond exactement aux migrations du disque.
         try {
           const bin = localiserBinaires(contexte.resourcesPgsqlDir);
-          const res = await verifierMigrations(bin, contexte.serveurDir, contexte.fichierEnv);
+          let res = await verifierMigrations(bin, contexte.serveurDir, contexte.fichierEnv);
+          if (!res.ok && res.manquantes && res.manquantes.length > 0 && !sauterPg) {
+            try {
+              await mettreAJourCabinet(bin, contexte, res.manquantes, superPwdPremierLancement);
+              res = await verifierMigrations(bin, contexte.serveurDir, contexte.fichierEnv);
+            } catch (e) {
+              res = { ok: false, detail: `${(e as Error).message} (migration(s) manquante(s))` };
+            }
+          }
           if (res.ok) {
             machine = reduire(machine, { type: "MIGRATIONS_A_JOUR" });
           } else {

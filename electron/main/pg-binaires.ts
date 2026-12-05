@@ -14,6 +14,8 @@ export interface BinairesPg {
   readonly postgres: string;
   /** Restauration de l'instantané de production (§D) — conservé par `elaguer-pgsql.mjs`. */
   readonly pgRestore: string;
+  /** Sauvegarde avant mise à jour (ADR-043) — conservé par `elaguer-pgsql.mjs`. */
+  readonly pgDump: string;
 }
 
 /**
@@ -29,5 +31,6 @@ export function localiserBinaires(resourcesDir: string): BinairesPg {
     psql: path.join(bin, "psql.exe"),
     postgres: path.join(bin, "postgres.exe"),
     pgRestore: path.join(bin, "pg_restore.exe"),
+    pgDump: path.join(bin, "pg_dump.exe"),
   };
 }
