@@ -394,6 +394,18 @@ next honest measure. Failure themes (generalisable, not sentence fixes):
   4B model (minutes on an 8 GB PC) or to « two readings »; D5's arbiter-on-disagreement is the fix, not a number.
 - Lesson recorded in memory: never quote eval sentences in comments; commit only on a green leak guard.
 
+## d10 and the HC-1 rerun (server 49ff3dad, coverage arbiter in)
+- d10-docteur: 182 / 12 / 6 (one regression, 046: the arbiter made a summary request unsure → model 268 s → case
+  summary instead of the last consultation). Timing 9.7 min, median 0.5 s, p90 4.6 s (d8: 19.6 min).
+- hc1-b (**seen, not blind**: fixes were made from hc1-a's themes): 74 / 12 / 24 — app 59/70 (84 %, was 71 %), books
+  15/40 (was 16). Verdicts `verdicts-hc1-b.json`. Books are now the main gap.
+- Arbiter variant measured and rejected: letting only unread-reporting readers oppose gives 30 sure turns at 73 % vs the
+  kept rule's 22 at 82 % (routeur.calib.ts).
+- a923c512: a record question naming nobody in view looks for a name word in the audited name list (migration 244).
+- **E3 head arm re-measured** (`mesure-recherche.mjs --mmarco`): in final passages doctor 44→31/50, dev 33→30/60, HC-1
+  25→22/40 — mmarco on chunk heads hurts everywhere; stays off. HC-1 retrieval without it: right page among candidates
+  29/40, in final 25, first 20 → both recall (11 never found) and ranking.
+
 ## Run t6-docteur (2026-12-05, old 555 dev set, 357 turns, server of 51771387)
 Machine score 48.0 % (164/342), follow-ups 14/63, book page 27/60. **Not comparable with t3-full (54.4 %)**: the eval
 database was filled between them and the SQL truth changed on 151 of 357 turns (t3 got many « aucun » right on empty
