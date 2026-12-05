@@ -278,6 +278,8 @@ function subjectOf(t: string, question: string, label: RouteLabel, state: SlotSt
   // « y a-t-il », « est-il prévu », « il me manque » speak of nobody.
   const spoken = t.replace(/\bil y a\b|\by(?: en)? a[- ]t[- ]il\b|\best[- ]ce\b|\bs'il (?:te|vous) plait\b|\b(?:reste|faut)[- ]t?[- ]?il\b|\bil (?:me |nous |vous )?(?:manque|reste|faut)\b/gu, " ");
   if (/\b(?:il|elle|son|sa|ses|lui)\b|\ble patient\b|\bla patiente\b/u.test(spoken) && (state.focusPatient || state.pagePatient || label in PATIENT_LABELS)) return { ref: "focus" };
+  // With nobody in view, « lui », « son rendez-vous », « il vient quand » still speak of one person: the validator asks who, never the whole agenda.
+  if (/\b(?:lui|son|sa|ses)\b|\b(?:il|elle) (?:a|vient|viendra|revient|est venue?)\b/u.test(spoken)) return { ref: "focus" };
   return { ref: "none" };
 }
 
@@ -448,7 +450,8 @@ export function planFor(label: RouteLabel, question: string, state: SlotState, a
   const t = fold(question);
   const subject = subjectOf(t, question, label, state);
   const periods = findPeriods(question, asOf);
-  const count = /\b(?:combien|nombre|effectif|total)\b/u.test(t);
+  // « Ça fait combien de jours… », « depuis combien de temps… » ask a duration, never a count of records.
+  const count = /\b(?:combien|nombre|effectif|total)\b/u.test(t) && !/\bcombien de (?:jours|semaines|mois|ans|annees|temps|heures|minutes)\b|\bdepuis combien\b/u.test(t);
   const compare = /\bpar rapport\b|\bcompar\w*\b|\bcontre\b|\bversus\b|\bque (?:le|la|l')/u.test(t);
   const when: { period?: string; compare?: string } = {};
   if (periods[0]) when.period = periods[0];

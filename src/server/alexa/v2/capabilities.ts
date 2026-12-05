@@ -22,6 +22,8 @@ const MISSING: readonly { readonly attribute: string; readonly test: (t: string,
   { attribute: "la profession", test: (t) => /\b(?:profession|metier|chomeur\w*|etudiants?|retraite\w*)\b/u.test(t), alternative: `Je sais filtrer par ${PATIENT_FILTERS}.` },
   { attribute: "le diagnostic", test: (t) => /\b(?:diagnostic|depress\w+|anxi\w+|schizo\w+|bipolaire\w*|tspt|stress post[- ]traumatique|psychose|toc|addiction)\b/u.test(t), alternative: `Je sais donner les diagnostics d'un patient précis, mais pas encore lister les patients par diagnostic. Je sais filtrer par ${PATIENT_FILTERS}.` },
   { attribute: "le traitement", test: (_t, q) => mentionsMedication(q), alternative: `Je sais donner le traitement d'un patient précis, mais pas encore lister les patients par médicament. Je sais filtrer par ${PATIENT_FILTERS}.` },
+  // The agenda, consultations and payments cannot be filtered by a missing phone; only the patient list can.
+  { attribute: "l'absence de téléphone", test: (t) => /\b(?:sans|pas de|aucun) (?:telephone|numero|tel)\b/u.test(t), alternative: "Je sais lister les patients sans téléphone, et les rendez-vous de la période sans ce filtre." },
   { attribute: "la fréquence des visites", test: (t) => /\b(?:frequence|regulier\w*|assidu\w*|en moyenne|combien de fois par)\b/u.test(t), alternative: "Je sais compter les consultations et les patients vus ou non vus sur une période." },
 ];
 
@@ -33,7 +35,7 @@ const has = (plan: Plan, field: string, op?: string) => [...(plan.filters ?? [])
 const PATIENT_LIST_HOLDS: Readonly<Record<string, (plan: Plan) => boolean>> = {
   "les allergies": (p) => has(p, "allergy"), "le contact d'urgence": (p) => has(p, "emergency_contact"),
   "l'absence de traitement": (p) => has(p, "medication", "missing"), "l'ordre par âge": (p) => p.sort === "age_asc" || p.sort === "age_desc",
-  "la situation familiale": (p) => has(p, "marital_status"), "la ville ou l'adresse": (p) => has(p, "address"),
+  "l'absence de téléphone": (p) => has(p, "phone"), "la situation familiale": (p) => has(p, "marital_status"), "la ville ou l'adresse": (p) => has(p, "address"),
   // Filtered through entity linking (entities.ts).
   "le diagnostic": () => true, "le traitement": () => true,
 };

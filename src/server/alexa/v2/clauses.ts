@@ -8,7 +8,7 @@ const MAX_CLAUSES = 3;
 /** A part of one record, named as a noun: « son traitement », « la date de sa dernière séance », « dernière venue ». */
 const RECORD_PART = /\b(?:traitements?|ordonnance|diagnostics?|allergies?|echelles?|scores?|poids|tension|telephone|adresse|age|observance|(?:derniere|prochaine?) (?:venue|seance|consultation|visite)|prochain rendez-vous|dernier rendez-vous)\b/u;
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-/** « Son traitement actuel et la date de sa prochaine consultation » : two parts of the same record, each asked on its own. */
+/** « ses allergies et son dernier rendez-vous » : two parts of the same record, each asked on its own. */
 function recordParts(sentence: string): string[] {
   // A group with two conditions (« les patients sans téléphone et sans adresse ») is one list, never two questions.
   if (/\b(?:patient(?:e)?s|dossiers|combien|qui|lesquel\w*|sans|parmi|ceux|celles|tous|toutes)\b/u.test(fold(sentence))) return [sentence];

@@ -224,3 +224,19 @@ describe("two parts of one record in one sentence", () => {
     expect(splitClauses("Le traitement de fond et les effets indésirables de la quétiapine ?")).toHaveLength(1);
   });
 });
+
+describe("the 555 set read on filled data", () => {
+  it("a pronoun with nobody in view is still one person, so the validator asks who", () => {
+    expect(planFor("appointments", "Et lui, il passe quand ?", nobody, asOf).plan.subject).toEqual({ ref: "focus" });
+    expect(planFor("appointments", "Son prochain rendez-vous est à quelle date ?", nobody, asOf).plan.subject).toEqual({ ref: "focus" });
+    expect(planFor("appointments", "Combien de rendez-vous reste-t-il cette semaine ?", nobody, asOf).plan.subject).toEqual({ ref: "none" });
+  });
+  it("an agenda cannot be filtered by a missing phone; the patient list can", () => {
+    expect(unsupportedFor({ intent: "agenda", subject: { ref: "none" }, period: "lundi", output: "list" }, "les rendez-vous de lundi sans numéro de téléphone")?.attribute).toBe("l'absence de téléphone");
+    expect(unsupportedFor({ intent: "patients", subject: { ref: "none" }, output: "list", filters: [{ field: "phone", op: "missing" }] }, "les patients sans téléphone")).toBeNull();
+  });
+  it("how many days since is a duration, not a count of visits", () => {
+    expect(planFor("patient_history", "Depuis combien de semaines je ne l'ai pas vue ?", onScreen, asOf).plan.output).not.toBe("count");
+    expect(planFor("patient_history", "Combien de fois je l'ai vue ?", onScreen, asOf).plan).toMatchObject({ intent: "consultations", output: "count" });
+  });
+});

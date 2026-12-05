@@ -192,7 +192,9 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
       // The model says WHAT is asked (conditions, status, period, answer kind); WHO it is about stays what the classifier and the name linker found: the model never chooses a patient.
       const mine = modelPlan && routed && routed.plan.intent === modelPlan.intent && !modelPlan.anyOf?.length ? { ...modelPlan, subject: routed.plan.subject, period: routed.plan.period, compare: routed.plan.compare,
         // Nor which kind of document or money view: one nobody said would answer another question.
-        kind: modelPlan.kind && documentKindIn(fold(input.text)), finance: modelPlan.finance && financeModeIn(fold(input.text)) } : null;
+        kind: modelPlan.kind && documentKindIn(fold(input.text)),
+        // « Le solde de ce patient » is his payments: a practice money view would drop him and answer for the whole cabinet.
+        finance: routed.plan.subject.ref === "none" ? modelPlan.finance && financeModeIn(fold(input.text)) : undefined } : null;
       const agrees = !!mine && groundedModelFilters(mine.filters ?? [], input.text);
       trace["model"] = modelPlan ? { intent: modelPlan.intent, agrees, status: modelPlan.status } : null;
       if (mine && agrees) plan = mine;
