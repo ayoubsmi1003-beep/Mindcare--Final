@@ -64,7 +64,7 @@ export function lireVariablesServeur(texte: string, options: { paquet?: boolean 
     variables[nom] = valeur;
     vues.add(nom);
   }
-  return options.paquet ? { KNOWLEDGE_VECTOR: "1", KNOWLEDGE_VECTOR_RECETTE: "e5-base", ...variables } : variables;
+  return options.paquet ? { ALEXA_ENGINE: "v2", KNOWLEDGE_VECTOR: "1", KNOWLEDGE_VECTOR_RECETTE: "e5-base", ...variables } : variables;
 }
 
 export function chargerServeurCabinet(fichier: string): { origin: string; resourcesDir: string; racineDonnees: string } {

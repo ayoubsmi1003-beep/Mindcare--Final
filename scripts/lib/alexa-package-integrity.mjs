@@ -41,16 +41,19 @@ function modelPin(root){
  const runtime=readFileSync(join(root,'src/server/alexa/local-model.ts'),'utf8'),policy=readFileSync(join(root,'src/server/alexa/model-policy.ts'),'utf8');
  const value=name=>{const found=new RegExp('\\b'+name+': "([a-z0-9]+)"').exec(runtime)?.[1];if(!found)throw Error('AlexaModelPinMissing');return found;};
  const model=/ALEXA_CONVERSATION_MODEL = "([A-Za-z0-9_.-]+\.gguf)"/u.exec(policy)?.[1];if(!model)throw Error('AlexaModelPinMissing');
- return {model,runtime:value('runtime'),sha256:value('sha256'),archiveSha256:value('archiveSha256'),runtimeManifestSha256:value('runtimeManifestSha256')};
+ // v2 (default engine) runs on its own model; MiniCPM stays for the ALEXA_ENGINE=v1 switch.
+ const v2Model=/ALEXA_V2_MODEL = "([A-Za-z0-9_.-]+\.gguf)"/u.exec(policy)?.[1],v2Sha256=/MINICPM_PIN, sha256: "([a-f0-9]{64})"/u.exec(runtime)?.[1];if(!v2Model||!v2Sha256)throw Error('AlexaModelPinMissing');
+ return {model,runtime:value('runtime'),sha256:value('sha256'),archiveSha256:value('archiveSha256'),runtimeManifestSha256:value('runtimeManifestSha256'),v2Model,v2Sha256};
 }
 function packagedModelInventory(root,pin){
- const runtime='runtime-'+pin.runtime,archive='llama-'+pin.runtime+'.zip',allowed=new Set([pin.model,runtime,archive]);
+ const runtime='runtime-'+pin.runtime,archive='llama-'+pin.runtime+'.zip',allowed=new Set([pin.model,pin.v2Model,runtime,archive]);
  if(readdirSync(root).some(name=>!allowed.has(name)))throw Error('AlexaPackagedModelIntegrity');
  for(const name of allowed)if(lstatSync(join(root,name)).isSymbolicLink())throw Error('AlexaPackagedModelIntegrity');
  const entries=readdirSync(join(root,runtime),{withFileTypes:true});
  if(entries.some(e=>!e.isFile()||!/^[-A-Za-z0-9_.]+\.(?:exe|dll)$/iu.test(e.name)))throw Error('AlexaPackagedModelIntegrity');
  const lines=entries.map(e=>e.name).sort().map(name=>name+':'+fileHash(join(root,runtime,name)));
- const result={modelSha256:fileHash(join(root,pin.model)),archiveSha256:fileHash(join(root,archive)),runtimeManifestSha256:createHash('sha256').update(lines.join('\n')).digest('hex'),runtimeFiles:entries.length};
+ const v2ModelSha256=fileHash(join(root,pin.v2Model));if(v2ModelSha256!==pin.v2Sha256)throw Error('AlexaPackagedModelIntegrity');
+ const result={modelSha256:fileHash(join(root,pin.model)),v2ModelSha256,archiveSha256:fileHash(join(root,archive)),runtimeManifestSha256:createHash('sha256').update(lines.join('\n')).digest('hex'),runtimeFiles:entries.length};
  assertModelInventory(result,pin);return result;
 }
 /** Source identity contains hashes only; it is not a claim of clinical qualification. */

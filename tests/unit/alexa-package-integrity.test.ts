@@ -70,10 +70,10 @@ it('checks an assembled relocated artifact against its real source receipt and r
  const model='synthetic-model',archive='synthetic-archive';
  const binaries=Array.from({length:50},(_,i)=>`cpu-${String(i).padStart(2,'0')}.dll`);
  for(const name of binaries)write(join(assets,'runtime-b11429',name),'synthetic-'+name);
- write(join(assets,'TestMiniCPM.gguf'),model);write(join(assets,'llama-b11429.zip'),archive);
- const modelSource=`export const pin={sha256: "${sha(model)}", runtime: "b11429", archiveSha256: "${sha(archive)}", runtimeManifestSha256: "${sha(binaries.map(name=>name+':'+sha('synthetic-'+name)).join('\n'))}"};`;
+ write(join(assets,'TestMiniCPM.gguf'),model);write(join(assets,'TestQwen.gguf'),'synthetic-v2');write(join(assets,'llama-b11429.zip'),archive);
+ const modelSource=`export const pin={sha256: "${sha(model)}", runtime: "b11429", archiveSha256: "${sha(archive)}", runtimeManifestSha256: "${sha(binaries.map(name=>name+':'+sha('synthetic-'+name)).join('\n'))}"};\nexport const v2={ ...MINICPM_PIN, sha256: "${sha('synthetic-v2')}" };`;
  write(join(source,'src/server/alexa/local-model.ts'),modelSource);
- write(join(source,'src/server/alexa/model-policy.ts'),'export const ALEXA_CONVERSATION_MODEL = "TestMiniCPM.gguf";');
+ write(join(source,'src/server/alexa/model-policy.ts'),'export const ALEXA_CONVERSATION_MODEL = "TestMiniCPM.gguf";\nexport const ALEXA_V2_MODEL = "TestQwen.gguf";');
  const buildInputs=['public/logo.svg','tailwind.config.ts','postcss.config.js'];
  for(const input of buildInputs)write(join(source,input),'synthetic build input');
  execFileSync('git',['init','-q'],{cwd:source,windowsHide:true});
@@ -87,6 +87,7 @@ it('checks an assembled relocated artifact against its real source receipt and r
  // Let Vitest deliver worker updates between synchronous Git/hash inspections on a slow disk.
  for(const input of buildInputs){write(join(source,input),'changed build input');expect(()=>verifyAlexaPackage(source,artifact)).toThrow('AlexaBuildSourceMismatch');expect(()=>finalizeAlexaBuild(source,server,before)).toThrow('AlexaBuildSourceChanged');write(join(source,input),'synthetic build input');await yieldToWorker();}
  write(join(assets,'TestMiniCPM.gguf'),'old model');expect(()=>verifyAlexaPackage(source,artifact)).toThrow('AlexaPackagedModelIntegrity');write(join(assets,'TestMiniCPM.gguf'),model);
+ write(join(assets,'TestQwen.gguf'),'old v2');expect(()=>verifyAlexaPackage(source,artifact)).toThrow('AlexaPackagedModelIntegrity');write(join(assets,'TestQwen.gguf'),'synthetic-v2');
  write(join(server,'.next/BUILD_ID'),'old build');expect(()=>verifyAlexaPackage(source,artifact)).toThrow('AlexaBuildIdMismatch');write(join(server,'.next/BUILD_ID'),'synthetic-build');
  const entry=readFileSync(join(server,'server.js'),'utf8');write(join(server,'server.js'),'console.log("legacy");');expect(()=>verifyAlexaPackage(source,artifact)).toThrow('AlexaPackagedNativeRequired');write(join(server,'server.js'),entry);
  await yieldToWorker();

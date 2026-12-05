@@ -66,7 +66,7 @@ export function environnement(resources, db, port) {
   return {
     ...env,
     // Défauts de lireVariablesServeur(…, { paquet: true }) — electron/main/serveur-cabinet.ts
-    KNOWLEDGE_VECTOR: "1", KNOWLEDGE_VECTOR_RECETTE: "e5-base",
+    ALEXA_ENGINE: "v2", KNOWLEDGE_VECTOR: "1", KNOWLEDGE_VECTOR_RECETTE: "e5-base",
     ELECTRON_RUN_AS_NODE: "1", NODE_ENV: "production", PORT: String(port), HOSTNAME: "127.0.0.1",
     MINDCARE_ELECTRON_ENV: "production", MINDCARE_PACKAGED: "1", CORS_ORIGINS: `http://127.0.0.1:${port}`,
     ALEXA_VOICE_ROOT: voix, ALEXA_VOICE_ASSETS: path.join(voix, "assets"), ALEXA_VOICE_PYTHON: path.join(voix, "python", "python.exe"),

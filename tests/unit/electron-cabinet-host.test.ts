@@ -33,14 +33,17 @@ describe("protected clinic host configuration", () => {
   });
   it("enables the packaged book vector index by default but preserves explicit protected overrides", () => {
     expect(lireVariablesServeur("", { paquet: true })).toEqual({
+      ALEXA_ENGINE: "v2",
       KNOWLEDGE_VECTOR: "1",
       KNOWLEDGE_VECTOR_RECETTE: "e5-base",
     });
     expect(lireVariablesServeur("KNOWLEDGE_VECTOR=0", { paquet: true })).toEqual({
+      ALEXA_ENGINE: "v2",
       KNOWLEDGE_VECTOR: "0",
       KNOWLEDGE_VECTOR_RECETTE: "e5-base",
     });
     expect(lireVariablesServeur("", { paquet: false })).toEqual({});
+    expect(lireVariablesServeur("ALEXA_ENGINE=v1", { paquet: true }).ALEXA_ENGINE).toBe("v1");
   });
   it("allows only the measured local reranker as an explicit opt-in", () => {
     expect(lireVariablesServeur("KNOWLEDGE_RERANK=mmarco")).toEqual({ KNOWLEDGE_RERANK: "mmarco" });
