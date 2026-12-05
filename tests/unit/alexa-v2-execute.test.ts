@@ -144,4 +144,13 @@ describe("alexa v2 executor", () => {
     expect(said.empty).toBe(true);
     expect(said.lead).toContain("Aucune note");
   });
+  it("reads one patient's appointments on both sides of today when past and future are asked, and says the window", async () => {
+    const ctx = context({ total: 0, rows: [], totals: {}, complete: true, offset: 0 }, { ok: true, patientId: mine }, undefined, "tous ses rendez-vous, passés et à venir");
+    const said = await executePlan({ intent: "agenda", subject: { ref: "page" }, output: "list" }, ctx);
+    const read = spec();
+    expect(Date.parse(String(read.from))).toBeLessThan(Date.parse(asOf));
+    expect(Date.parse(String(read.to))).toBeGreaterThan(Date.parse(asOf));
+    expect(said.lead).toMatch(/^Sur les six mois passés et les six prochains/u);
+  });
 });
+

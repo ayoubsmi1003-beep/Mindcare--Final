@@ -477,6 +477,11 @@ export function planFor(label: RouteLabel, question: string, state: SlotState, a
     if (section === "history" && count && (subject.ref !== "none" || state.pagePatient)) {
       return done({ ...base, subject: subject.ref === "none" ? { ref: "page" } : subject, intent: "consultations", output: "count", status: ["closed"] }, []);
     }
+    // « Ses rendez-vous » are the agenda's, not the notes of past consultations.
+    if ((section === "history" || section === "summary" || section === "current") && subject.ref !== "none" && /\b(?:rendez[- ]vous|rdv)\b/u.test(t) && !/\b(?:consultations?|seances?|notes?)\b/u.test(t)) {
+      const agenda = planFor("appointments", question, state, asOf);
+      return { ...agenda, plan: { ...agenda.plan, subject } };
+    }
     return done({ ...base, intent: "patient", section });
   }
   const view = APP_VIEWS[label];

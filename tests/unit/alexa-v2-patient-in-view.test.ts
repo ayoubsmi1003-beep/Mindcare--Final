@@ -255,3 +255,18 @@ describe("follow-ups on the practice's people", () => {
     expect((await routePlan("Et la suivante ?", { ...nobody, lastPlan: month }, asOf))?.plan.period).not.toBe("la semaine prochaine");
   });
 });
+
+describe("narrowing an agenda list", () => {
+  it("« parmi eux » after the agenda narrows the same read, never one patient", async () => {
+    const last: Plan = { intent: "agenda", subject: { ref: "none" }, period: "demain", output: "list" };
+    const r = await routePlan("Et parmi eux, lesquels sont annulés ?", { listSize: 7, pagePatient: false, focusPatient: false, lastPlan: last }, asOf);
+    expect(r?.plan).toMatchObject({ intent: "agenda", subject: { ref: "none" }, period: "demain", status: ["cancelled"] });
+  });
+});
+
+describe("one patient's appointments", () => {
+  it("« ses rendez-vous » on a patient's screen read the agenda, not past notes", () => {
+    expect(planFor("patient_history", "Donne-moi tous ses rendez-vous, les anciens comme les prochains.", onScreen, asOf).plan).toMatchObject({ intent: "agenda", subject: { ref: "focus" } });
+    expect(planFor("patient_history", "Ses dernières séances ?", onScreen, asOf).plan.intent).toBe("patient");
+  });
+});

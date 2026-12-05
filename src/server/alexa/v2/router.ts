@@ -236,7 +236,8 @@ function followUp(question: string, state: SlotState, last: Plan, asOf: string):
     ...(plan.period ? { period: plan.period } : {}), ...(plan.compare ? { compare: plan.compare } : {}),
     ...(plan.status ? { status: plan.status } : {}), ...(plan.kind ? { kind: plan.kind } : {}), ...(plan.sort ? { sort: plan.sort } : {}),
     ...(plan.filters ? { filters: [...(last.filters ?? []).filter((f) => !plan.filters!.some((n) => n.field === f.field)), ...plan.filters] } : {}),
-    ...(plan.subject.ref !== "none" ? { subject: plan.subject } : {}),
+    // « Parmi eux, lesquels ne sont pas confirmés ? » after an agenda, consultations, documents or payments list: the same read, narrowed; only a patient list is replayed by ids.
+    ...(plan.subject.ref !== "none" && !(plan.subject.ref === "list" && last.intent !== "patients") ? { subject: plan.subject } : {}),
     ...(output ? { output } : {}),
   };
 }

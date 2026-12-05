@@ -163,13 +163,16 @@ async function prescriptions(plan: Plan, c: ExecuteContext): Promise<Execution> 
     plan.output === "count" ? [] : found.slice(0, 20).map((e) => copy.prescriptionLine(longDay(e.occurred_at), e.line_count, e.document_number)));
 }
 
+/** « Passés et à venir », « les anciens comme les prochains », « tous ses rendez-vous »: both sides of today. */
+const bothWays = (text: string) => /\bpass\w*\b.{0,20}\b(?:a venir|futur\w*|prochain\w*)\b|\banciens?\b.{0,30}\bprochains?\b|\btous ses\b|\bl'ensemble de ses\b/u.test(fold(text));
+
 async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
   if (asksPrescriptions(plan, c.input.text)) return prescriptions(plan, c);
   // « Consultations non payées » has two meanings: a payment waiting, or no amount recorded at all.
   if (plan.intent === "finance" && !plan.unpriced && /\bconsultations?\b.{0,30}\b(?:non|pas) (?:ete )?(?:payee?s?|reglee?s?)\b/u.test(fold(c.input.text))) return ask(copy.pendingOrUnpriced);
   const domain = plan.intent as "agenda" | "consultations" | "documents" | "finance";
   const patientId = c.resolved.patientId;
-  let period = c.resolved.period;
+  let period = c.resolved.period, around = false;
   const status = plan.status?.filter((s) => s !== "all");
   // A condition this read cannot apply is asked about, never dropped.
   if (c.resolved.patientIds) return ask(copy.listNotHere);
@@ -183,6 +186,11 @@ async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
     if (period && Date.parse(period.to) - Date.parse(period.from) > 366 * 86400000) return ask(copy.windowTooLong);
     // The gate needs a window: today for the practice, the year ahead for one patient's next appointment.
     if (!period && which === "last") period = { from: new Date(Date.parse(c.asOf) - 364 * 86400000).toISOString(), to: c.asOf };
+    // « Tous ses rendez-vous, passés et à venir »: a year centred on today (the gate reads one year at most), said in the answer.
+    else if (!period && patientId && plan.output !== "detail" && bothWays(c.input.text)) {
+      period = { from: new Date(Date.parse(c.asOf) - 182 * 86400000).toISOString(), to: new Date(Date.parse(c.asOf) + 182 * 86400000).toISOString() };
+      around = true;
+    }
     else if (!period) {
       const today = aujourdHuiCabinet(new Date(c.asOf));
       period = patientId || plan.output === "detail" ? { from: c.asOf, to: new Date(Date.parse(c.asOf) + 364 * 86400000).toISOString() } : { from: `${today}T00:00:00+01:00`, to: `${ajouterJours(today, 1)}T00:00:00+01:00` };
@@ -225,7 +233,7 @@ async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
   const axis = state === "collected" || state === "pending" ? ` (${copy.axis[state]})` : "";
   // One appointment asked (« le premier de demain », « son prochain »): that appointment is the answer, not a count of one.
   const one = domain === "agenda" && plan.output === "detail" && lines.length === 1 ? `${copy.oneAppointment[which]} ${lines[0]}.` : null;
-  return say(one ?? (total ? `${total} ${noun}${plural}${stateSaid(total > 1)}${axis}.${totals ? ` ${totals}.` : ""}` : `Aucun ${noun}${stateSaid(false)} sur cette recherche${axis}.`), {
+  return say((around ? `${copy.aroundToday} ` : "") + (one ?? (total ? `${total} ${noun}${plural}${stateSaid(total > 1)}${axis}.${totals ? ` ${totals}.` : ""}` : `Aucun ${noun}${stateSaid(false)} sur cette recherche${axis}.`)), {
     lines: plan.output === "count" || one ? [] : lines, empty: !total,
     sources: [querySource("query_alexa_records"), ...(patientId ? [patientSource(patientId)] : [])],
     ...(patientId ? { patientId } : { listIds: value.rows.map((r) => r.patientId ?? ""), listComplete: value.rows.length === value.total }),
