@@ -56,7 +56,7 @@ async function nameWordOf(db: V2Dependencies["db"], text: string, signal: AbortS
 /** « Non, l'autre », « pas lui, l'autre patiente », said alone. */
 const OTHER_ONE = /^(?:non[ ,]+)?(?:pas (?:lui|elle|celui-la|celle-la)[ ,]+)?(?:c'est )?l'autre(?: patiente?| personne)?[ .!?]*$/u;
 /** Words that ask for one person's record, not a list of patients. */
-const ONE_RECORD = /\b(?:infos?|informations?|dossier|fiche|coordonnees|etat civil|administrati\w*|adresse|telephone|numero|age|diagnostic|traitements?|allergies?|resume|point sur)\b/u;
+const ONE_RECORD = /\b(?:infos?|informations?|dossier|fiche|coordonnees|etat civil|administrati\w*|adresse|telephone|tel|portable|numero|age|diagnostic|traitements?|allergies?|resume|point sur|poids|taille|rdv|rendez-vous|revient|vient|quand|vue?|derniere fois)\b/u;
 import { validatePlan } from "./validate";
 import type { Plan } from "@/shared/alexa/v2/plan";
 
@@ -255,7 +255,10 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
       const linked = await link().catch(() => { if (signal.aborted) return null; trace["linkRetry"] = true; return link(); }).catch(() => { trace["linkFailed"] = true; return null; });
       // « Les infos administratives de kouider »: one person's record asked by a surname alone. The resolver says which patients carry it.
       if (linked?.surnameOnly && ONE_RECORD.test(fold(input.text)) && !/\b(?:combien|nombre|liste|lesquels|tous|toutes)\b/u.test(fold(input.text))) {
-        plan = { intent: "patient", subject: { ref: "named", name: linked.surnameOnly }, section: profileFieldsIn(input.text).length || /administrati|coordonnees|etat civil/u.test(fold(input.text)) ? "profile" : "summary" };
+        const said = fold(input.text), who = { ref: "named" as const, name: linked.surnameOnly };
+        plan = /\b(?:rdv|rendez-vous|revient|vient)\b/u.test(said) ? { intent: "agenda", subject: who, output: "detail" }
+          : /\bvue?\b|\bderniere fois\b/u.test(said) ? { intent: "patient", subject: who, section: "history" }
+          : { intent: "patient", subject: who, section: profileFieldsIn(input.text).length || /administrati|coordonnees|etat civil/u.test(said) ? "profile" : "summary" };
       } else if (linked) {
         // « Et schizophrénie paranoïde ? » after a count of patients asks the same kind of answer.
         const carried = memory.lastPlan?.intent === "patients" && /^\s*(?:et|pas ça|non|plutôt)\b/iu.test(input.text) ? memory.lastPlan.output : undefined;
