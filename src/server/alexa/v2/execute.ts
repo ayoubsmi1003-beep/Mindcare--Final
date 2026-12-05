@@ -107,7 +107,8 @@ async function patients(plan: Plan, c: ExecuteContext): Promise<Execution> {
   };
   const found = patientResult.parse(await rpc("search_patients", { p_spec: JSON.stringify(spec), p_as_of: c.asOf }, c.signal));
   // A surname means the name word, not a fragment: « Chergui » is not « Benchergui ». The gate matches fragments; when all its rows are in hand they are narrowed to whole name words.
-  const word = plan.query && !/\s/u.test(plan.query) && found.total <= found.rows.length ? fold(plan.query) : null;
+  // The name may come from the list « parmi eux » replays, not from this sentence.
+  const word = query && !/\s/u.test(query) && found.total <= found.rows.length ? fold(query) : null;
   const narrowed = word ? found.rows.filter((r) => fold(`${r.first_name} ${r.last_name}`).split(/[^a-z0-9]+/u).includes(word)) : found.rows;
   const value = word && narrowed.length ? { ...found, rows: narrowed, total: narrowed.length } : found;
   if (patientIds) assertScope(value.rows.map((r) => ({ patientId: r.id })), patientIds);
@@ -118,6 +119,11 @@ async function patients(plan: Plan, c: ExecuteContext): Promise<Execution> {
   }
   const noun = `${value.total} patient${value.total > 1 ? "s" : ""}`;
   const lines = plan.output === "count" ? [] : value.rows.map((r) => `${r.first_name} ${r.last_name}${r.outstanding_balance ? ` — ${r.outstanding_balance} DZD` : ""}`);
+  // « Lequel est le plus jeune ? »: the one patient at that end of the age order, not the list.
+  if (plan.output === "detail" && (plan.sort === "age_asc" || plan.sort === "age_desc") && value.rows.length) {
+    const first = value.rows[0]!;
+    return say(`${plan.sort === "age_asc" ? copy.youngest : copy.oldest} ${first.first_name} ${first.last_name}.`, { sources, listIds: [first.id], listComplete: true, patientId: first.id });
+  }
   if (lines.length && value.total > value.rows.length) lines.push(patientListPageParagraph(1, value.rows.length, value.total, true));
   return say(value.total ? `${noun}.` : copy.noMatch, { lines, sources, empty: !value.total, listIds: value.rows.map((r) => r.id),
     listComplete: value.rows.length === value.total, ...(patientIds ? {} : { listSpec: scope }) });

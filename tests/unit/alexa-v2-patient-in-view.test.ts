@@ -195,3 +195,22 @@ describe("book follow-ups", () => {
     expect(aspect?.plan.book?.follow_up).toBe(true);
   });
 });
+
+describe("the youngest of a list", () => {
+  it("« parmi elles, laquelle est la plus jeune ? » keeps the list, asks one patient, sorted by age", async () => {
+    const last: Plan = { intent: "patients", subject: { ref: "none" }, output: "list", query: "bouzidi" };
+    const r = await routePlan("Parmi elles, laquelle est la plus jeune ?", { page: "jarvis", pagePatient: false, focusPatient: false, listSize: 4, lastPlan: last }, "2026-12-05T09:00:00+01:00", (async () => null) as never);
+    expect(r?.plan).toMatchObject({ subject: { ref: "list" }, output: "detail", sort: "age_asc", query: "bouzidi" });
+  });
+});
+
+describe("words that need no second opinion", () => {
+  it("reads a missing phone said by its consequence, and an unfilled sex", () => {
+    expect(planFor("patients", "les gens que je ne peux pas joindre faute de téléphone", nobody, asOf).plan.filters).toEqual([{ field: "phone", op: "missing", value: null }]);
+    expect(planFor("patients", "lesquels n'ont pas de sexe renseigné", nobody, asOf).plan.filters).toEqual([{ field: "sex", op: "missing", value: null }]);
+  });
+  it("an agenda state leaves no « ne … pas » unread, but a negation nobody read stays unread", () => {
+    expect(planFor("appointments", "qui ne s'est pas présenté lundi ?", nobody, asOf).unread).toEqual([]);
+    expect(planFor("appointments", "quels rendez-vous ne sont pas payés lundi ?", nobody, asOf).unread).toContain("pas");
+  });
+});

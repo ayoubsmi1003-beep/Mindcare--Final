@@ -155,7 +155,7 @@ export const CONFIDENT = weights.confident;
 
 /** The words that start a question of its own: a short sentence with one of them is not a follow-up. */
 const OWN_QUESTION = /\b(?:rendez|rdv|agenda|planning|patients?|patientes?|dossiers?|fiches?|consultations?|seances?|documents?|ordonnances?|certificats?|paiements?|charges?|recettes?|statistiques?|livres?|ouvre|va sur|emmene)\b/u;
-const CONNECTOR = /^(?:et|mais|puis|alors|pareil|meme chose|seulement|juste|uniquement|plutot|sinon|que|sans|avec|et si)\b/u;
+const CONNECTOR = /^(?:et|mais|puis|alors|pareil|meme chose|seulement|juste|uniquement|plutot|sinon|que|sans|avec|et si|parmi (?:eux|elles|ceux|celles))\b/u;
 /** « Non, je voulais dire X »: the same question about another patient. */
 const CORRECTION = /^(?:non|pardon|plutot)\b|^(?:je (?:voulais|veux) dire|je parlais (?:de|d'))/u;
 
@@ -171,7 +171,7 @@ function followUp(question: string, state: SlotState, last: Plan, asOf: string):
     const newDrug = (t.match(/[a-z]+/gu) ?? []).some((w) => isMedicationName(w) && !before.includes(w));
     const ownDomain = OWN_QUESTION.test(t.replace(/\blivres?\b/gu, " "));
     if (words > 16 || newDrug || ownDomain || nameIn(question, state.vocabulary) || asksAboutOurPatients(question, { ...inView, lastWasPatient: false })) return null;
-    // « Et pour l'hypomanie ? » after the criteria of mania: the same aspect of a NEW disorder. The old topic would bring mania back.
+    // « Et pour la catatonie ? » after the criteria of another disorder: the same aspect of a NEW disorder. The old topic would bring the first one back.
     const disorders = (s: string) => new Set((s.match(/[a-z-]+/gu) ?? []).filter((w) => w.length > 4 && (CLINICAL_STEMS.test(w) || mentionsBookTopic(w))));
     const said = disorders(t), was = disorders(before);
     const fresh = [...said].some((w) => !was.has(w));
@@ -205,12 +205,12 @@ function followUp(question: string, state: SlotState, last: Plan, asOf: string):
   // A condition nobody read (« sous olanzapine », « sans traitement ») is not dropped: the question is read again on its own, where it is linked or refused.
   if (label === "patients" && said.unread.length) return null;
   const { plan } = said;
-  const changed = plan.period || plan.status || plan.filters || plan.kind || plan.compare || plan.subject.ref !== "none" || output;
+  const changed = plan.period || plan.status || plan.filters || plan.kind || plan.compare || plan.sort || plan.subject.ref !== "none" || output;
   if (!changed) return null;
   return {
     ...last,
     ...(plan.period ? { period: plan.period } : {}), ...(plan.compare ? { compare: plan.compare } : {}),
-    ...(plan.status ? { status: plan.status } : {}), ...(plan.kind ? { kind: plan.kind } : {}),
+    ...(plan.status ? { status: plan.status } : {}), ...(plan.kind ? { kind: plan.kind } : {}), ...(plan.sort ? { sort: plan.sort } : {}),
     ...(plan.filters ? { filters: [...(last.filters ?? []).filter((f) => !plan.filters!.some((n) => n.field === f.field)), ...plan.filters] } : {}),
     ...(plan.subject.ref !== "none" ? { subject: plan.subject } : {}),
     ...(output ? { output } : {}),
