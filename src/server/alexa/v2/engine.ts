@@ -18,7 +18,7 @@ import { cuedPlan, refusalFor } from "./cues";
 import { recordingGates, type GateCall } from "./trace-gates";
 import { alexaRecordCopy } from "@/i18n/alexa-records";
 import { patientConditionsGrounded } from "@/shared/alexa/request-contract";
-import { unsupportedFor } from "./capabilities";
+import { LINKED_ATTRIBUTES, unsupportedFor } from "./capabilities";
 import { capabilityFor } from "./registry";
 import { diagnosticPlan } from "./diagnostic";
 import { describeCondition, groundedModelFilters, linkEntities, wordsNotNames } from "./entities";
@@ -227,7 +227,9 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
     const routed = injected ? { plan: injected, sure: true } as const : swapped ? { plan: swapped, sure: true } as const : picked ? { plan: planFor(picked, input.text, state, asOf).plan, sure: true } as const : await routePlan(forName && pending ? pending.question : input.text, state, asOf, deps.embed).catch(() => null);
     const cued = injected || picked ? null : cuedPlan(input.text, routed?.plan, { pagePatient: !!pagePatientId });
     // A list condition no gate holds (allergies, emergency contact…) is said at once, even when the reading is unsure: linking or the model would answer another question.
-    const early = !cued && !injected && routed ? unsupportedFor(routed.plan, input.text) : null;
+    // A diagnosis or a drug is linked into a patient list below: only the other missing conditions are said at once.
+    const earlyGap = !cued && !injected && routed ? unsupportedFor(routed.plan, input.text) : null;
+    const early = earlyGap && !LINKED_ATTRIBUTES.has(earlyGap.attribute) ? earlyGap : null;
     if (early) {
       trace["verdict"] = `unsupported:${early.attribute}`;
       say(copy.cannotFilter(early.attribute, early.alternative));

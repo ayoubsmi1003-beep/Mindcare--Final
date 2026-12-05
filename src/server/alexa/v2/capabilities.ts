@@ -20,8 +20,8 @@ const MISSING: readonly { readonly attribute: string; readonly test: (t: string,
   { attribute: "la situation familiale", test: (t) => /\b(?:maries?|mariees?|celibataires?|divorce\w*|veuf\w*|veuve?s?|situation familiale)\b/u.test(t), alternative: `Je sais filtrer par ${PATIENT_FILTERS}.` },
   { attribute: "la ville ou l'adresse", test: (t) => /\b(?:habit\w+|ville|adresse|wilaya|commune|quartier)\b/u.test(t), alternative: `Je sais filtrer par ${PATIENT_FILTERS}.` },
   { attribute: "la profession", test: (t) => /\b(?:profession|metier|chomeur\w*|etudiants?|retraite\w*)\b/u.test(t), alternative: `Je sais filtrer par ${PATIENT_FILTERS}.` },
-  { attribute: "le diagnostic", test: (t) => /\b(?:diagnostic|depress\w+|anxi\w+|schizo\w+|bipolaire\w*|tspt|stress post[- ]traumatique|psychose|toc|addiction)\b/u.test(t), alternative: `Je sais donner les diagnostics d'un patient précis, mais pas encore lister les patients par diagnostic. Je sais filtrer par ${PATIENT_FILTERS}.` },
-  { attribute: "le traitement", test: (_t, q) => mentionsMedication(q), alternative: `Je sais donner le traitement d'un patient précis, mais pas encore lister les patients par médicament. Je sais filtrer par ${PATIENT_FILTERS}.` },
+  { attribute: "le diagnostic", test: (t) => /\b(?:diagnostic|depress\w+|anxi\w+|schizo\w+|bipolaire\w*|tspt|stress post[- ]traumatique|psychose|toc|addiction)\b/u.test(t), alternative: `Je sais lister et compter les patients par diagnostic, mais pas filtrer les rendez-vous, les consultations ou les paiements par diagnostic.` },
+  { attribute: "le traitement", test: (_t, q) => mentionsMedication(q), alternative: `Je sais lister et compter les patients par médicament, mais pas filtrer les rendez-vous, les consultations ou les paiements par médicament.` },
   // The agenda, consultations and payments cannot be filtered by a missing phone; only the patient list can.
   { attribute: "l'absence de téléphone", test: (t) => /\b(?:sans|pas de|aucun) (?:telephone|numero|tel)\b/u.test(t), alternative: "Je sais lister les patients sans téléphone, et les rendez-vous de la période sans ce filtre." },
   { attribute: "la fréquence des visites", test: (t) => /\b(?:frequence|regulier\w*|assidu\w*|en moyenne|combien de fois par)\b/u.test(t), alternative: "Je sais compter les consultations et les patients vus ou non vus sur une période." },
@@ -40,6 +40,8 @@ const PATIENT_LIST_HOLDS: Readonly<Record<string, (plan: Plan) => boolean>> = {
   "le diagnostic": () => true, "le traitement": () => true,
 };
 
+/** Conditions the entity linker turns into a patient list: never declared missing before linking has had its say. */
+export const LINKED_ATTRIBUTES: ReadonlySet<string> = new Set(["le diagnostic", "le traitement"]);
 export function unsupportedFor(plan: Plan, question: string): Unsupported | null {
   if (!LISTING.has(plan.intent) || plan.subject.ref === "named" || plan.subject.ref === "focus" || plan.subject.ref === "page") return null;
   const t = fold(question);

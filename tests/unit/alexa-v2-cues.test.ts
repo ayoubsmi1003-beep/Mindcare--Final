@@ -111,3 +111,13 @@ describe("a consultation to come", () => {
     expect(cuedPlan("Sa prochaine séance, c'est quand ?", undefined, { pagePatient: true })).toMatchObject({ intent: "agenda", output: "detail", subject: { ref: "page" } });
   });
 });
+
+describe("alexa v2 a diagnosis or a drug is linked before it is called missing", () => {
+  it("names what is really unsupported, and leaves diagnosis and drug conditions to the linker", async () => {
+    const { unsupportedFor, LINKED_ATTRIBUTES } = await import("@/server/alexa/v2/capabilities");
+    const gap = unsupportedFor({ intent: "agenda", subject: { ref: "none" } }, "les rendez-vous des patients schizophrènes demain");
+    expect(gap?.attribute).toBe("le diagnostic");
+    expect(gap?.alternative).toContain("pas filtrer les rendez-vous");
+    expect(LINKED_ATTRIBUTES.has("le diagnostic") && LINKED_ATTRIBUTES.has("le traitement")).toBe(true);
+  });
+});
