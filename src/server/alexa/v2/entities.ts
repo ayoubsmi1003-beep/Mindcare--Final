@@ -32,6 +32,8 @@ const ADMINISTRATIVE = new Set(["phone", "identity_card", "birth_date", "sex", "
 export function groundedModelFilters(filters: readonly Condition[], text: string): boolean {
   const said = fold(text);
   return filters.every((c) => {
+    // A missing sex needs no word; « hommes » or « femmes » must be said (« combien de mineurs ? » holds neither).
+    if (c.field === "sex" && c.op === "eq") return /\b(?:femmes?|hommes?|filles?|garcons?|feminin\w*|masculin\w*|dames?|messieurs?)\b/u.test(said);
     if (ADMINISTRATIVE.has(c.field)) return true;
     // « Mineurs » and « majeurs » say eighteen.
     if (c.field === "age" && c.value === 18 && /\b(?:mineure?s?|majeure?s?)\b/u.test(said)) return true;
@@ -110,7 +112,9 @@ export async function linkEntities(db: Pick<DbPort, "rpc">, phrase: string, asOf
   // Both a diagnosis and a drug were named: both must hold. Several close readings of one kind: any of them.
   const both = dConds.length > 0 && mConds.length > 0;
   const all = [...(both ? dConds.slice(0, 1) : dConds), ...(both ? mConds.slice(0, 1) : mConds)];
-  const labels = [...(surname ? [surname] : []), ...all.map((c) => String(c.value))];
+  // Said back « X ou Y » only for alternatives; a diagnosis and a drug that must both hold are one label, « X et Y ».
+  const said = all.map((c) => String(c.value));
+  const labels = [...(surname ? [surname] : []), ...(both ? [said.join(" et ")] : said)];
   return {
     labels,
     plan: (base) => {

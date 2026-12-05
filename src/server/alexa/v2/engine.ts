@@ -178,7 +178,10 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
     if (!plan && routed && routed.unread?.length && (routed.plan.intent === "patients" || routed.plan.intent === "clarify" || routed.label === "unclear" || (routed.p ?? 1) < 0.5)) {
       const linked = await linkEntities(deps.db, routed.unread.join(" "), asOf, signal).catch(() => null);
       if (linked) {
-        const listBase: Plan = routed.plan.intent === "patients" ? routed.plan : { intent: "patients", subject: { ref: "none" }, output: /\bcombien\b|\bnombre\b/iu.test(input.text) ? "count" : "list" };
+        // « Et schizophrénie paranoïde ? » after a count of patients asks the same kind of answer.
+        const carried = memory.lastPlan?.intent === "patients" && /^\s*(?:et|pas ça|non|plutôt)\b/iu.test(input.text) ? memory.lastPlan.output : undefined;
+        const output = /\bcombien\b|\bnombre\b/iu.test(input.text) ? "count" as const : carried ?? "list";
+        const listBase: Plan = routed.plan.intent === "patients" ? { ...routed.plan, output: routed.plan.output === "list" && carried ? carried : routed.plan.output } : { intent: "patients", subject: { ref: "none" }, output };
         plan = { ...listBase, ...linked.plan(listBase) }; linkedLabels = linked.labels;
       }
     }
@@ -283,7 +286,8 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
     if (execution.proposal) emit({ type: "proposal", ...execution.proposal });
     if (linkedLabels.length) say(copy.linked(linkedLabels));
     // A condition the model added is said, so the doctor can check it.
-    else if (modelStatus.length || modelFilters.length) say(copy.linked([...modelFilters.map(describeCondition), ...modelStatus.map((s) => (alexaRecordCopy.fr.labels as Record<string, string>)[s] ?? s)]));
+    // Conditions all hold together (« et »); states are any of them (« ou »).
+    else if (modelStatus.length || modelFilters.length) say(copy.linked([[modelFilters.map(describeCondition).join(" et "), modelStatus.map((s) => (alexaRecordCopy.fr.labels as Record<string, string>)[s] ?? s).join(" ou ")].filter(Boolean).join(", ")]));
     // A patient the doctor did not name in this sentence and who is not on screen (the one remembered, « le deuxième »), or one read
     // after words were set aside as no name: their name is said first, so a wrong guess is heard at once.
     const unnamed = plan.subject.ref === "focus" || plan.subject.ref === "listItem" || plan.subject.ref === "none" && plan.intent !== "patients";

@@ -240,3 +240,18 @@ describe("the 555 set read on filled data", () => {
     expect(planFor("patient_history", "Combien de fois je l'ai vue ?", onScreen, asOf).plan).toMatchObject({ intent: "consultations", output: "count" });
   });
 });
+
+describe("follow-ups on the practice's people", () => {
+  const listed = { listSize: 3, pagePatient: false, focusPatient: false };
+  it("a name among the list keeps the name", () => {
+    expect(planFor("patient_profile", "Et la Samia parmi elles, son téléphone ?", listed, asOf).plan.subject).toEqual({ ref: "list", name: "Samia" });
+    expect(planFor("patients", "Parmi elles, combien sont mariées ?", listed, asOf).plan.subject).toEqual({ ref: "list" });
+  });
+  it("the next or previous week after the current one", async () => {
+    const last: Plan = { intent: "agenda", subject: { ref: "none" }, period: "cette semaine", output: "count" };
+    const state = { ...nobody, lastPlan: last };
+    expect((await routePlan("Et la précédente ?", state, asOf))?.plan).toMatchObject({ intent: "agenda", period: "la semaine derniere", output: "count" });
+    const month: Plan = { intent: "agenda", subject: { ref: "none" }, period: "lundi", output: "count" };
+    expect((await routePlan("Et la suivante ?", { ...nobody, lastPlan: month }, asOf))?.plan.period).not.toBe("la semaine prochaine");
+  });
+});

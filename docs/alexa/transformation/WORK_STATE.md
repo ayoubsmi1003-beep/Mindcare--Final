@@ -301,6 +301,17 @@ unanswered « did you mean »), 144 (past and future appointments of one patient
 Caution: five rounds were tuned on this set; it is now a development set. Generalisation is checked on the older 555 dev
 set (run t6-docteur) and must later be proven on a blind hold-out (I1).
 
+## Run t6-docteur (2026-12-05, old 555 dev set, 357 turns, server of 51771387)
+Machine score 48.0 % (164/342), follow-ups 14/63, book page 27/60. **Not comparable with t3-full (54.4 %)**: the eval
+database was filled between them and the SQL truth changed on 151 of 357 turns (t3 got many « aucun » right on empty
+tables). Of the 41 turns that went right → wrong, only 7 kept the same truth; they showed four real bugs, fixed in
+d030e01e: the model's practice money view dropped the patient (« le solde de ce patient »); an agenda list ignored
+« sans téléphone » (now said unsupported); « lui » with nobody in view answered the whole agenda (now asks who);
+« combien de jours » counted visits. Other failures read by hand: patient follow-ups (« le Mohamed parmi eux », « et
+schizophrénie paranoïde ? », « et la suivante ? »), « mineurs » planned by the model with both sexes added, family lists
+(« liste des X »). The scorer also fails short-first answers that name 3 of ≤ 10 rows (`valeur-absente`): a design
+conflict with the voice answer, not a reading error.
+
 ## WP-E2 book work (2026-12-05) — measured with `mesure-recherche.mjs --fichier tests/eval/alexa-v2-docteur/questions.json`
 A passage counts when it holds every expected fact. Baseline: doctor set final 41/50, first three 39, MRR 0.732; dev
 book turns final 32/60, first three 26, MRR 0.438. Adopted (no turn lost on either set): dense-only neighbours rank after

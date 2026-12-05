@@ -61,3 +61,27 @@ describe("alexa v2 resolution", () => {
     expect(await run({ intent: "agenda", subject: { ref: "none" }, period: "bientôt" })).toMatchObject({ ok: false });
   });
 });
+
+describe("one name picked from the list in hand", () => {
+  const ids = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222", "33333333-3333-4333-8333-333333333333"];
+  const row = (id: string, first: string, last: string) => ({ id, first_name: first, last_name: last, missing: [], completed_consultations: null, outstanding_balance: null });
+  const listMemory: Memory = { listIds: ids, lastPlan: null };
+  const dbWith = (rows: ReturnType<typeof row>[], specs: unknown[]): Pick<DbPort, "rpc"> => ({
+    rpc: async <T,>(_name: string, args: unknown) => {
+      specs.push(JSON.parse((args as { p_spec: string }).p_spec));
+      return { ok: true as const, data: [{ total: rows.length, rows, metrics: {}, unknownAge: 0, revision: "a".repeat(32), asOf, conditions: [], complete: true, offset: 0 }] as T[] };
+    },
+  });
+  it("searches only the list, and takes the one who carries the name", async () => {
+    const specs: unknown[] = [];
+    const db = dbWith([row(ids[1]!, "Samia", "Haddad"), row("44444444-4444-4444-8444-444444444444", "Samia", "Kaci")], specs);
+    const r = await resolvePlan(db, { intent: "patient", subject: { ref: "list", name: "Samia" }, section: "profile" }, { question: "la samia parmi elles", memory: listMemory, asOf, signal: new AbortController().signal });
+    expect(r).toEqual({ ok: true, patientId: ids[1] });
+    expect(specs[0]).toMatchObject({ query: "Samia", patientIds: ids });
+  });
+  it("asks when two of the list carry it", async () => {
+    const db = dbWith([row(ids[0]!, "Samia", "Haddad"), row(ids[2]!, "Samia", "Kaci")], []);
+    const r = await resolvePlan(db, { intent: "patient", subject: { ref: "list", name: "Samia" }, section: "profile" }, { question: "la samia parmi elles", memory: listMemory, asOf, signal: new AbortController().signal });
+    expect(r).toMatchObject({ ok: false });
+  });
+});

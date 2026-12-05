@@ -79,3 +79,11 @@ describe("alexa v2 conditions written by the model", () => {
     expect(groundedModelFilters([{ field: "outstanding_balance", op: "gt", value: 0 }], "les patients qui ont un impayé")).toBe(true);
   });
 });
+
+describe("a sex the model adds must be said", () => {
+  it("is refused when no word says it", () => {
+    expect(groundedModelFilters([{ field: "sex", op: "eq", value: "M" }], "combien d'enfants suivons-nous ?")).toBe(false);
+    expect(groundedModelFilters([{ field: "sex", op: "eq", value: "F" }], "combien de femmes suivons-nous ?")).toBe(true);
+    expect(groundedModelFilters([{ field: "sex", op: "missing" }], "à qui manque homme ou femme ?")).toBe(true);
+  });
+});

@@ -79,3 +79,14 @@ describe("alexa v2 questions about our own patients", () => {
   it.each(["quels patients zorblax sont sous guichet", "mes bipolaires du guichet", "parmi eux, qui", "dans la base, des zorblax", "le guichet retenu pour M. Zorblax"])("%s is ours", (q) => { expect(asksAboutOurPatients(q)).toBe(true); });
   it.each(["quelle dose chez les patients âgés", "que surveiller chez un patient sous zorblax", "critères du trouble zorblax"])("%s is not", (q) => { expect(asksAboutOurPatients(q)).toBe(false); });
 });
+
+describe("a family name asked as a list", () => {
+  it("« liste des X » with a capital is a search of that name", () => {
+    expect(cuedPlan("Liste des Hamidi", undefined, { pagePatient: false })).toMatchObject({ intent: "patients", query: "hamidi", output: "list" });
+    expect(cuedPlan("montre-moi les Kaci ?", undefined, { pagePatient: false })).toMatchObject({ intent: "patients", query: "kaci" });
+  });
+  it("never a list of things, nor a lower-case word", () => {
+    expect(cuedPlan("Liste des Rendez-vous", undefined, { pagePatient: false })).toBeNull();
+    expect(cuedPlan("liste des absents", undefined, { pagePatient: false })).toBeNull();
+  });
+});

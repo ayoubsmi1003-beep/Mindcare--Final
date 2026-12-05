@@ -2,6 +2,7 @@ import { alexaV2Copy as copy } from "@/i18n/alexa-v2";
 import type { Plan } from "@/shared/alexa/v2/plan";
 import type { DbPort } from "@/services/db/port";
 import { resolvePatient } from "../patient-resolver";
+import { gateReader, patientResult } from "../readers/gates";
 import { resolvePeriod, type Period } from "./period";
 
 export interface ListSpec {
@@ -84,6 +85,16 @@ export async function resolvePlan(db: Pick<DbPort, "rpc">, plan: Plan, context: 
   } else if (ref === "list") {
     if (!memory.listIds.length) return { ok: false, ask: copy.noList };
     patientIds = [...new Set(memory.listIds.filter(Boolean))];
+    if (name) {
+      // « Le Mohamed parmi eux »: the audited search, limited to the list (the gate takes at most 100 ids), by that name word.
+      if (patientIds.length > 100) return { ok: false, ask: copy.narrowList };
+      const spec = { mode: "list", population: "all", query: name, patientIds, sort: "name", limit: 5, offset: 0 };
+      const found = patientResult.parse(await gateReader(db).rpc("search_patients", { p_spec: JSON.stringify(spec), p_as_of: asOf }, signal));
+      const words = fold(name).split(" ");
+      const rows = found.rows.filter((r) => { const tokens = fold(`${r.first_name} ${r.last_name}`).split(" "); return words.every((w) => tokens.includes(w)) && patientIds!.includes(r.id); });
+      if (rows.length !== 1) return { ok: false, ask: rows.length ? copy.didYouMean(rows.slice(0, 3).map((r) => `${r.first_name} ${r.last_name}`)) : copy.noSuchPatient };
+      patientId = rows[0]!.id; patientIds = undefined;
+    }
   } else if (needsPatient(plan)) {
     patientId = pagePatientId ?? memory.focusPatientId;
     if (!patientId) return { ok: false, ask: copy.whichPatient };

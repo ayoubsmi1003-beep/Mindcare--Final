@@ -16,19 +16,22 @@ const practiceWide = (plan: Plan) => plan.intent === "app" || plan.intent === "b
  */
 export function validatePlan(plan: Plan, ctx: PlanContext, question: string): Checked {
   let subject = plan.subject;
+  // Every word of a name must have been said: a model may not invent or complete one.
+  const saidName = (name: string | undefined) => {
+    const said = new Set(fold(question).split(/[^a-z0-9]+/u));
+    const words = fold(name ?? "").split(/[^a-z0-9]+/u).filter(Boolean);
+    return words.length > 0 && words.every((w) => said.has(w));
+  };
   if (practiceWide(plan)) subject = { ref: "none" };
   else if (subject.ref === "named") {
-    // Every word of a name must have been said: a model may not invent or complete one.
-    const said = new Set(fold(question).split(/[^a-z0-9]+/u));
-    const words = fold(subject.name ?? "").split(/[^a-z0-9]+/u).filter(Boolean);
-    if (!words.length || !words.every((w) => said.has(w))) return { ok: false, reason: "invented-name" };
+    if (!saidName(subject.name)) return { ok: false, reason: "invented-name" };
     subject = { ref: "named", name: subject.name! };
   } else if (subject.ref === "listItem") {
     if (!ctx.listSize || subject.ordinal === undefined || subject.ordinal === 0) return { ok: false, reason: "no-list" };
     subject = { ref: "listItem", ordinal: subject.ordinal };
   } else if (subject.ref === "list") {
     if (!ctx.listSize) return { ok: false, reason: "no-list" };
-    subject = { ref: "list" };
+    subject = subject.name && saidName(subject.name) ? { ref: "list", name: subject.name } : { ref: "list" };
   } else if (subject.ref === "focus" || subject.ref === "page") {
     if (!ctx.pagePatient && !ctx.focusPatient) return { ok: false, reason: "no-patient" };
     subject = { ref: subject.ref };

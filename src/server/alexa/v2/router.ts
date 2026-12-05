@@ -102,7 +102,18 @@ const ABOUT_A_GROUP =/\bpatient(?:e)?s\b|\blesquel\w*\b|\bparmi\b|\bcombien de\b
 
 export interface Route { readonly label: RouteLabel; readonly p: number; readonly alt: RouteLabel }
 /** What the turn knows of the people in view: a patient on screen or in focus, and whether the last read was about one patient. */
-export interface RouteContext { readonly patient?: boolean; readonly lastWasPatient?: boolean; readonly vocabulary?: ReadonlySet<string> | undefined }
+export interface RouteContext {
+  readonly patient?: boolean; readonly lastWasPatient?: boolean; readonly vocabulary?: ReadonlySet<string> | undefined;
+  /** The screen, and whether the last answer was a list of the practice's patients. */
+  readonly page?: string | undefined; readonly lastWasList?: boolean;
+}
+/** « Et schizophrénie paranoïde ? » right after a count of patients, or « combien ? » on the patients screen: the practice's people, not a book. */
+const oursByContext = (question: string, context: RouteContext) => {
+  const t = fold(question), words = t.split(" ").filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+  if (/\b(?:maudsley|stahl|dsm|livres?)\b/u.test(t)) return false;
+  if (context.lastWasList && words <= 7 && /^(?:et|pas ca|non|plutot)\b/u.test(t)) return true;
+  return context.page === "patients" && /\bcombien\b/u.test(t) && !/\bcombien de (?:temps|jours|semaines|mois|ans|annees|mg|milligrammes?|fois par)\b/u.test(t);
+};
 export async function classify(question: string, embed: Embed = vecteurRequeteSecondaireProduction, context: RouteContext = {}): Promise<Route | null> {
   const w = trained(), text = routeText(question, context.vocabulary);
   if (!w || !text) return null;
@@ -135,7 +146,7 @@ export async function classify(question: string, embed: Embed = vecteurRequeteSe
   }
   const lift = (label: RouteLabel, floor: number) => { const i = LABELS.indexOf(label); p = p.map((v, k) => (k === i ? Math.max(v, floor) : v * (1 - floor))); };
   // A question about our own patients is read from their records: the books, the chat model and the drug catalogue know none of them.
-  const ours = asksAboutOurPatients(question, context);
+  const ours = asksAboutOurPatients(question, context) || oursByContext(question, context);
   if (ours) {
     p = p.map((v, i) => (LABELS[i] === "book" || LABELS[i] === "general" || LABELS[i] === "app_medication" ? 0 : v));
     // About the patient in view, the part of the record the words name wins outright (« sa prise en charge »: the summary, not the practice's consultations).
@@ -158,6 +169,16 @@ const OWN_QUESTION = /\b(?:rendez|rdv|agenda|planning|patients?|patientes?|dossi
 const CONNECTOR = /^(?:et|mais|puis|alors|pareil|meme chose|seulement|juste|uniquement|plutot|sinon|que|sans|avec|et si|parmi (?:eux|elles|ceux|celles))\b/u;
 /** « Non, je voulais dire X »: the same question about another patient. */
 const CORRECTION = /^(?:non|pardon|plutot)\b|^(?:je (?:voulais|veux) dire|je parlais (?:de|d'))/u;
+
+/** The week or month before or after the current one, when only « la suivante » / « le précédent » is said. Other periods: null. */
+function nextOfSame(period: string, t: string): string | null {
+  const dir = /^(?:et )?(?:la |le )?(?:suivante?|prochaine?|d'apres)\s*\??$/u.test(t) ? 1 : /^(?:et )?(?:la |le )?(?:precedente?|d'avant)\s*\??$/u.test(t) ? -1 : 0;
+  const p = fold(period);
+  if (!dir || !/\b(?:en cours|courante?|cette|ce|ci)\b/u.test(p)) return null;
+  if (/\bsemaine\b/u.test(p)) return dir > 0 ? "la semaine prochaine" : "la semaine derniere";
+  if (/\bmois\b/u.test(p)) return dir > 0 ? "le mois prochain" : "le mois dernier";
+  return null;
+}
 
 /** « et demain ? », « seulement les femmes », « juste le nombre »: the previous question with only what is newly said. */
 function followUp(question: string, state: SlotState, last: Plan, asOf: string): Plan | null {
@@ -191,6 +212,9 @@ function followUp(question: string, state: SlotState, last: Plan, asOf: string):
     // A period or a word of another domain (« et les annulations de lundi ? ») starts a question of its own.
     && !findPeriods(question, asOf).length && !DOMAIN_CUES.some(([, cue]) => cue.test(t))) return { ...last };
   if (words > 9 || last.intent === "action" || last.intent === "clarify") return null;
+  // « Et la suivante ? » after « la semaine en cours »: the next one of the same unit.
+  const shifted = last.period ? nextOfSame(last.period, t) : null;
+  if (shifted) return { ...last, period: shifted };
   // A connector opens a follow-up; so does a short phrase that names no domain of its own.
   if (!CONNECTOR.test(t) && (words > 6 || OWN_QUESTION.test(t) || /^(?:combien|quel|quels|quelle|quelles|qui|liste|montre|donne|affiche)\b/u.test(t))) return null;
   const label: RouteLabel = last.intent === "agenda" ? "appointments" : last.intent === "patients" ? "patients" : last.intent === "consultations" ? "consultations"
@@ -222,7 +246,8 @@ export interface Routed { readonly plan: Plan; readonly sure: boolean; readonly 
 export async function routePlan(question: string, state: SlotState & { readonly lastPlan: Plan | null }, asOf: string, embed?: Embed): Promise<Routed | null> {
   const again = state.lastPlan ? followUp(question, state, state.lastPlan, asOf) : null;
   if (again) return { plan: again, sure: true };
-  const route = await classify(question, embed, { patient: state.pagePatient || state.focusPatient, lastWasPatient: state.lastPlan?.intent === "patient", vocabulary: state.vocabulary });
+  const route = await classify(question, embed, { patient: state.pagePatient || state.focusPatient, lastWasPatient: state.lastPlan?.intent === "patient", vocabulary: state.vocabulary,
+    page: state.page, lastWasList: state.lastPlan?.intent === "patients" });
   if (!route) return null;
   const { plan, unread } = planFor(route.label, question, state, asOf);
   // A list whose every condition was read from the words (« combien ont une allergie connue ? ») needs no second opinion.
