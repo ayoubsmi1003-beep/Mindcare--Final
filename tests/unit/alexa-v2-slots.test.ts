@@ -162,3 +162,15 @@ describe("alexa v2 a change of treatment is the timeline", () => {
     expect(plan("patient_treatments", "change son traitement", page).plan).toMatchObject({ section: "treatments" });
   });
 });
+
+describe("alexa v2 page follow-ups read the part asked", () => {
+  const onPatient = { ...none, pagePatient: true, page: "/patients/x" };
+  it("an appointment asked about the person in view is the agenda, whatever record part was picked", () => {
+    expect(plan("patient_profile", "et il revient en rdv quand ?", onPatient).plan).toMatchObject({ intent: "agenda", output: "detail" });
+    expect(plan("patient_profile", "son prochain rendez-vous ?", { ...none, focusPatient: true }).plan).toMatchObject({ intent: "agenda", subject: { ref: "focus" } });
+  });
+  it("notes asked with no consultation open are the last visit's notes", () => {
+    expect(plan("patient_current", "on avait écrit quoi la dernière fois ?", onPatient).plan).toMatchObject({ intent: "patient", section: "notes" });
+    expect(plan("patient_current", "on avait écrit quoi la dernière fois ?", { ...onPatient, page: "/consultations/x" }).plan).toMatchObject({ section: "current" });
+  });
+});

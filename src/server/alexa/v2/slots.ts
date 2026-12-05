@@ -520,6 +520,16 @@ export function planFor(label: RouteLabel, question: string, state: SlotState, a
       return done({ ...base, subject: subject.ref === "none" ? { ref: "page" } : subject, intent: "consultations", output: "count", status: ["closed"] }, []);
     }
     // « Ses rendez-vous » are the agenda's, not the notes of past consultations.
+    // « Elle revient en rendez-vous quand ? » after a read of her address: an appointment, whatever part of the record the classifier picked.
+    const personInView = subject.ref !== "none" || state.pagePatient || state.focusPatient;
+    if (section !== "notes" && personInView && /\b(?:rendez[- ]vous|rdv)\b/u.test(t) && /\bquand\b|\bprochain\w*\b|\bdernier\w*\b/u.test(t) && !/\b(?:consultations?|seances?|notes?)\b/u.test(t)) {
+      const agenda = planFor("appointments", question, state, asOf);
+      return { ...agenda, plan: { ...agenda.plan, subject: subject.ref === "none" ? { ref: state.pagePatient ? "page" : "focus" } : subject, output: "detail" } };
+    }
+    // « On avait écrit quoi la fois d'avant ? » with no consultation open: the notes of the last visit, not an empty current consultation.
+    if (section === "current" && state.page !== undefined && !/consultation/u.test(state.page) && /\bnot\w*\b|\becrit\b|\bavait\b/u.test(t)) {
+      return done({ ...base, subject: subject.ref === "none" ? { ref: state.pagePatient ? "page" : "focus" } : subject, intent: "patient", section: "notes" });
+    }
     if ((section === "history" || section === "summary" || section === "current") && subject.ref !== "none" && /\b(?:rendez[- ]vous|rdv)\b/u.test(t) && !/\b(?:consultations?|seances?|notes?)\b/u.test(t)) {
       const agenda = planFor("appointments", question, state, asOf);
       return { ...agenda, plan: { ...agenda.plan, subject } };
