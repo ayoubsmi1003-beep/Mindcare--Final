@@ -360,6 +360,21 @@ turns will be 245 (plan said 240), medication lexicon 246 (plan said 242).
 - **t8** stopped at 91/357 (model turns 3–14× slower than t6 under memory pressure); on those 91: 2 wrong → right,
   0 regressions vs t6.
 
+## HC-1 first run `hc1-a` (2026-12-05, server of e2c25e92, graded by hand) — the honest baseline
+**66 good / 13 partly / 31 wrong of 110 (60 %).** App 50/70 (71 %); without the 15 everyday phrasings 35/55 (64 %);
+books 16/40 (40 %). Compare the doctor set d8 at 90 %: the doctor-set loop overstated quality. Verdicts:
+`.eval-out/alexa-v2-555/verdicts-hc1-a.json`. HC-1 is now seen: fixes must be general, and HC-2 (a new blind set) is the
+next honest measure. Failure themes (generalisable, not sentence fixes):
+1. Clear patient counts offered as two readings through the slow model (5): an allergy, an acronym diagnosis (TOC),
+   « moins de 18 ans sous traitement », « pas revus depuis plus d'un an », « combientième consultation ».
+2. A lone first name asks « de quel patient ? » without the names (3), and the name given next is lost (1).
+3. **A lowercase lone surname after « prochain rendez-vous de » answered for another patient (1) — safety class.**
+4. Follow-ups on patient and consultation pages misread (5): « il a rdv quand », « qu'est-ce qu'on avait noté »,
+   « elle pèse combien », the patient's drug sent to the books, « son adresse » after a book answer kept as a book follow-up.
+5. A patient count by drug sent to the books (1); a book question containing « patient » sent to a record (2).
+6. Book retrieval: the fact is absent from the quoted passages in 16 of 40 (all three books), and 3 book questions were
+   offered as two readings.
+
 ## Run t6-docteur (2026-12-05, old 555 dev set, 357 turns, server of 51771387)
 Machine score 48.0 % (164/342), follow-ups 14/63, book page 27/60. **Not comparable with t3-full (54.4 %)**: the eval
 database was filled between them and the SQL truth changed on 151 of 357 turns (t3 got many « aucun » right on empty
