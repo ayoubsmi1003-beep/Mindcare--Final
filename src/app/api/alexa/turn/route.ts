@@ -6,6 +6,7 @@ import { alexaDb } from "@/server/alexa/db";
 import { runAlexa } from "@/server/alexa/orchestrator";
 import { runAlexaV2 } from "@/server/alexa/v2/engine";
 import { startDurableTurn, withRetries, type DurableTurn } from "@/server/alexa/v2/durable";
+import { StageClock, writeStageRecord } from "@/server/alexa/v2/stage-log";
 import type { Memory } from "@/server/alexa/v2/resolve";
 import { savedAgentTask,restoreAgentTask } from "@/server/alexa/agent-loop";
 import { createAgentContinuation, describePendingAgentCursor, resolveAgentContinuation } from "@/server/alexa/agent-continuation";
@@ -80,6 +81,7 @@ export async function POST(request:Request):Promise<Response>{
  let memoryV2:Memory|undefined;
  // H3: a v2 turn is queued, leased in its conversation's order, and logged event by event (migrations 245–246).
  let durable:DurableTurn|null=null;
+ const clock=new StageClock(); // H6: stage durations, codes only
  const stream=new ReadableStream<Uint8Array>({start(sink){
   const send=(event:AlexaEvent)=>{if(!request.signal.aborted&&!disconnected)sink.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));};
   const emit=(event:AlexaEvent)=>{
@@ -89,7 +91,7 @@ export async function POST(request:Request):Promise<Response>{
     if(answer.length+event.text.length+1>11000){overflow=true;event={type:"sentence",text:copy.budget,kind:"fact",sources:[]};}
     answer+=(answer?"\n":"")+event.text;
    }
-   if(event.type==="stage")durable?.stage(event.stage);else{events.push(event);if(event.type==="sentence"||event.type==="proposal")durable?.record(event.type,event);}
+   if(event.type==="stage"){durable?.stage(event.stage);clock.mark(event.stage);}else{events.push(event);if(event.type==="sentence"||event.type==="proposal")durable?.record(event.type,event);}
    send(event);
   };
   void (async()=>{
@@ -131,6 +133,7 @@ export async function POST(request:Request):Promise<Response>{
     const saved=retried.value??{error:true,data:false};
     const persisted=retried.ok;
     if(durable){durable.record("done",{...done,persiste:persisted});await durable.finish(persisted?"done":"failed",persisted?undefined:"memory_write");}
+    if(process.env["ALEXA_ENGINE"]==="v2")writeStageRecord(clock.record(input.clientTurnId,{outcome:String(done.outcome??"none"),status:String(done.status??"none"),persisted,lostEvents:durable?.lost()??0,attempt:durable?.attempt??null}));
     if(!persisted)console.error("[alexa-turn] persistence outcome",JSON.stringify({operation:"complete_jarvis_turn",outcome:saved.error?"rpc_error":saved.data===false?"gate_rejected":"invalid_response",elapsedMs:Date.now()-persistenceStartedAt}));
     send({...done,persiste:persisted});
     clearTimeout(timer);request.signal.removeEventListener("abort",abort);try{sink.close();}catch{/* disconnected */}
