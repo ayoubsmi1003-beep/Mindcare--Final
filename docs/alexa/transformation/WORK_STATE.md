@@ -310,6 +310,22 @@ PC during the run. Measure the next run with the PC otherwise idle. E: has 6 GB 
 2.2 GB: the new build is now **moved** (`mv resources/serveur .eval-out/dist-v3m/resources/serveur`, same drive, no
 space used), not copied. `--dist resources` does not work: the worktree has no Qwen3-4B model.
 
+## Doctor set d7-docteur (2026-12-05, server of e8e3be99, graded by hand): 173 good, 18 partly, 9 wrong
+Best so far (d6 166/21/13, d5 169/22/9). Now right: 066, 072, 073, 075, 077, 079, 127, 139. Regressed: 056 (« le dernier
+rendez-vous de X » read one year back only; her last was 2024) and 151 (« son dernier rendez-vous honoré » unsure → model
+117 s → two readings). 144 partly: « l'ensemble de ses rendez-vous » read six months either side.
+Timing 15 min, median 0.7 s (PC idle). `t7-docteur` was stopped at 140/357: tests ran during it and the model calls were
+5–30× slower than t6 with identical routes, so its timing is void; it also predates the fixes below.
+Fixed after d7 (all unit-tested, 1365 pass):
+- f692936c: one patient's last appointment, or all of them, read a year at a time (the gate's limit) back ten years; a
+  date outside this year says its year; « son dernier rendez-vous (honoré) » is cued (completed when « honoré »).
+- e4577eed: « sa dose a-t-elle changé ? », « historique de ses prescriptions » read the treatment timeline, and say « aucun
+  changement de dose consigné » when none is (the eval DB has 6 dose changes in all).
+- ec753eef: « le matin ou le soir ? » says the time of intake is not recorded (7 of 915 treatments carry one).
+- 50787505: a lone lowercase surname with a record word (« infos administratives de kouider ») reads that person's
+  record, so the resolver asks which of the patients carrying it.
+E: now has 50 GB free (owner removed the old server copies, `dist-v2`, `dist-r8/r9/t23`).
+
 ## Run t6-docteur (2026-12-05, old 555 dev set, 357 turns, server of 51771387)
 Machine score 48.0 % (164/342), follow-ups 14/63, book page 27/60. **Not comparable with t3-full (54.4 %)**: the eval
 database was filled between them and the SQL truth changed on 151 of 357 turns (t3 got many « aucun » right on empty
