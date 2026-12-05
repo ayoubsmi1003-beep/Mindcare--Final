@@ -279,6 +279,17 @@ the patient's consultations; « l'an passé »; typed misspellings of practice w
 rendez-vous : … » said. The leak guard now also covers the doctor set (13 short phrasings that older code already held
 are listed once).
 
+## Doctor set d2-docteur (2026-12-05, server of f1875051, graded by hand)
+**149 good, 19 partly, 32 wrong** of 200 (d1: 90 / 28 / 80). Time 34 min for 200 (d1: 76). Good/total by group: admin
+15/18, agenda 9/9, écran 22/24, nom 14/20, groupe 9/11, livre 14/22, c270-patient 25/40, c270-contexte 17/25,
+c270-livre 20/27, variation 4/4. Verdicts of answers identical to d1 were carried over; the 100 changed ones were read.
+Fixed after this run (not yet measured): a name split by a particle (« Ahmed Al Abbasi »), « avant-dernière » taken as
+the last, a drug-class possessive sent to the books, « depuis le début » as a period, the « depuis quand ? » repeat
+firing on an agenda question, « que se passe-t-il quand » taken as a visit, unsure list readings asked twice,
+« qui s'appelle X », record-part words losing to the classifier, « habite / mariée », note search by word,
+patient-screen consultation counts. Still open: book retrieval (8 wrong, 7 partly), two-part questions (138-140), past
+and future appointments of one patient (144), how care evolved (143), lost connections in the harness (007, 070).
+
 ## Migration 243 (735db669, 2026-12-05, owner standing OK) — patient-list filters
 Address (missing/present/contains), marital status (missing/present/eq enum), emergency contact (missing/present),
 allergy (present/eq substance, current = latest event `noted`; clinical), medication `missing` (no active treatment;

@@ -245,7 +245,7 @@ async function phoneLookup(plan: Plan, c: ExecuteContext): Promise<Execution> {
  * Note content is read page by page from the audited note gate: the area the words name, the period, and the
  * consultation on screen when the question says « cette consultation ». The text is quoted, never rewritten.
  */
-async function noteSections(patientId: string, c: ExecuteContext): Promise<Execution> {
+async function noteSections(patientId: string, c: ExecuteContext, query?: string): Promise<Execution> {
   const area = noteAreaIn(c.input.text), onScreen = c.input.appContext.consultationId;
   // « Le plan de la dernière fois », « la note de la première séance »: that one visit's note, not every note.
   const which = c.resolved.period ? null : visitAsked(c.input.text);
@@ -257,6 +257,7 @@ async function noteSections(patientId: string, c: ExecuteContext): Promise<Execu
     ...(c.resolved.period ? { from: c.resolved.period.from, to: c.resolved.period.to } : {}),
     ...(area ? { area } : {}),
     ...(scoped ? { consultationId: scoped } : {}),
+    ...(query ? { query: query.slice(0, 160) } : {}),
   });
   const raw = await gateReader(c.db).rpc("query_alexa_note_sections", { p_spec: JSON.stringify(spec), p_as_of: c.asOf }, c.signal);
   const page = notePageResult(raw, "query_alexa_note_sections", spec, c.asOf, c.input.text);
@@ -288,7 +289,7 @@ async function patientRecord(plan: Plan, c: ExecuteContext): Promise<Execution> 
   if (c.resolved.compare || c.resolved.period && section !== "history" && section !== "notes") return ask(copy.periodNotHere);
   const read = (text: string, gate: string, empty = false) => say(text, { patientId, empty, sources: [patientSource(patientId), querySource(gate)] });
   if (section === "profile") return read(profileAnswer(patientProfileSchema.parse(await rpc("get_patient", { p_id: patientId }, c.signal)), c.input.text, c.asOf, profileFieldsIn(c.input.text)), "get_patient");
-  if (section === "notes") return noteSections(patientId, c);
+  if (section === "notes") return noteSections(patientId, c, plan.query);
   if (section === "medication_timeline") {
     const found = medicationTimelineRead(await rpc("list_patient_medication_timeline", { p_id: patientId, p_limit: 21 }, c.signal, true, true));
     return read(found.text, "list_patient_medication_timeline", found.empty);
@@ -306,7 +307,8 @@ async function patientRecord(plan: Plan, c: ExecuteContext): Promise<Execution> 
     const found = patientSafetyRead(section, (await rpc(gate, args[section]!, c.signal, true, true)) ?? []);
     return read(found.text, gate, found.empty);
   }
-  if (section === "history" && asksLastVisit(c.input.text)) {
+  // « L'avant-dernière » holds « dernière »: the one-visit reading below decides which visit.
+  if (section === "history" && asksLastVisit(c.input.text) && (visitAsked(c.input.text) ?? 1) === 1) {
     const latest = (await buildClinicalContext(c.db, { patientId }, { count: 1, ...(c.resolved.period ?? {}) }, c.signal)).consultations[0];
     if (!latest) return read(copy.noVisit, "get_alexa_clinical_context", true);
     return read(copy.lastVisit(longDay(new Date(latest.startedAt))), "get_alexa_clinical_context");

@@ -65,7 +65,7 @@ Specs: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | G6 | waiting | Piper default; remove Kokoro from the package | G2 go | — | — |
 | G7 | waiting | Remove the retired live-voice path | G3 | — | — |
 | I1 | waiting | HC-1 hold-out, sealed | B2 | — | — |
-| I2 | doing: doctor set of 200 built and graded by hand (d1-docteur 90 good / 28 partly / 80 wrong); fixes in, rerun pending | Workflow scripts and component suites in the harness | B2, D2 | this session | 064012b9 |
+| I2 | doing: doctor set graded by hand: d1 90/28/80, d2 149/19/32; next fixes in, rerun pending | Workflow scripts and component suites in the harness | B2, D2 | this session | 064012b9 |
 | I3 | doing: t1-full 45.3 %; t3-full 54.4 % (186/342); t4-guards merged 56.1 % (partial rerun); S1/S2 not met | Full dev rerun and taxonomy after each phase | end of each phase | this session | 45349919 |
 | J1 | waiting | Gate run | all | — | — |
 | J2 | waiting: owner | Optional owner listening session | G2 | — | — |

@@ -15,6 +15,7 @@ describe("a patient in view is asked about, not a book", () => {
     "Est-ce qu'elle a une allergie notée au dossier ?",
     "Et son diagnostic, on l'a mis où ?",
     "La posologie à lui, on l'a modifiée ?",
+    "Son neuroleptique, on l'a changé quand ?",
   ])("%s is about the patient on screen", (q) => expect(asksAboutOurPatients(q, { patient: true })).toBe(true));
   it.each([
     "La quétiapine, sa demi-vie ?",
@@ -37,6 +38,10 @@ describe("a patient in view is asked about, not a book", () => {
 describe("a name must be one", () => {
   it("prefers the words a person-word brings in over the opening capital", () => {
     expect(nameIn("Topo rapide sur samia kerrouche : dernière venue ?")).toBe("samia kerrouche");
+  });
+  it("keeps a name whole across a short particle", () => {
+    expect(nameIn("Karim El Bachiri, son téléphone ?")).toBe("Karim El Bachiri");
+    expect(nameIn("le dossier de Nadia Ben Salah")).toBe("Nadia Ben Salah");
   });
   it("leaves out words the records showed are nobody's", () => {
     expect(nameIn("pendant ce bilan zorblax quinto", new Set(["zorblax", "quinto"]))).toBeUndefined();
@@ -70,6 +75,9 @@ describe("one visit", () => {
   });
   it("« l'an passé » is last year", () => {
     expect(findPeriods("il est venu combien de fois l'an passé", asOf)).toEqual(["l'an passe"]);
+  });
+  it("« depuis le début » of a treatment is no period", () => {
+    expect(planFor("patient_treatments", "Sa posologie a bougé depuis le début ?", onScreen, asOf).plan.period).toBeUndefined();
   });
   it("« avant » in those words is no period", () => {
     expect(findPeriods("Fais le point avant que je le reçoive", asOf)).toEqual([]);
@@ -136,9 +144,39 @@ describe("follow-ups that must not drop words", () => {
     expect(await routePlan("Et son adresse ?", state(last), asOf, embed as never)).toBeNull();
     expect(await routePlan("Merci.", state(last), asOf, embed as never)).toBeNull();
   });
+  it("a period or another domain after a patient read is a question of its own", async () => {
+    const last: Plan = { intent: "patient", subject: { ref: "focus" }, section: "history" };
+    expect(await routePlan("Et les annulations de demain ?", state(last), asOf, embed as never)).toBeNull();
+    expect(await routePlan("Des désistements ce mois ?", state(last), asOf, embed as never)).toBeNull();
+  });
   it("a condition the follow-up cannot read is not answered by the last list", async () => {
     const last: Plan = { intent: "patients", subject: { ref: "none" }, output: "count", filters: [{ field: "sex", op: "eq", value: "F" }] };
     // No embedding here: the sentence is not taken as a follow-up, so routing stops instead of answering the last list.
     expect(await routePlan("Parmi elles, lesquelles sont sous zorblax ?", state(last), asOf, embed as never)).toBeNull();
+  });
+});
+
+describe("cues that must not overreach", () => {
+  it("« que se passe-t-il quand… » is no visit, « qui s'appelle X » is a search by name", async () => {
+    const { cuedPlan } = await import("@/server/alexa/v2/cues");
+    expect(cuedPlan("Que se passe-t-il quand on stoppe la tétrabénazine ?", undefined, { pagePatient: false })).toBeNull();
+    expect(cuedPlan("Il revient quand ?", undefined, { pagePatient: true })).toMatchObject({ intent: "agenda", output: "detail" });
+    expect(cuedPlan("Qui s'appelle Bouzidi ?", undefined, { pagePatient: false })).toMatchObject({ intent: "patients", query: "bouzidi" });
+  });
+});
+
+describe("the record reads a round of grading asked for", () => {
+  it("searches one patient's notes for a word", async () => {
+    const { cuedPlan } = await import("@/server/alexa/v2/cues");
+    expect(cuedPlan("Est-ce que dans ses notes il est question d'angoisse ?", undefined, { pagePatient: true })).toMatchObject({ intent: "patient", section: "notes", query: "angoisse", subject: { ref: "page" } });
+  });
+  it("on a patient's screen counts their sessions, not the practice's", () => {
+    expect(planFor("consultations", "Combien de séances depuis mars ?", onScreen, asOf).plan.subject).toEqual({ ref: "page" });
+    expect(planFor("consultations", "Combien de séances au cabinet depuis mars ?", onScreen, asOf).plan.subject).toEqual({ ref: "none" });
+  });
+  it("reads where a patient lives and whether they are married as record fields", async () => {
+    const { profileFieldsIn } = await import("@/server/alexa/v2/slots");
+    expect(profileFieldsIn("Il vit où, il habite quel quartier ?")).toContain("address");
+    expect(profileFieldsIn("Il est divorcé ?")).toContain("marital_status");
   });
 });

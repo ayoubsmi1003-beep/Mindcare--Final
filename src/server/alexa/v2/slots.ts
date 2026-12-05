@@ -37,7 +37,8 @@ export function profileFieldsIn(question: string): ProfileField[] {
   if (/\b(?:cni|cin|carte (?:nationale )?d'identite|piece d'identite|identification nationale|numero national)\b/u.test(t)
     || /\bidentite\b(?! complete)/u.test(t)) add("id_document_number");
   if (/\b(?:delivre\w*|emetteur|autorite)\b/u.test(t)) add("id_document_issuer");
-  if (/\badresses?\b/u.test(t)) add("address");
+  if (/\badresses?\b|\bhabit\w*\b|\bdomicile\b|\bou (?:il|elle) (?:vit|reside)\b/u.test(t)) add("address");
+  if (/\b(?:mariee?s?|celibataires?|divorcee?s?|veu(?:f|ve)s?|en couple)\b/u.test(t)) add("marital_status");
   if (/\bnaissance\b/u.test(t)) add("birth_date");
   if (/\bages?\b/u.test(t)) add("age");
   if (/\bsexes?\b/u.test(t)) add("sex");
@@ -162,6 +163,8 @@ export function findPeriods(text: string, asOf: string): string[] {
   let kept = NOT_SEEN.test(said) ? found.filter((p) => !p.startsWith("depuis ")) : found;
   // Beside another window « au total » asks for a sum, not for a window.
   if (kept.length > 1) kept = kept.filter((p) => p !== "au total");
+  // « Depuis le début » (of the treatment, of the follow-up) is all the time there is: no window.
+  kept = kept.filter((p) => p !== "depuis le debut");
   // « Jeudi … cette semaine », said apart, is one day.
   const day = kept.find((p) => /^(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$/u.test(p));
   const week = kept.find((p) => /semaine/u.test(p));
@@ -185,7 +188,7 @@ const PARTLY_READ = new RegExp(`\\b(?:depuis|entre|jusqu'?a?u?|d'ici|a partir d[
  * A time word left over means a period was said that nothing read. « Avant que je commence », « l'avant-dernière » and
  * « avant sa dernière visite » are not a window: the last two name one visit (visitAsked).
  */
-const TIME_LEFT = /\bavant\b(?![- ](?:derni|que\b|qu'|de\b|d'|(?:sa|son|la|le) (?:derni|precedent)))|\b(?:entre|jusqu\w*|week[- ]?end|trimestre|semestre|quinzaine|fin|debut|matinee|vacances|ramadan|aid)\b/u;
+const TIME_LEFT = /\bavant\b(?![- ](?:derni|que\b|qu'|de\b|d'|(?:sa|son|la|le) (?:derni|precedent)))|\b(?:entre|jusqu\w*|week[- ]?end|trimestre|semestre|quinzaine|fin|matinee|vacances|ramadan|aid)\b|\bdebut\b(?!\s*(?:[?!.,]|$))(?<!\bdepuis le debut)/u;
 
 const ORDINALS = ["premier", "deuxieme", "troisieme", "quatrieme", "cinquieme", "sixieme", "septieme", "huitieme", "neuvieme", "dixieme"];
 function ordinalOf(t: string): number | null {
@@ -204,9 +207,25 @@ const NOT_NAMES = /^(?:alexa|bonjour|salut|merci|monsieur|madame|mademoiselle|mm
 const OPENING_WORD = /(?:é|ée|és|ées|ions?)$/iu;
 /** The words that bring in a person: « le dossier de X », « sur X », « pour X ». */
 const BEFORE_A_PERSON = /^(?:de|du|d|pour|chez|sur|a|avec|par|appelle|mme|mr|m|monsieur|madame)$/u;
+/** « Ahmed Al Abbasi », « Mohamed Ben Ali »: a short particle inside a name joins its two halves. */
+const PARTICLE = /^(?:al|el|ben|bel|bou|ait|ou|ould|ibn|abou|abd|bin)$/u;
+function joinedRuns(question: string) {
+  const runs = unknownNameRuns(question);
+  const joined: typeof runs = [];
+  const escape = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+  for (const run of runs) {
+    const prev = joined.at(-1);
+    // Joined only when the particle stands right between the two halves in the sentence.
+    const between = prev && PARTICLE.test(run.before) ? new RegExp(`${escape(prev.words.at(-1)!)}\\s+(\\S+)\\s+${escape(run.words[0]!)}`, "u").exec(question)?.[1] : undefined;
+    if (prev && between && PARTICLE.test(fold(between))) joined[joined.length - 1] = { ...prev, words: [...prev.words, between, ...run.words], upper: prev.upper || run.upper };
+    else joined.push(run);
+  }
+  return joined;
+}
+
 export function nameIn(question: string, vocabulary?: ReadonlySet<string>): string | undefined {
   const first = question.trim().split(/[\s,;:?!.]+/u)[0];
-  const runs = unknownNameRuns(question)
+  const runs = joinedRuns(question)
     .map((run) => ({ ...run, words: run.words.filter((w) => !NOT_NAMES.test(w) && !(w === first && OPENING_WORD.test(w)) && !vocabulary?.has(fold(w))) }))
     .filter((run) => run.words.length && (run.words.length >= 2 || run.upper));
   // A lone capital that opens a longer sentence (« Jeudi… », « Renouvellements… ») is the sentence's own capital, not a surname; a real surname is linked by the data (entities.ts).
@@ -222,7 +241,7 @@ export function nameIn(question: string, vocabulary?: ReadonlySet<string>): stri
  * Words that point at one person already in view (the patient on screen, or the one just discussed), never at a book's patient:
  * « il prend », « à lui », « ma patiente », « son traitement ». A possessive next to a drug or a disorder (« sa demi-vie ») is the book's.
  */
-const AT_THE_PERSON = /\b(?:il|elle) (?:prend|prenait|est sous|etait sous)\b|\b(?:a|chez|pour) (?:lui|elle)\b|\b(?:mon|ma) patiente?\b|\b(?:ce|cette) (?:patiente?|monsieur|dame)\b/u;
+const AT_THE_PERSON = /\b(?:il|elle) (?:prend|prenait|est sous|etait sous)\b|\b(?:a|chez|pour) (?:lui|elle)\b|\b(?:mon|ma) patiente?\b|\b(?:ce|cette) (?:patiente?|monsieur|dame)\b|\b(?:son|sa|ses) (?:antidepresseurs?|anxiolytiques?|antipsychotiques?|neuroleptiques?|traitements?|medicaments?|ordonnances?)\b/u;
 const HIS_RECORD = /\b(?:il|elle) (?:a|avait|est|etait|habite|vient|consulte|tolere|supporte)\b|\b(?:son|sa|ses) (?:traitements?|doses?|posologies?|diagnostics?|allergies?|ordonnances?|medicaments?|poids|tension|dossier|observance|suivi|antidepresseur|anxiolytique|antipsychotique|neuroleptique|bilans?|notes?|consultations?|seances?|rendez-vous|rdv|prise en charge)\b/u;
 export function asksAboutThePatient(question: string): boolean {
   const t = fold(question);
@@ -252,6 +271,8 @@ function subjectOf(t: string, question: string, label: RouteLabel, state: SlotSt
   // On a patient's screen, one past or next event with no name is theirs, not the practice's.
   if (state.pagePatient && /\b(?:derniere?|precedente?|prochaine?|premiere?) (?:consultation|seance|visite|rendez[- ]vous|rdv)\b/u.test(t) && !/\b(?:patient(?:e)?s|cabinet|journee|aujourd'hui)\b/u.test(t)) return { ref: "page" };
   if (/\bce(?:tte)? (?:patiente?|dossier|monsieur|dame|personne|fiche)\b/u.test(t)) return { ref: "page" };
+  // On a patient's screen, « combien de séances depuis janvier » counts theirs; the practice's are asked as such (« au cabinet », « en tout »).
+  if (state.pagePatient && label === "consultations" && !/\b(?:cabinet|patient(?:e)?s|tous|toutes|en tout|journee|aujourd'hui|hier|demain|ouvertes?|en cours|non signe\w*|a signer|signees?)\b/u.test(t)) return { ref: "page" };
   // « Revenons à ma patiente », « retour à lui »: the patient on screen.
   if (state.pagePatient && /\b(?:mon|ma) patiente?\b|\b(?:revenons|retour|revenir) a (?:lui|elle|mon|ma)\b/u.test(t)) return { ref: "page" };
   // « y a-t-il », « est-il prévu », « il me manque » speak of nobody.
@@ -461,7 +482,7 @@ export function planFor(label: RouteLabel, question: string, state: SlotState, a
   const output = yesNo ? "yesno" as const : single ? "detail" as const : count ? "count" as const : "list" as const;
   switch (label) {
     case "appointments": {
-      const found = status([[/\bannul\w*/u, "cancelled"], [/\bmanqu\w*|\babsen\w*|pas (?:\w+ )?(?:venus?|presentee?s?)\b|\blapin\b/u, "no_show"],
+      const found = status([[/\bannul\w*|\bdesist\w*/u, "cancelled"], [/\bmanqu\w*|\babsen\w*|pas (?:\w+ )?(?:venus?|presentee?s?)\b|\blapin\b/u, "no_show"],
         [/\bconfirme[es]?\b/u, "confirmed"], [/\barrivee?s?\b/u, "arrived"], [/\bdemande?s?\b|a confirmer|d'etre confirme/u, "requested"], [/\btermine[es]?\b|\bhonore[es]?\b/u, "completed"]]);
       // « Pas encore confirmés » is the opposite of « confirmés ».
       const unconfirmed = /a confirmer|d'etre confirme|\b(?:pas|non)(?:[- ](?:encore|ete))*[- ]confirme/u.test(t);

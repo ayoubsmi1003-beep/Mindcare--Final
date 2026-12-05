@@ -4,7 +4,7 @@ import { vecteurRequeteSecondaireProduction } from "@/server/knowledge/vecteur-s
 import { isMedicationName } from "@/shared/alexa/medications";
 import { readFamily } from "@/shared/alexa/patient-question";
 import { asksForAChange, isClinicalKnowledgeQuestion } from "@/shared/alexa/request-contract";
-import { fold, nameIn, planFor, unreadOf, asksAboutOurPatients, continuesThePatient, type SlotState } from "./slots";
+import { fold, findPeriods, nameIn, planFor, unreadOf, asksAboutOurPatients, continuesThePatient, type SlotState } from "./slots";
 import weights from "./router-weights.json";
 
 /**
@@ -71,14 +71,14 @@ function trained(): Float32Array | null {
 
 const CUE_WEIGHT = 4;
 const DOMAIN_CUES: readonly (readonly [RouteLabel, RegExp])[] = [
-  ["appointments", /\b(?:rendez|rdv|agenda|planning|annul\w*|manqu\w*|absen\w*|lapin|vient|viennent|passe|passent)\b/u],
+  ["appointments", /\b(?:rendez|rdv|agenda|planning|annul\w*|desist\w*|manqu\w*|absen\w*|lapin|vient|viennent|passe|passent)\b/u],
   ["payments", /\b(?:paie\w*|regl\w*|encaiss\w*|impaye\w*|dettes?|factur\w*|montants?)\b/u],
   ["documents", /\b(?:ordonnances?|certificats?|documents?|justificatifs?|attestations?|courriers?)\b/u],
   ["consultations", /\b(?:consultations?|seances?|notes?|signature|signe\w*|clotur\w*)\b/u],
   ["finance", /\b(?:chiffre d'affaires|recettes?|benefices?|charges?|bilan|tresorerie)\b/u],
   ["patient_profile", /\b(?:tel|telephone|portable|coordonnees|adresse|naissance)\b/u],
   // « Les patients qui s'appellent Benali » looks for patients by name.
-  ["patients", /\bs'appell?ent?\b|\bau nom de\b|\bdont le nom\b/u],
+  ["patients", /\bs'appell?e(?:nt)?\b|\bau nom de\b|\bdont le nom\b/u],
 ];
 
 /**
@@ -126,6 +126,9 @@ export async function classify(question: string, embed: Embed = vecteurRequeteSe
   const section = family !== "practice" && !ABOUT_A_GROUP.test(said) ? SECTION_CUES.find(([, cue]) => cue.test(said))?.[0] : undefined;
   if (section) {
     p = p.map((v, i) => (LABELS[i] === section ? v * CUE_WEIGHT : v));
+    // Between two parts of one record, the part the words name wins (« modifications de traitement » is not adverse effects).
+    const top = Math.max(...p.filter((_, i) => LABELS[i]!.startsWith("patient_")));
+    p = p.map((v, i) => (LABELS[i] === section ? Math.max(v, top * 1.05) : v));
     const total = p.reduce((a, b) => a + b, 0) || 1;
     p = p.map((v) => v / total);
   }
@@ -173,7 +176,9 @@ function followUp(question: string, state: SlotState, last: Plan, asOf: string):
   if (corrected && words - corrected.split(" ").length <= 5 && CORRECTION.test(t) && last.intent !== "action" && last.intent !== "clarify") return { ...last, subject: { ref: "named", name: corrected } };
   // « Depuis quand ? » right after one patient's read: the same read again, whose answer holds it. A word naming another part of the record is a question of its own.
   if (last.intent === "patient" && inView.patient && !corrected && continuesThePatient(question) && /\?|\b(?:quand|combien|quel\w*|comment|depuis|lequel|laquelle|quoi)\b/u.test(t)
-    && !/^(?:oui|non|merci|d'accord|ok|bien|parfait)\b/u.test(t) && !RECORD_PART.test(t) && !SECTION_CUES.some(([, cue]) => cue.test(t))) return { ...last };
+    && !/^(?:oui|non|merci|d'accord|ok|bien|parfait)\b/u.test(t) && !RECORD_PART.test(t) && !SECTION_CUES.some(([, cue]) => cue.test(t))
+    // A period or a word of another domain (« et les annulations de lundi ? ») starts a question of its own.
+    && !findPeriods(question, asOf).length && !DOMAIN_CUES.some(([, cue]) => cue.test(t))) return { ...last };
   if (words > 9 || last.intent === "action" || last.intent === "clarify") return null;
   // A connector opens a follow-up; so does a short phrase that names no domain of its own.
   if (!CONNECTOR.test(t) && (words > 6 || OWN_QUESTION.test(t) || /^(?:combien|quel|quels|quelle|quelles|qui|liste|montre|donne|affiche)\b/u.test(t))) return null;
@@ -209,5 +214,7 @@ export async function routePlan(question: string, state: SlotState & { readonly 
   const route = await classify(question, embed, { patient: state.pagePatient || state.focusPatient, lastWasPatient: state.lastPlan?.intent === "patient", vocabulary: state.vocabulary });
   if (!route) return null;
   const { plan, unread } = planFor(route.label, question, state, asOf);
-  return { plan, sure: route.p >= CONFIDENT && !unread.length && route.label !== "unclear", label: route.label, alt: route.alt, p: route.p, unread: unread.length || route.p >= CONFIDENT ? unread : unreadOf(question, asOf, state.vocabulary) };
+  // A list whose every condition was read from the words (« combien ont une allergie connue ? ») needs no second opinion.
+  const read = plan.intent === "patients" && plan.subject.ref === "none" && !!plan.filters?.length && !unread.length && route.label !== "unclear" && route.label !== "book";
+  return { plan, sure: read || route.p >= CONFIDENT && !unread.length && route.label !== "unclear", label: route.label, alt: route.alt, p: route.p, unread: unread.length || route.p >= CONFIDENT ? unread : unreadOf(question, asOf, state.vocabulary) };
 }

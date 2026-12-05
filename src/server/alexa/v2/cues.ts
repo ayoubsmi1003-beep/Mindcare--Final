@@ -2,8 +2,11 @@ import { asksForAChange } from "@/shared/alexa/request-contract";
 import type { Plan } from "@/shared/alexa/v2/plan";
 import { fold, phoneIn, phoneLookupPlan } from "./slots";
 
-const NEXT_VISIT = /\bprochaine? (?:rendez[- ]?vous|rdv)\b|\b(?:re)?(?:vient|viendra|passe|passera)\b.*\bquand\b|\bquand\b.*\b(?:re)?(?:vient|viendra|passe|passera)\b|\brendez[- ]?vous (?:a venir|prevus?)\b/u;
-const PRONOUN = /\b(?:son|sa|elle|il|lui|cette patiente|ce patient)\b/u;
+// « Que se passe-t-il quand… » is no visit: only « vient / viendra » ask when someone comes.
+const NEXT_VISIT = /\bprochaine? (?:rendez[- ]?vous|rdv)\b|\b(?:re)?(?:vient|viendra)\b.*\bquand\b|\bquand\b.*\b(?:re)?(?:vient|viendra)\b|\brendez[- ]?vous (?:a venir|prevus?)\b/u;
+const BY_NAME = /\b(?:s'appell?e(?:nt)?|au nom de|dont le nom est)\s+([a-z][a-z'-]+)/u;
+const NOTE_SEARCH = /\b(?:il est question|est-il question|question|parle\w*|mentionne\w*|evoque\w*|il s'agit)\s+(?:de |d'|du |des )(?:la |le |l'|les )?([a-z][a-z' -]{2,40}?)(?=\s*(?:\?|$|,|\.|\bdans\b))/u;
+const PRONOUN =/\b(?:son|sa|elle|il|lui|cette patiente|ce patient)\b/u;
 
 /**
  * Questions whose words settle the read, whatever the router or the model hesitated about: a written phone number, and
@@ -14,6 +17,15 @@ export function cuedPlan(question: string, routed: Plan | undefined, screen: { r
   const named = routed?.subject.ref === "named" ? routed.subject : null;
   if (!named && phoneIn(question)) return phoneLookupPlan({ intent: "patients", subject: { ref: "none" } }, question);
   const said = fold(question);
+  // « Qui s'appelle Benali ? »: a search of the patients by that name, whatever screen the router thought of.
+  // « Dans ses notes, est-il question de sommeil ? »: a search inside that patient's notes, quoted as written.
+  const searched = NOTE_SEARCH.exec(said);
+  if (searched && /\bnotes?\b|\bconsultations?\b|\bseances?\b|\bdossier\b/u.test(said)) {
+    const subject: Plan["subject"] = named ?? (PRONOUN.test(said) || /\bses\b/u.test(said) ? { ref: screen.pagePatient ? "page" : "focus" } : { ref: screen.pagePatient ? "page" : "none" });
+    return { intent: "patient", subject, section: "notes", query: searched[1]!.trim() };
+  }
+  const byName = BY_NAME.exec(said);
+  if (byName) return { intent: "patients", subject: { ref: "none" }, output: /\bcombien\b|\bnombre\b/u.test(said) ? "count" : "list", query: byName[1]! };
   if (!NEXT_VISIT.test(said)) return null;
   const subject: Plan["subject"] = named ?? (PRONOUN.test(said) ? { ref: screen.pagePatient ? "page" : "focus" } : { ref: "none" });
   return { intent: "agenda", subject, output: "detail" };
