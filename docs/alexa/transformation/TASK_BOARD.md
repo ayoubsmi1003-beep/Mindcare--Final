@@ -42,30 +42,30 @@ Specs: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | C3 | done: τ 0.90, μ 0.08, 0 wrong on 1 854 + 300 | ◆ Calibrate thresholds on the written-name suite | C2 | src/server/alexa/name-thresholds.json | 7526020f |
 | C4 | waiting: owner | Medication lexicon, mention parser, five operations | A0 | — | — |
 | C5 | waiting | Confusion-pair suite and ask policy | C4 | — | — |
-| D1 | doing: referents done (D1a); acts and slot table open | Dialogue acts, referents, slot operations | B1, B2 | this session | 28ff7fd0 |
+| D1 | doing: referents, « non l'autre », name for « de quel patient ? », page follow-ups done; full act table open | Dialogue acts, referents, slot operations | B1, B2 | WORK_STATE | e932031f |
 | D2 | doing: referent invariants only | State model and property tests | D1 | this session | 28ff7fd0 |
-| D3 | doing: short commands done (D3a); one-slot repair open | One-slot repair and short commands | D1 | this session | 8fd6709a |
+| D3 | doing: short commands incl. stop / reset done; one-slot repair open | One-slot repair and short commands | D1 | engine tests | 2758fe0a |
 | D4 | done | Clause split and multi-intent | B2 | this session | 5140cd4d |
-| D5 | waiting | Recalibrate router; capability cards; arbiter on disagreement | B2 | — | — |
+| D5 | doing: coverage arbiter in (sure 70 % → 82 % precise on gold dev); model arbiter open | Recalibrate router; capability cards; arbiter on disagreement | B2 | routeur.calib.ts | 49ff3dad |
 | E1 | done | ◆ Chunk lengths and retrieval baseline | A3 | this session | see log |
 | E2 | doing: query terms done (51a44190); windows, window page, tables open | Query normaliser, evidence windows, window page, tables | E1 | — | — |
-| E3 | doing: head arm measured, not adopted; window arms open | ◆ mmarco four-arm experiment | E2 | — | — |
-| E4 | waiting | Book follow-ups and insufficient evidence | E2, D1 | — | — |
+| E3 | done: head arm re-measured, hurts on all three sets; window arms not built | ◆ mmarco four-arm experiment | E2 | WORK_STATE | 9c2b58c6 |
+| E4 | doing: « sur quelle page ? » from memory done; insufficient-evidence open | Book follow-ups and insufficient evidence | E2, D1 | engine tests | 3f0100a6 |
 | E5 | waiting | Enable mmarco (only if E3 says go) | E3 go | — | — |
 | F1 | waiting | ◆ Synthetic speech suites; beam; noise suppression | G1 | — | — |
 | F2 | waiting | ◆ Does word probability predict errors? | F1 | — | — |
 | F3 | waiting | ◆ Hotword three-arm experiment | F1, C2 | — | — |
 | F4 | waiting | ◆ Encode once, decode with several prompts; N-best | F1 | — | — |
 | F5 | waiting | Two-pass transcription with SpeechEvidence | F2, F3, F4, C2, C4 | — | — |
-| G1 | waiting | Piper adapter behind VOICE_TTS | A0 | — | — |
-| G2 | waiting | Speech normaliser, prosody, 100-sentence benchmark, notices | G1 | — | — |
+| G1 | doing: adapter passes (siwis-medium 0 unmapped / 100, RTF 0.18); not wired into the worker | Piper adapter behind VOICE_TTS | A0 | piper-essai.py | 6fdf79c1 |
+| G2 | doing: speech normaliser in the voice-out route; prosody and listening open | Speech normaliser, prosody, 100-sentence benchmark, notices | G1 | voice-texte-oral tests | 40f4b798 |
 | G3 | waiting | State machine audit and per-stage voice trace | H6 | — | — |
 | G4 | waiting | Barge-in, device recovery, wake false accept/reject | G3 | — | — |
 | G5 | waiting | Endpointing measurement | F1 | — | — |
 | G6 | waiting | Piper default; remove Kokoro from the package | G2 go | — | — |
 | G7 | waiting | Remove the retired live-voice path | G3 | — | — |
-| I1 | done: HC-1 written blind (110 turns), sealed by the leak guard; first run pending | HC-1 hold-out, sealed | B2 | tests/eval/alexa-v2-holdout | 97c37847 |
-| I2 | doing: doctor set by hand d1 90/28/80 … d7 173/18/9, d8 180/13/7 | Workflow scripts and component suites in the harness | B2, D2 | verdicts-d8-docteur.json | 9b938baa |
+| I1 | done: HC-1 written blind; hc1-a 66/13/31 (blind), hc1-b 74/12/24 (seen) | HC-1 hold-out, sealed | B2 | verdicts-hc1-*.json | 97c37847 |
+| I2 | doing: doctor set by hand … d9 183/11/6, d10 182/12/6 | Workflow scripts and component suites in the harness | B2, D2 | verdicts-d9-docteur.json | 9c2b58c6 |
 | I3 | doing: t1-full 45.3 %; t3-full 54.4 % (186/342); t4-guards merged 56.1 % (partial rerun); S1/S2 not met | Full dev rerun and taxonomy after each phase | end of each phase | this session | 45349919 |
 | J1 | waiting | Gate run | all | — | — |
 | J2 | waiting: owner | Optional owner listening session | G2 | — | — |
