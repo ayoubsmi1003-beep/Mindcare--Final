@@ -123,6 +123,25 @@ describe("no benchmark question in the code or the tests", () => {
     "tests/unit/jarvis-routage-multilingue.test.ts hc1-027",
     "tests/unit/resume-chronologie.test.ts hc1-068",
   ]);
+  // HC-2 (2026-12-05 night), same rule: everyday phrasings older code already held are recorded, new copies fail.
+  const HOLDOUT2_BEFORE = new Set<string>([
+    "src/server/alexa/conversation-frame.ts hc2-030",
+    "src/server/alexa/v2/planner.ts hc2-018",
+    "src/shared/alexa/intent-catalogue.ts hc2-018",
+    "src/shared/alexa/request-plan.ts hc2-061",
+    "tests/unit/alexa-conversation-frame.test.ts hc2-030",
+    "tests/unit/alexa-patient-names.test.ts hc2-018",
+    "tests/unit/alexa-v2-consultation-quantities.test.ts hc2-061",
+    "tests/unit/alexa-v2-natural-questions.test.ts hc2-061",
+    "tests/unit/alexa-v2-slots.test.ts hc2-018",
+  ]);
+  it("finds no question of the blind hold-out HC-2, word for word", () => {
+    const held = (JSON.parse(readFileSync(join(process.cwd(), "tests", "eval", "alexa-v2-holdout-2", "questions.json"), "utf8")) as { id: string; say: string }[])
+      .map((q) => ({ id: q.id, said: fold(q.say) })).filter((q) => q.said.split(" ").length >= 3);
+    const found = ["src", join("tests", "unit"), join("tests", "integration")].flatMap((dir) => files(join(process.cwd(), dir)))
+      .flatMap((path) => { const text = ` ${fold(readFileSync(path, "utf8"))} `; return held.filter((q) => text.includes(` ${q.said} `)).map((q) => `${relative(process.cwd(), path).replace(/\\/gu, "/")} ${q.id}`); });
+    expect(found.filter((f) => !HOLDOUT2_BEFORE.has(f))).toEqual([]);
+  });
   it("finds no question of the blind hold-out HC-1, word for word (its authors never saw the code)", () => {
     const held = (JSON.parse(readFileSync(join(process.cwd(), "tests", "eval", "alexa-v2-holdout", "questions.json"), "utf8")) as { id: string; say: string }[])
       .map((q) => ({ id: q.id, said: fold(q.say) })).filter((q) => q.said.split(" ").length >= 3);
