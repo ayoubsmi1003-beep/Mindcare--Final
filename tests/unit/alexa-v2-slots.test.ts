@@ -206,3 +206,10 @@ describe("alexa v2 a doctor's shorthand and titles", () => {
     expect(plan("patient_history", "combien de consultations le mois passé", { ...none, pagePatient: true }).plan).not.toMatchObject({ intent: "patients" });
   });
 });
+
+describe("alexa v2 an absence is an appointment state", () => {
+  it("reads absents as missed appointments, and « pas venus depuis » as the time since the last visit", () => {
+    expect(plan("patients", "les absents de la semaine passée").plan).toMatchObject({ intent: "agenda", status: ["no_show"] });
+    expect(plan("patients", "les patients pas venus depuis 3 mois").plan).toMatchObject({ intent: "patients", filters: [{ field: "no_completed_months", value: 3 }] });
+  });
+});
