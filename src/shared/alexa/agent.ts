@@ -14,10 +14,19 @@ export const timelineQuerySchema=z.object({patientId:z.uuid(),count:z.number().i
 export const timelineCursorSchema=z.object({beforeAt:z.iso.datetime({offset:true}),beforeId:z.uuid()}).strict();
 
 export const conditionSchema = z.object({
-  field: z.enum(["phone", "identity_card", "birth_date", "sex", "age", "completed_consultations", "outstanding_balance", "no_completed_days", "no_completed_months", "administrative_incomplete", "diagnosis", "medication"]),
-  op: z.enum(["missing", "present", "eq", "gte", "gt", "lt", "lte"]), value: z.union([z.number().int().min(0).max(1000000), z.boolean(), z.enum(['M','F']), z.string().min(2).max(80), z.null()]),
+  field: z.enum(["phone", "identity_card", "birth_date", "sex", "age", "completed_consultations", "outstanding_balance", "no_completed_days", "no_completed_months", "administrative_incomplete", "diagnosis", "medication", "address", "marital_status", "emergency_contact", "allergy"]),
+  op: z.enum(["missing", "present", "eq", "gte", "gt", "lt", "lte", "contains"]), value: z.union([z.number().int().min(0).max(1000000), z.boolean(), z.enum(['M','F']), z.string().min(2).max(80), z.null()]),
 }).strict().superRefine((c, ctx) => {
-  const valid = ["diagnosis", "medication"].includes(c.field) ? c.op === "eq" && typeof c.value === "string" && c.value.length >= 2 && c.value.length <= 80
+  // Migration 243: address, marital status, emergency contact, allergy, and « no active treatment » (medication missing).
+  const isText = typeof c.value === "string" && c.value.length >= 2 && c.value.length <= 80;
+  const absence = (c.op === "missing" || c.op === "present") && c.value === null;
+  const valid = c.field === "medication" ? (c.op === "eq" && isText) || (c.op === "missing" && c.value === null)
+    : c.field === "diagnosis" ? c.op === "eq" && isText
+    : c.field === "address" ? absence || (c.op === "contains" && isText)
+    : c.field === "marital_status" ? absence || (c.op === "eq" && typeof c.value === "string" && ["celibataire", "en_couple", "marie", "divorce", "veuf"].includes(c.value))
+    : c.field === "emergency_contact" ? absence
+    : c.field === "allergy" ? (c.op === "present" && c.value === null) || (c.op === "eq" && isText)
+    : c.op === "contains" ? false
     : typeof c.value === "string" && c.value !== "M" && c.value !== "F" ? false
     : ["phone", "identity_card", "birth_date", "sex"].includes(c.field) ? ((c.op === "missing" || c.op === "present") && c.value === null) || (c.field==='sex'&&c.op==='eq'&&(c.value==='M'||c.value==='F'))
     : c.field === "administrative_incomplete" ? c.op === "eq" && c.value === true

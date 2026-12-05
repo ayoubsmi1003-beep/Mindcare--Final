@@ -23,6 +23,7 @@ export interface Linked { readonly labels: readonly string[]; /** The plan field
 
 const clip = (text: string) => text.trim().slice(0, 80);
 
+// Migration 243 fields are not here: only the deterministic reader writes them, never the model.
 const ADMINISTRATIVE = new Set(["phone", "identity_card", "birth_date", "sex", "administrative_incomplete"]);
 /**
  * A condition the model wrote is kept only when the question can carry it: an administrative gap or a sex needs no special word (« oublié de mettre homme ou femme »);
@@ -53,6 +54,11 @@ export function describeCondition(c: Condition): string {
   if (c.field === "administrative_incomplete") return "dossier administratif incomplet";
   if (c.field === "age" && typeof v === "number") return `âge ${c.op === "gt" ? "supérieur à" : c.op === "lt" ? "inférieur à" : c.op === "gte" ? "d'au moins" : c.op === "lte" ? "d'au plus" : "de"} ${v} ans`;
   if (c.field === "outstanding_balance") return "solde impayé";
+  if (c.field === "address") return c.op === "contains" ? `adresse contenant « ${String(v)} »` : c.op === "missing" ? "sans adresse" : "avec adresse";
+  if (c.field === "marital_status") return c.op === "eq" ? `situation familiale : ${({ celibataire: "célibataire", en_couple: "en couple", marie: "marié(e)", divorce: "divorcé(e)", veuf: "veuf ou veuve" } as Record<string, string>)[String(v)] ?? String(v)}` : c.op === "missing" ? "situation familiale non renseignée" : "situation familiale renseignée";
+  if (c.field === "emergency_contact") return c.op === "missing" ? "sans contact d'urgence" : "avec contact d'urgence";
+  if (c.field === "allergy") return c.op === "eq" ? `allergie à « ${String(v)} »` : "allergie connue";
+  if (c.field === "medication" && c.op === "missing") return "sans traitement actif";
   if (c.field === "completed_consultations" && typeof v === "number") return `${c.op === "eq" ? "exactement" : c.op === "gt" ? "plus de" : c.op === "gte" ? "au moins" : c.op === "lt" ? "moins de" : "au plus"} ${v} consultation${v > 1 ? "s" : ""}`;
   if ((c.field === "no_completed_months" || c.field === "no_completed_days") && typeof v === "number") return `pas vus depuis ${v} ${c.field === "no_completed_months" ? "mois" : "jours"}`;
   return String(v ?? c.field);

@@ -6,7 +6,7 @@ import { fold } from "./slots";
  * What the audited reads can and cannot do (supabase/migrations 124, 160, 179, 210). A request that needs something missing is said so,
  * with what is possible, instead of being answered by the nearest read. New abilities are new rows here and in the gate.
  */
-export const PATIENT_FILTERS = "le sexe, l'âge, le téléphone, la carte d'identité, la date de naissance, le solde impayé, le nombre de consultations, la dernière consultation et les dossiers incomplets";
+export const PATIENT_FILTERS = "le sexe, l'âge, le téléphone, la carte d'identité, la date de naissance, l'adresse, la situation familiale, le contact d'urgence, les allergies, le diagnostic, le médicament, le solde impayé, le nombre de consultations, la dernière consultation et les dossiers incomplets";
 
 export interface Unsupported { readonly attribute: string; readonly alternative: string }
 
@@ -28,10 +28,19 @@ const MISSING: readonly { readonly attribute: string; readonly test: (t: string,
 /** Reads about the practice or a list: the ones where an attribute that no gate filters on would silently be ignored. */
 const LISTING = new Set<Plan["intent"]>(["patients", "consultations", "agenda", "documents", "finance"]);
 
+/** Migration 243: a patient list holds these once the words were read into its conditions; words not read stay a gap. */
+const has = (plan: Plan, field: string, op?: string) => [...(plan.filters ?? []), ...(plan.anyOf ?? []).flat()].some((c) => c.field === field && (!op || c.op === op));
+const PATIENT_LIST_HOLDS: Readonly<Record<string, (plan: Plan) => boolean>> = {
+  "les allergies": (p) => has(p, "allergy"), "le contact d'urgence": (p) => has(p, "emergency_contact"),
+  "l'absence de traitement": (p) => has(p, "medication", "missing"), "l'ordre par âge": (p) => p.sort === "age_asc" || p.sort === "age_desc",
+  "la situation familiale": (p) => has(p, "marital_status"), "la ville ou l'adresse": (p) => has(p, "address"),
+  // Filtered through entity linking (entities.ts).
+  "le diagnostic": () => true, "le traitement": () => true,
+};
+
 export function unsupportedFor(plan: Plan, question: string): Unsupported | null {
   if (!LISTING.has(plan.intent) || plan.subject.ref === "named" || plan.subject.ref === "focus" || plan.subject.ref === "page") return null;
   const t = fold(question);
-  // A patient list is filtered by diagnosis or treatment through entity linking (entities.ts), so those two are gaps only for the other lists.
-  const gap = MISSING.find((m) => !(plan.intent === "patients" && (m.attribute === "le diagnostic" || m.attribute === "le traitement")) && m.test(t, question));
+  const gap = MISSING.find((m) => !(plan.intent === "patients" && PATIENT_LIST_HOLDS[m.attribute]?.(plan)) && m.test(t, question));
   return gap ? { attribute: gap.attribute, alternative: gap.alternative } : null;
 }

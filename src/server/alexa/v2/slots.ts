@@ -262,7 +262,7 @@ function subjectOf(t: string, question: string, label: RouteLabel, state: SlotSt
 
 type Condition = NonNullable<Plan["filters"]>[number];
 const missing = (field: Condition["field"]): Condition => ({ field, op: "missing", value: null });
-function patientFilters(t: string): { filters: Condition[]; rest: string; sort?: "outstanding_desc"; population?: "archived" | "all" } {
+function patientFilters(t: string): { filters: Condition[]; rest: string; sort?: "outstanding_desc" | "age_asc" | "age_desc"; population?: "archived" | "all" } {
   let rest = digits(t);
   const filters: Condition[] = [];
   const take = (pattern: RegExp, make: (m: RegExpExecArray) => void) => {
@@ -285,7 +285,22 @@ function patientFilters(t: string): { filters: Condition[]; rest: string; sort?:
   take(new RegExp(`${without}(?:date de naissance|age (?:renseigne|connu))\\b|\\bage inconnu\\b`, "u"), () => filters.push(missing("birth_date")));
   take(new RegExp(`${without}sexe\\b|\\bsexe (?:n'est[- ](?:il |elle )?pas|non|pas|inconnu|manquant)\\w*(?: renseigne\\w*)?`, "u"), () => filters.push(missing("sex")));
   take(/\b(?:fiches?|dossiers?) (?:administrati\w+ )?incomplete?s?\b/u, () => filters.push({ field: "administrative_incomplete", op: "eq", value: true }));
-  let sort: "outstanding_desc" | undefined;
+  // Migration 243. « Allergique à la pénicilline » is an allergy, never a treatment: read before any drug is linked.
+  take(/\ballergiques? (?:a|au|aux) (?:la |l'|le |les )?([a-z][a-z' -]{1,40}?)(?=\s*(?:\?|$|,|\bet\b|\bqui\b))/u, (m) => filters.push({ field: "allergy", op: "eq", value: m[1]!.trim() }));
+  take(/\b(?:une |des )?allergies? (?:connues?|enregistrees?|notees?|renseignees?)\b|\ballergiques?\b|\bont (?:une |des )allergies?\b/u, () => filters.push({ field: "allergy", op: "present", value: null }));
+  take(new RegExp(`${without}(?:contact d'urgence|personne a (?:prevenir|contacter))\\b|\\bil (?:me )?manque (?:un |le )?contact d'urgence\\b`, "u"), () => filters.push(missing("emergency_contact")));
+  take(new RegExp(`${without}adresses?\\b|\\badresse (?:manquante|non renseignee|inconnue)\\b`, "u"), () => filters.push(missing("address")));
+  take(new RegExp(`${without}situation (?:familiale|matrimoniale)\\b`, "u"), () => filters.push(missing("marital_status")));
+  take(/\b(?:habit\w+|demeur\w+|resid\w+) (?:a|au|aux|en|sur) ([a-z][a-z' -]{1,40}?)(?=\s*(?:\?|$|,))/u, (m) => filters.push({ field: "address", op: "contains", value: m[1]!.trim() }));
+  const marital: Record<string, string> = { marie: "marie", mariee: "marie", maries: "marie", mariees: "marie", celibataire: "celibataire", celibataires: "celibataire",
+    divorce: "divorce", divorcee: "divorce", divorces: "divorce", divorcees: "divorce", veuf: "veuf", veuve: "veuf", veufs: "veuf", veuves: "veuf" };
+  // « Marie » is also a first name: not a marital status in a search by name.
+  if (!/\bs'appell|\bnomm|\bau nom de\b|\bdont le nom\b/u.test(rest)) take(/\b(mariee?s?|celibataires?|divorcee?s?|veu(?:f|ve)s?)\b/u, (m) => filters.push({ field: "marital_status", op: "eq", value: marital[m[1]!]! }));
+  take(new RegExp(`(?:${without}|\\bsans (?:aucun )?)(?:traitements?|medicaments?)(?: (?:actifs?|en cours))?\\b`, "u"), () => filters.push(missing("medication")));
+  let sortAge: "age_asc" | "age_desc" | undefined;
+  take(/\b(?:le|la|les) plus (?:jeunes?)\b/u, () => { sortAge = "age_asc"; });
+  take(/\b(?:le|la|les) plus (?:ages?|agees?|vieux|vieilles?)\b/u, () => { sortAge = "age_desc"; });
+  let sort: "outstanding_desc" | "age_asc" | "age_desc" | undefined = sortAge;
   take(/\b(?:nous )?(?:doivent|doit)(?: (?:encore )?de l'argent)?\b|\bimpayes?\b|\bdettes?\b|\bsoldes? (?:impaye|restant|du)\w*\b|\b(?:n'ont|n'a) pas (?:encore )?(?:paye|regle)\b/u, () => {
     filters.push({ field: "outstanding_balance", op: "gt", value: 0 }); sort = "outstanding_desc";
   });

@@ -96,6 +96,21 @@ describe("questions about the practice's people", () => {
       expect(unsupportedFor(plan, q), q).not.toBeNull();
     }
   });
+  it("reads the list conditions of migration 243, and a held condition is no longer refused", () => {
+    const read = (q: string) => planFor("patients", q, nobody, asOf).plan;
+    expect(read("les patients allergiques à l'aspirine").filters).toEqual([{ field: "allergy", op: "eq", value: "aspirine" }]);
+    expect(read("combien ont une allergie connue").filters).toEqual([{ field: "allergy", op: "present", value: null }]);
+    expect(read("les dossiers sans contact d'urgence").filters).toEqual([{ field: "emergency_contact", op: "missing", value: null }]);
+    expect(read("les patients sans adresse").filters).toEqual([{ field: "address", op: "missing", value: null }]);
+    expect(read("combien de patients divorcés").filters).toEqual([{ field: "marital_status", op: "eq", value: "divorce" }]);
+    expect(read("les patients qui habitent à bordj el kiffan").filters).toEqual([{ field: "address", op: "contains", value: "bordj el kiffan" }]);
+    expect(read("ceux sans aucun traitement actif").filters).toEqual([{ field: "medication", op: "missing", value: null }]);
+    expect(read("les patients qui s'appellent marie").filters).toBeUndefined();
+    const oldest = read("le plus âgé des patients");
+    expect(oldest.sort).toBe("age_desc");
+    expect(unsupportedFor(read("les patients allergiques à l'aspirine"), "les patients allergiques à l'aspirine")).toBeNull();
+    expect(unsupportedFor(oldest, "le plus âgé des patients")).toBeNull();
+  });
   it("« combien de fois » about one patient counts their consultations", () => {
     expect(planFor("patient_history", "Il est venu combien de fois cette année ?", onScreen, asOf).plan).toMatchObject({ intent: "consultations", output: "count", subject: { ref: "focus" } });
   });

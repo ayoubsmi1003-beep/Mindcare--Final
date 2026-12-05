@@ -279,6 +279,15 @@ the patient's consultations; « l'an passé »; typed misspellings of practice w
 rendez-vous : … » said. The leak guard now also covers the doctor set (13 short phrasings that older code already held
 are listed once).
 
+## Migration 243 (735db669, 2026-12-05, owner standing OK) — patient-list filters
+Address (missing/present/contains), marital status (missing/present/eq enum), emergency contact (missing/present),
+allergy (present/eq substance, current = latest event `noted`; clinical), medication `missing` (no active treatment;
+clinical), sorts age_asc/age_desc. Applied to `mindcare` and `mindcare_eval_1204`; gate = direct SQL for every filter.
+Security review OK (static). Reservations: equal `recorded_at` events tie-break on a random uuid (same as
+`list_patient_allergies`); `search_path` puts `app` before `pg_catalog` as in 239; the eval data holds impossible ages
+(-195, 454). One gate call takes ~30 s on this database (phone filter too): not investigated. The reader writes these
+conditions from the words (`patientFilters`); the model may not (groundedModelFilters refuses them).
+
 ## Environment (observed 2026-12-03)
 - Dev PC: i3-4150, 2 cores / 4 threads, 7.9 GB, Intel HD 4400, no usable NVIDIA GPU.
 - Doctor PC: i7 5th gen, 16 GB (owner). Core count and headroom **unmeasured**.

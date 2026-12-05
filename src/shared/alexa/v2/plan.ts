@@ -18,7 +18,7 @@ export const planSchema = z.object({
   filters: z.array(conditionSchema).max(8).optional(),
   anyOf: z.array(z.array(conditionSchema).min(1).max(4)).min(2).max(4).optional(),
   metrics: z.array(metricSchema).max(7).optional(),
-  sort: z.enum(["name", "outstanding_desc"]).optional(),
+  sort: z.enum(["name", "outstanding_desc", "age_asc", "age_desc"]).optional(),
   query: z.string().max(160).optional(),
   /** A phone number written in the question; the audited matcher returns cabinet candidates, never one answer. */
   phone: z.string().max(40).optional(),
