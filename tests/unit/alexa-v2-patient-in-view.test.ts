@@ -214,3 +214,13 @@ describe("words that need no second opinion", () => {
     expect(planFor("appointments", "quels rendez-vous ne sont pas payés lundi ?", nobody, asOf).unread).toContain("pas");
   });
 });
+
+describe("two parts of one record in one sentence", () => {
+  it("splits them, but never a list with two conditions", async () => {
+    const { splitClauses } = await import("@/server/alexa/v2/clauses");
+    expect(splitClauses("Ses allergies et son prochain rendez-vous ?")).toEqual(["Ses allergies", "son prochain rendez-vous ?"]);
+    expect(splitClauses("Topo sur nadia kerrouche : dernière visite et traitement.")).toEqual(["Topo sur nadia kerrouche : dernière visite", "traitement."]);
+    expect(splitClauses("Les patients sans téléphone et sans adresse ?")).toEqual(["Les patients sans téléphone et sans adresse ?"]);
+    expect(splitClauses("Le traitement de fond et les effets indésirables de la quétiapine ?")).toHaveLength(1);
+  });
+});
