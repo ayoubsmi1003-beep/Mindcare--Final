@@ -184,3 +184,12 @@ describe("alexa v2 patient conditions read whole", () => {
     expect(filtersOf("les patients de plus de 80 ans")).toEqual([{ field: "age", op: "gt", value: 80 }]);
   });
 });
+
+describe("alexa v2 « sous traitement » (migration 247)", () => {
+  it("reads any active treatment, its absence, and leaves a named drug to the linker", () => {
+    const filtersOf = (q: string) => plan("patients", correctTypos(q)).plan.filters;
+    expect(filtersOf("combien de mes patients sont sous traitement ?")).toEqual([{ field: "medication", op: "present", value: null }]);
+    expect(filtersOf("les patients sans aucun traitement actif")).toEqual([{ field: "medication", op: "missing", value: null }]);
+    expect(filtersOf("les patients sous traitement par lithium") ?? []).not.toContainEqual({ field: "medication", op: "present", value: null });
+  });
+});

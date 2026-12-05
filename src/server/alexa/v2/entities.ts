@@ -61,6 +61,7 @@ export function describeCondition(c: Condition): string {
   if (c.field === "emergency_contact") return c.op === "missing" ? "sans contact d'urgence" : "avec contact d'urgence";
   if (c.field === "allergy") return c.op === "eq" ? `allergie à « ${String(v)} »` : "allergie connue";
   if (c.field === "medication" && c.op === "missing") return "sans traitement actif";
+  if (c.field === "medication" && c.op === "present") return "sous traitement actif";
   if (c.field === "completed_consultations" && typeof v === "number") return `${c.op === "eq" ? "exactement" : c.op === "gt" ? "plus de" : c.op === "gte" ? "au moins" : c.op === "lt" ? "moins de" : "au plus"} ${v} consultation${v > 1 ? "s" : ""}`;
   if ((c.field === "no_completed_months" || c.field === "no_completed_days") && typeof v === "number") return `pas vus depuis ${v} ${c.field === "no_completed_months" ? "mois" : "jours"}`;
   return String(v ?? c.field);

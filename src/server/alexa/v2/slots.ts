@@ -374,6 +374,8 @@ function patientFilters(t: string): { filters: Condition[]; rest: string; sort?:
   // « Marie » is also a first name: not a marital status in a search by name.
   if (!/\bs'appell|\bnomm|\bau nom de\b|\bdont le nom\b/u.test(rest)) take(/\b(mariee?s?|celibataires?|divorcee?s?|veu(?:f|ve)s?)\b/u, (m) => filters.push({ field: "marital_status", op: "eq", value: marital[m[1]!]! }));
   take(new RegExp(`(?:${without}|\\bsans (?:aucun )?)(?:traitements?|medicaments?)(?: (?:actifs?|en cours))?\\b`, "u"), () => filters.push(missing("medication")));
+  // Migration 247. « Sous traitement », « qui ont un traitement en cours »: any active treatment — a named drug is linked instead.
+  take(/\b(?:sous traitement|(?:qui )?(?:ont|a|avec) un traitement(?: actif| en cours)?|traites? actuellement|en cours de traitement)\b(?! (?:par|a base|au|a la|de|d'))/u, () => filters.push({ field: "medication", op: "present", value: null }));
   let sortAge: "age_asc" | "age_desc" | undefined;
   take(/\b(?:le|la|les) plus (?:jeunes?)\b/u, () => { sortAge = "age_asc"; });
   take(/\b(?:le|la|les) plus (?:ages?|agees?|vieux|vieilles?)\b/u, () => { sortAge = "age_desc"; });

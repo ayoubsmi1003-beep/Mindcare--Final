@@ -20,7 +20,8 @@ export const conditionSchema = z.object({
   // Migration 243: address, marital status, emergency contact, allergy, and « no active treatment » (medication missing).
   const isText = typeof c.value === "string" && c.value.length >= 2 && c.value.length <= 80;
   const absence = (c.op === "missing" || c.op === "present") && c.value === null;
-  const valid = c.field === "medication" ? (c.op === "eq" && isText) || (c.op === "missing" && c.value === null)
+  // Migration 247: « sous traitement » = at least one active treatment (medication present).
+  const valid = c.field === "medication" ? (c.op === "eq" && isText) || absence
     : c.field === "diagnosis" ? c.op === "eq" && isText
     : c.field === "address" ? absence || (c.op === "contains" && isText)
     : c.field === "marital_status" ? absence || (c.op === "eq" && typeof c.value === "string" && ["celibataire", "en_couple", "marie", "divorce", "veuf"].includes(c.value))
