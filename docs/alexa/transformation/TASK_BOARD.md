@@ -17,7 +17,7 @@ Specs: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | A3 | doing: acceptance run pending | Harness runs on `mindcare` and records the gate spec | A2 | code committed; see WORK_STATE | 1cde06ac |
 | A4 | done | Gold plan for every scored dev turn | A2 | this session | a59aa7f8 |
 | A5 | waiting | Replay one turn; run substitution experiments | A3, A4 | — | — |
-| H1 | ready | ◆ Measure memory and CPU; audit duplicate ONNX sessions | A0 | — | — |
+| H1 | doing: eval-run profile measured, ONNX audit done (no duplicate); voice profiles and clinic PC open | ◆ Measure memory and CPU; audit duplicate ONNX sessions | A0 | RESOURCE_SCHEDULER §1 | 222aaaba |
 | H2 | waiting | Migration 240: turn jobs, events, gates, claim v-next | A0 | — | — |
 | H3 | waiting | Ordered runner, lease, heartbeat, events, cancel, re-attach | H2 | — | — |
 | H4 | waiting | Client re-attaches and never speaks a cancelled turn | H3 | — | — |
@@ -37,9 +37,9 @@ Specs: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | B3f | done | Settle the « unsigned » definition | B2 | this session | d958ddbf |
 | B4a | done | Say the counted period; explain what was understood | B2 | this session | 640955f9 |
 | B4b | ready | Outcome type, answer verifier, spoken/screen planner | B4a | — | — |
-| C1 | waiting: owner | Audited name lexicon gate | A0 | — | — |
-| C2 | waiting | Multi-key index, identity vs context scores | C1 | — | — |
-| C3 | waiting | ◆ Calibrate thresholds on the written-name suite | C2 | — | — |
+| C1 | done (migration 244, not 241: 243 was applied) | Audited name lexicon gate | A0 | checkpoint OK both DBs; security review OK | fe87e9b1 |
+| C2 | doing: scorer done and wired where the search finds nobody (always confirmed); context tie not wired | Multi-key index, identity vs context scores | C1 | tests/unit/alexa-name-index | 7526020f |
+| C3 | done: τ 0.90, μ 0.08, 0 wrong on 1 854 + 300 | ◆ Calibrate thresholds on the written-name suite | C2 | src/server/alexa/name-thresholds.json | 7526020f |
 | C4 | waiting: owner | Medication lexicon, mention parser, five operations | A0 | — | — |
 | C5 | waiting | Confusion-pair suite and ask policy | C4 | — | — |
 | D1 | doing: referents done (D1a); acts and slot table open | Dialogue acts, referents, slot operations | B1, B2 | this session | 28ff7fd0 |
@@ -64,8 +64,8 @@ Specs: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | G5 | waiting | Endpointing measurement | F1 | — | — |
 | G6 | waiting | Piper default; remove Kokoro from the package | G2 go | — | — |
 | G7 | waiting | Remove the retired live-voice path | G3 | — | — |
-| I1 | waiting | HC-1 hold-out, sealed | B2 | — | — |
-| I2 | doing: doctor set graded by hand: d1 90/28/80, d2 149/19/32; next fixes in, rerun pending | Workflow scripts and component suites in the harness | B2, D2 | this session | 064012b9 |
+| I1 | done: HC-1 written blind (110 turns), sealed by the leak guard; first run pending | HC-1 hold-out, sealed | B2 | tests/eval/alexa-v2-holdout | 97c37847 |
+| I2 | doing: doctor set by hand d1 90/28/80 … d7 173/18/9, d8 180/13/7 | Workflow scripts and component suites in the harness | B2, D2 | verdicts-d8-docteur.json | 9b938baa |
 | I3 | doing: t1-full 45.3 %; t3-full 54.4 % (186/342); t4-guards merged 56.1 % (partial rerun); S1/S2 not met | Full dev rerun and taxonomy after each phase | end of each phase | this session | 45349919 |
 | J1 | waiting | Gate run | all | — | — |
 | J2 | waiting: owner | Optional owner listening session | G2 | — | — |
