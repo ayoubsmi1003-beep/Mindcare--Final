@@ -41,7 +41,7 @@ export function resolvePeriod(phrase: string, asOf: string): Period | null {
   if (/^(?:le )?mois (?:prochain|suivant)$/u.test(t)) return month(year, monthIndex + 1);
   const wholeYear = (y: number): Period => ({ from: iso(`${y}-01-01`), to: iso(`${y + 1}-01-01`) });
   if (/^(?:cette annee|l'annee en cours)$/u.test(t)) return wholeYear(year);
-  if (/^(?:l'an dernier|l'annee (?:derniere|passee|precedente|d'avant))$/u.test(t)) return wholeYear(year - 1);
+  if (/^(?:l'an (?:dernier|passe)|l'annee (?:derniere|passee|precedente|d'avant))$/u.test(t)) return wholeYear(year - 1);
 
   // Open ranges: up to now, from the start. They end tomorrow 00:00 so today is included.
   const upToNow: Period = { from: iso(EARLIEST), to: iso(ajouterJours(today, 1)) };

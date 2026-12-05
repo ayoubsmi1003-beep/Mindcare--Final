@@ -248,6 +248,37 @@ motivated refusal for the absent family, and the new change-request wording coun
 the unread-number guard never. In the rerun scope: 2 wrong-patient flags (pat-tel-aicha-5, x-sertraline-f321-4), 2
 unknown-value flags. cd4fc279 (wording) came after this server.
 
+## Doctor set d1-docteur (2026-12-04, 200 questions, server of 064012b9, DB mindcare_eval_1204, graded by hand)
+The owner's set (`tests/eval/alexa-v2-docteur/`, built by `fabriquer.mjs`): admin, agenda, consultation screen, names,
+groups, books (no book named) and the C270 questions with male roles. Graded strictly by reading each answer beside the
+SQL truth (`scripts/alexa-v2/eval/lire.mjs`, verdicts in `.eval-out/alexa-v2-555/verdicts-d1-docteur.json`):
+**90 good, 28 partly, 80 wrong, 2 not graded** (questions 159 and 199 kept an unfilled `{…}` placeholder: a fabriquer bug).
+By group, good/total: admin 8/18, agenda 7/9, écran 8/24, nom 13/20, groupe 4/11, livre 14/22, c270-patient 10/40,
+c270-contexte 7/25, c270-livre 18/27, variation 1/4.
+Causes found (traces in the result file), in order of danger:
+- on a consultation screen, « il prend quoi », « il a des allergies ? », « son diagnostic » and « sa dose à lui » were
+  answered from the books (5 turns);
+- wrong patient: « revenons à ma patiente » answered about the patient named just before; after a failed correction
+  (« non, je voulais dire X »), « celui-ci » silently read the previous patient;
+- ordinary words taken for a name (« j'avais mis », « tenir décidée », « relevés quelque part », « Brief express »,
+  « neurocognitif frontotemporal »): « aucun patient à ce nom », and the classifier read the sentence with the words as X;
+- conditions dropped in follow-ups: « filles », « sans traitement actif », « sous olanzapine », « pas revus depuis »;
+- allergies, emergency contact and « le plus jeune » asked of a list: « de quel patient parlez-vous ? »;
+- « traitement » read as adverse effects; one visit (« la toute première », « l'avant-dernière ») answered by the latest
+  or by « pour quelle période ? » (« avant » read as a window);
+- book retrieval misses (8) and slow unsure turns (model loaded on first use; 002 took 1 069 s; 007 lost its connection).
+
+## Changes after d1-docteur (2026-12-05, not yet measured on the packaged server)
+Patient in view (`asksAboutThePatient`, `continuesThePatient`); on a consultation screen a pronoun is the patient being
+seen (owner rule, `resolve.ts`); the name of a patient not named in the sentence and not on screen is said first; a name
+must exist in the records (`wordsNotNames`: no close patient and no patient with any of its words; capitals inside the
+sentence are kept); record-part cue words; corrections; follow-ups with an unread condition are read again; group
+questions under a record route become lists; honest refusals for allergies, emergency contact, no treatment and age
+order; one visit by order (`visitAsked`); plan, assessment and observations of one visit; « combien de fois » counts
+the patient's consultations; « l'an passé »; typed misspellings of practice words; « à confirmer » and « prochain
+rendez-vous : … » said. The leak guard now also covers the doctor set (13 short phrasings that older code already held
+are listed once).
+
 ## Environment (observed 2026-12-03)
 - Dev PC: i3-4150, 2 cores / 4 threads, 7.9 GB, Intel HD 4400, no usable NVIDIA GPU.
 - Doctor PC: i7 5th gen, 16 GB (owner). Core count and headroom **unmeasured**.

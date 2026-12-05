@@ -2,7 +2,7 @@ import { asksForAChange } from "@/shared/alexa/request-contract";
 import type { Plan } from "@/shared/alexa/v2/plan";
 import { fold, phoneIn, phoneLookupPlan } from "./slots";
 
-const NEXT_VISIT = /\bprochaine? (?:rendez[- ]?vous|rdv)\b|\brev(?:ient|iendra)\b.*\bquand\b|\bquand\b.*\brev(?:ient|iendra)\b/u;
+const NEXT_VISIT = /\bprochaine? (?:rendez[- ]?vous|rdv)\b|\b(?:re)?(?:vient|viendra|passe|passera)\b.*\bquand\b|\bquand\b.*\b(?:re)?(?:vient|viendra|passe|passera)\b|\brendez[- ]?vous (?:a venir|prevus?)\b/u;
 const PRONOUN = /\b(?:son|sa|elle|il|lui|cette patiente|ce patient)\b/u;
 
 /**

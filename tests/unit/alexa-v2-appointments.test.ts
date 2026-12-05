@@ -16,7 +16,8 @@ async function ask(question: string, dates: readonly string[], period?: { from: 
   } };
   const said = await executePlan({ intent: "agenda", subject: { ref: "none" }, output: "detail" }, { db, asOf: ASOF, signal: new AbortController().signal,
     memory: { listIds: [] }, input: { text: question }, resolved: { ok: true, ...(period ? { period } : {}) } } as unknown as ExecuteContext);
-  return { said, specs, line: said.lines.join(" ") };
+  // The one appointment asked is said in the lead (« Prochain rendez-vous : … »).
+  return { said, specs, line: [said.lead, ...said.lines].join(" ") };
 }
 
 describe("alexa v2 one appointment", () => {
@@ -40,6 +41,8 @@ describe("alexa v2 one appointment", () => {
     expect((await ask("le dernier de la semaine dernière", dates, week)).line).toContain("R1");
   });
   it("gives the next appointment from now", async () => {
-    expect((await ask("le prochain rendez-vous", ["2026-12-02T07:00:00Z", "2026-12-02T10:00:00Z"])).line).toContain("R1");
+    const { said } = await ask("le prochain rendez-vous", ["2026-12-02T07:00:00Z", "2026-12-02T10:00:00Z"]);
+    expect(said.lead).toMatch(/^Prochain rendez-vous : R1,/u);
+    expect(said.lead).not.toContain("R0");
   });
 });

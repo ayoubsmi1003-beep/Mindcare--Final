@@ -189,7 +189,7 @@ const ecranDe = (page) => page.type === "global" ? global
 const roles = (t) => [t.expect.r, ...(t.expect.decoys ?? [])].filter(Boolean);
 /** A C270 case is usable when every role in it exists here, and it asks nothing the owner dropped (signatures, money). */
 const usable = (x) => x.db === "main"
-  && x.turns.every((t) => !/^(note_signed|n_)/.test(t.expect.k) && [...t.say.matchAll(/\{(\w+)\}/g)].every((m) => ROLES[m[1]]) && roles(t).every((r) => ROLES[r]))
+  && x.turns.every((t) => !/^(note_signed|n_)/.test(t.expect.k) && [...t.say.matchAll(/\{(\w+)(?:\.\w+)?\}/g)].every((m) => ROLES[m[1]]) && roles(t).every((r) => ROLES[r]))
   && (x.page.type === "global" || (ROLES[x.page.role] && (x.page.type !== "consultation" || ROLES[x.page.role].c)));
 /** Appends whole C270 cases of one domain until `jusqua` questions of it are in. */
 function c270(domaine, liste, jusqua) {
@@ -199,9 +199,10 @@ function c270(domaine, liste, jusqua) {
     const ecran = ecranDe(x.page);
     let personne = x.page.role;
     q(`c270-${domaine}`, ecran, ...x.turns.map((t) => {
-      const say = t.say.replace(/\{(\w+)\}/g, (_, r) => ROLES[r].nom);
+      // « {R3} » and « {R3.plain} » are the name as written; « {HA.first} » is its first name only.
+      const say = t.say.replace(/\{(\w+)(?:\.(\w+))?\}/g, (_, r, part) => (part === "first" ? ROLES[r].nom.split(" ")[0] : ROLES[r].nom));
       if (t.expect.k === "book") return [say, { facts: t.expect.quoteFacts ?? t.expect.alts?.[0]?.textAll ?? [] }];
-      personne = t.expect.r ?? t.say.match(/\{(\w+)\}/)?.[1] ?? personne;
+      personne = t.expect.r ?? t.say.match(/\{(\w+)(?:\.\w+)?\}/)?.[1] ?? personne;
       if (domaine === "agenda" || /^a_/.test(t.expect.k)) return [say, AGENDA];
       if (t.expect.decoys) return [say, `select jsonb_build_array(${[...new Set(roles(t))].map((r) => `(${DOSSIER(ROLES[r].id)})`).join(",")}) dossiers`];
       return [say, personne ? DOSSIER(ROLES[personne].id) : AGENDA];

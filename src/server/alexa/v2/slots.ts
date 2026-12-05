@@ -1,11 +1,18 @@
 import type { RouteLabel } from "@/i18n/alexa-routes";
 import type { ProfileField } from "../profile-answer";
+import { mentionsBookTopic } from "@/shared/alexa/book-topics";
+import { mentionsMedication } from "@/shared/alexa/medications";
 import { unknownNameRuns } from "@/shared/alexa/patient-question";
+import { CLINICAL_STEMS } from "@/shared/alexa/request-contract";
 import type { Plan } from "@/shared/alexa/v2/plan";
 import { resolvePeriod } from "./period";
 
 /** What the code reads from the words once the classifier has said what kind of question it is. */
-export interface SlotState { readonly listSize: number; readonly pagePatient: boolean; readonly focusPatient: boolean }
+export interface SlotState {
+  readonly listSize: number; readonly pagePatient: boolean; readonly focusPatient: boolean;
+  /** Words the records showed are nobody's name (« j'avais mis », « tenir décidée »): they are read as words. */
+  readonly vocabulary?: ReadonlySet<string> | undefined;
+}
 export interface Slots { readonly plan: Plan; /** Words that may carry a condition nothing read: never answered silently. */ readonly unread: readonly string[] }
 
 export const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[’']/gu, "'").replace(/\s+/gu, " ").trim();
@@ -82,16 +89,16 @@ export type NoteArea = "subjective" | "objective" | "assessment" | "plan" | "ame
 const NOTE_AREAS: readonly (readonly [NoteArea, RegExp])[] = [
   ["subjective", /\bsubjecti(?:f|fs|ve|ves)\b/u],
   ["plan", /\bconduite a tenir\b|\bce que j'avais prevu\b|\bplan (?:de (?:la |sa )?)?(?:consultation|seance|note)\b/u],
-  // The word « plan » said right before the note or visit it belongs to.
-  ["plan", /\bplant? (?:de |d')?(?:la |sa |cette |ma )?(?:derniere |precedente )?(?:consultations?|seances?|notes?)\b/u],
+  // The word « plan » said right before the note or visit it belongs to, or with « la dernière fois ».
+  ["plan", /\bplant? (?:de |d')?(?:la |sa |cette |ma )?(?:derniere |precedente )?(?:consultations?|seances?|notes?|fois)\b|\b(?:le|son|mon|du|au) plan\b.{0,30}\b(?:(?:derniere|precedente) (?:fois|seance|consultation|visite)|(?:seance|consultation|visite) (?:precedente|derniere))\b/u],
   ["amendment", /\bamendements?\b|\baddendums?\b|\bcorrections? de (?:la )?note\b/u],
-  ["objective", /\bobjecti(?:f|fs|ve|ves)\b/u],
+  ["objective", /\bobjecti(?:f|fs|ve|ves)\b|\bobservations? cliniques?\b|\bexamen clinique\b/u],
   ["assessment", /\bevaluation\b|\bassessment\b|\bconclusion\b/u],
 ];
 
 /** Which part of a note the question points at. `undefined` reads the whole note, page by page. */
 export function noteAreaIn(question: string): NoteArea | undefined {
-  const t = fold(question), noteWord = /\bnotes?\b|\bconsultations?\b/u.test(t);
+  const t = fold(question), noteWord = /\bnotes?\b|\bconsultations?\b|\bseances?\b|\bentretiens?\b|\bvisites?\b|\b(?:derniere|precedente) fois\b|\bj'ai (?:ecrit|note|mis)\b|\bavais-je (?:ecrit|note|mis|releve\w*)\b/u.test(t);
   for (const [area, test] of NOTE_AREAS) {
     if (!test.test(t)) continue;
     // « Quel est son objectif thérapeutique ? » is a goal, not the objective field.
@@ -110,7 +117,8 @@ export function notesSection(plan: Plan, question: string): Plan {
   if (plan.section !== undefined && plan.section !== "summary" && plan.section !== "history" && plan.section !== "current") return plan;
   const area = noteAreaIn(question);
   if (!area) return plan;
-  const strong = area === "subjective" || area === "plan" || area === "amendment";
+  // A named part of the note (the noteAreaIn words already ask for a written note) is read from the notes.
+  const strong = area === "subjective" || area === "plan" || area === "amendment" || area === "assessment" || area === "objective";
   const verbatim = /\bnotes?\b|\bmot pour mot\b|\btextuellement\b|\btexte integral\b|\bverbatim\b/u.test(fold(question));
   return strong || verbatim ? { ...plan, section: "notes" } : plan;
 }
@@ -173,8 +181,11 @@ const COMPARES = /\b(?:rapport|compar\w*|contre|versus|vs|qu'en|que)\b|\bou (?:e
 const WHEN_WORD = "(?:\\||\\d+|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|semaines?|mois|jours?|annee)";
 /** A limit word next to a time word (or to a window already read, « | ») that no reading took. */
 const PARTLY_READ = new RegExp(`\\b(?:depuis|entre|jusqu'?a?u?|d'ici|a partir d[eu']?|sauf|hors|fin|debut|mi|avant|apres|semaine du|premiere? semaine de|derniere semaine de)[ -](?:(?:le |la |l'|les |de |d')?)${WHEN_WORD}|\\| en (?:huit|quinze)\\b|\\bdans \\d+ (?:jours?|semaines?|mois)`, "u");
-/** A time word left over means a period was said that nothing read. */
-const TIME_LEFT = /\b(?:avant|entre|jusqu\w*|week[- ]?end|trimestre|semestre|quinzaine|fin|debut|matinee|vacances|ramadan|aid)\b/u;
+/**
+ * A time word left over means a period was said that nothing read. « Avant que je commence », « l'avant-dernière » and
+ * « avant sa dernière visite » are not a window: the last two name one visit (visitAsked).
+ */
+const TIME_LEFT = /\bavant\b(?![- ](?:derni|que\b|qu'|de\b|d'|(?:sa|son|la|le) (?:derni|precedent)))|\b(?:entre|jusqu\w*|week[- ]?end|trimestre|semestre|quinzaine|fin|debut|matinee|vacances|ramadan|aid)\b/u;
 
 const ORDINALS = ["premier", "deuxieme", "troisieme", "quatrieme", "cinquieme", "sixieme", "septieme", "huitieme", "neuvieme", "dixieme"];
 function ordinalOf(t: string): number | null {
@@ -191,16 +202,38 @@ function ordinalOf(t: string): number | null {
 const NOT_NAMES = /^(?:alexa|bonjour|salut|merci|monsieur|madame|mademoiselle|mme|mlle|mr|dr|docteur|patient|patiente|dossier|tel|tél|num|numero|numéro|portable|veuillez|jusqu'\p{L}+)$/iu;
 /** The capital that opens a sentence on a participle or a noun (« Délivrés », « Prescription ») is the sentence's own, not a surname. */
 const OPENING_WORD = /(?:é|ée|és|ées|ions?)$/iu;
-export function nameIn(question: string): string | undefined {
+/** The words that bring in a person: « le dossier de X », « sur X », « pour X ». */
+const BEFORE_A_PERSON = /^(?:de|du|d|pour|chez|sur|a|avec|par|appelle|mme|mr|m|monsieur|madame)$/u;
+export function nameIn(question: string, vocabulary?: ReadonlySet<string>): string | undefined {
   const first = question.trim().split(/[\s,;:?!.]+/u)[0];
   const runs = unknownNameRuns(question)
-    .map((run) => ({ ...run, words: run.words.filter((w) => !NOT_NAMES.test(w) && !(w === first && OPENING_WORD.test(w))) }))
+    .map((run) => ({ ...run, words: run.words.filter((w) => !NOT_NAMES.test(w) && !(w === first && OPENING_WORD.test(w)) && !vocabulary?.has(fold(w))) }))
     .filter((run) => run.words.length && (run.words.length >= 2 || run.upper));
   // A lone capital that opens a longer sentence (« Jeudi… », « Renouvellements… ») is the sentence's own capital, not a surname; a real surname is linked by the data (entities.ts).
   const lone = runs.length === 1 && runs[0]!.words.length === 1 && runs[0]!.words[0] === first && question.trim().split(/\s+/u).length >= 3;
   if (lone) return undefined;
-  // The fullest name in the sentence, not whatever capital comes first.
-  return [...runs].sort((a, b) => b.words.length - a.words.length)[0]?.words.join(" ");
+  // The fullest name in the sentence, and among equals the one a person-word or a capital inside the sentence brings in (« Brief express sur … »: the opening capital proves nothing).
+  const inner = (run: (typeof runs)[number]) => run.upper && run.words.some((w, i) => /^\p{Lu}/u.test(w) && !(i === 0 && w === first));
+  const rank = (run: (typeof runs)[number]) => run.words.length * 2 + (BEFORE_A_PERSON.test(run.before) || inner(run) ? 1 : 0);
+  return [...runs].sort((a, b) => rank(b) - rank(a))[0]?.words.join(" ");
+}
+
+/**
+ * Words that point at one person already in view (the patient on screen, or the one just discussed), never at a book's patient:
+ * « il prend », « à lui », « ma patiente », « son traitement ». A possessive next to a drug or a disorder (« sa demi-vie ») is the book's.
+ */
+const AT_THE_PERSON = /\b(?:il|elle) (?:prend|prenait|est sous|etait sous)\b|\b(?:a|chez|pour) (?:lui|elle)\b|\b(?:mon|ma) patiente?\b|\b(?:ce|cette) (?:patiente?|monsieur|dame)\b/u;
+const HIS_RECORD = /\b(?:il|elle) (?:a|avait|est|etait|habite|vient|consulte|tolere|supporte)\b|\b(?:son|sa|ses) (?:traitements?|doses?|posologies?|diagnostics?|allergies?|ordonnances?|medicaments?|poids|tension|dossier|observance|suivi|antidepresseur|anxiolytique|antipsychotique|neuroleptique|bilans?|notes?|consultations?|seances?|rendez-vous|rdv|prise en charge)\b/u;
+export function asksAboutThePatient(question: string): boolean {
+  const t = fold(question);
+  return AT_THE_PERSON.test(t) || HIS_RECORD.test(t) && !mentionsMedication(t) && !mentionsBookTopic(question) && !CLINICAL_STEMS.test(t);
+}
+
+/** A short question right after a read of one patient, naming no drug and no disorder (« Et la posologie ? »), goes on about that patient. */
+export function continuesThePatient(question: string): boolean {
+  const t = fold(question);
+  return t.split(" ").filter((w) => /[a-z0-9]/u.test(w)).length <= 5 && !mentionsMedication(t) && !mentionsBookTopic(question) && !CLINICAL_STEMS.test(t)
+    && !/\b(?:livres?|references?|sources?|criteres?|definition|en general|habituellement|recommand\w*)\b/u.test(t);
 }
 
 /** The kind of document the words name, and no other: « certificats » or « documents » alone name none. */
@@ -214,13 +247,15 @@ function subjectOf(t: string, question: string, label: RouteLabel, state: SlotSt
   if (ordinal !== null) return { ref: "listItem", ordinal };
   if (/\bparmi (?:eux|elles|ceux|celles|ces)\b|\bd'entre (?:eux|elles)\b|\bceux[- ]la\b|\bde (?:cette|la) liste\b|\bde ces (?:patient\w*|personnes?|filles?|garcons?|hommes?|femmes?|dames?)\b/u.test(t)) return { ref: "list" };
   if (!TAKES_SUBJECT.has(label)) return { ref: "none" };
-  const name = nameIn(question);
+  const name = nameIn(question, state.vocabulary);
   if (name) return { ref: "named", name };
   // On a patient's screen, one past or next event with no name is theirs, not the practice's.
   if (state.pagePatient && /\b(?:derniere?|precedente?|prochaine?|premiere?) (?:consultation|seance|visite|rendez[- ]vous|rdv)\b/u.test(t) && !/\b(?:patient(?:e)?s|cabinet|journee|aujourd'hui)\b/u.test(t)) return { ref: "page" };
   if (/\bce(?:tte)? (?:patiente?|dossier|monsieur|dame|personne|fiche)\b/u.test(t)) return { ref: "page" };
-  // « y a-t-il », « est-il prévu » speak of nobody.
-  const spoken = t.replace(/\bil y a\b|\by(?: en)? a[- ]t[- ]il\b|\best[- ]ce\b|\bs'il (?:te|vous) plait\b|\b(?:reste|faut)[- ]t?[- ]?il\b/gu, " ");
+  // « Revenons à ma patiente », « retour à lui »: the patient on screen.
+  if (state.pagePatient && /\b(?:mon|ma) patiente?\b|\b(?:revenons|retour|revenir) a (?:lui|elle|mon|ma)\b/u.test(t)) return { ref: "page" };
+  // « y a-t-il », « est-il prévu », « il me manque » speak of nobody.
+  const spoken = t.replace(/\bil y a\b|\by(?: en)? a[- ]t[- ]il\b|\best[- ]ce\b|\bs'il (?:te|vous) plait\b|\b(?:reste|faut)[- ]t?[- ]?il\b|\bil (?:me |nous |vous )?(?:manque|reste|faut)\b/gu, " ");
   if (/\b(?:il|elle|son|sa|ses|lui)\b|\ble patient\b|\bla patiente\b/u.test(spoken) && (state.focusPatient || state.pagePatient || label in PATIENT_LABELS)) return { ref: "focus" };
   return { ref: "none" };
 }
@@ -234,9 +269,9 @@ function patientFilters(t: string): { filters: Condition[]; rest: string; sort?:
     const m = pattern.exec(rest);
     if (m) { make(m); rest = rest.replace(m[0], " "); }
   };
-  const women = /\b(?:femmes?|dames?|patientes)\b/u.test(rest), men = /\b(?:hommes?|messieurs)\b/u.test(rest);
+  const women = /\b(?:femmes?|dames?|patientes|filles?)\b/u.test(rest), men = /\b(?:hommes?|messieurs|garcons?)\b/u.test(rest);
   if (women !== men) filters.push({ field: "sex", op: "eq", value: women ? "F" : "M" });
-  rest = rest.replace(/\b(?:femmes?|dames?|patientes|hommes?|messieurs)\b/gu, " ");
+  rest = rest.replace(/\b(?:femmes?|dames?|patientes|hommes?|messieurs|filles?|garcons?)\b/gu, " ");
   const age = (op: Condition["op"], value: string) => filters.push({ field: "age", op, value: Number(value) });
   take(/\bentre (\d{1,3}) et (\d{1,3}) ans\b/u, (m) => { age("gte", m[1]!); age("lte", m[2]!); });
   take(/\b(?:de )?plus de (\d{1,3}) ans\b|\bau[- ]dessus de (\d{1,3}) ans\b/u, (m) => age("gt", m[1] ?? m[2]!));
@@ -255,7 +290,7 @@ function patientFilters(t: string): { filters: Condition[]; rest: string; sort?:
     filters.push({ field: "outstanding_balance", op: "gt", value: 0 }); sort = "outstanding_desc";
   });
   take(/\bjamais (?:\w+ )?(?:vus?|consultes?|venus?|revenus?)\b/u, () => filters.push({ field: "completed_consultations", op: "eq", value: 0 }));
-  take(/\b(?:pas|plus)(?: ete)? (?:vus?|venus?|revenus?|consultes?) depuis (?:plus de )?(\d{1,3}|un) (mois|ans?|annee|jours?)\b/u, (m) => {
+  take(/\b(?:pas|plus)(?: ete)? (?:re)?(?:vus?|venus?|consultes?) depuis (?:plus de )?(\d{1,3}|un) (mois|ans?|annee|jours?)\b/u, (m) => {
     const n = m[1] === "un" ? 1 : Number(m[1]);
     if (m[2]!.startsWith("jour")) { filters.push({ field: "no_completed_days", op: "eq", value: n }); return; }
     filters.push({ field: "no_completed_months", op: "eq", value: m[2] === "mois" ? n : n * 12 });
@@ -278,8 +313,59 @@ function unreadWords(rest: string, periods: readonly string[], name?: string): s
     .filter((w) => w.length > 1 && !known(w) && !spoken.has(w));
 }
 
+/** The practice's own words, which a typed question often misspells (« conbien de dosier san numéro »). */
+const DOMAIN_WORDS = ["combien", "patient", "patients", "patiente", "patientes", "telephone", "numero", "traitement", "traitements", "actuel", "actuelle",
+  "consultation", "consultations", "seance", "seances", "ordonnance", "diagnostic", "allergie", "allergies", "derniere", "prochaine", "dossier",
+  "identite", "medicament", "medicaments", "rendez-vous"];
+const DOMAIN = new Set(DOMAIN_WORDS);
+/** Edit distance with swapped neighbours counted once (« conslutation »), stopped early past `max`. */
+function distance(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  const d = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      d[i]![j] = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i]![j] = Math.min(d[i]![j]!, d[i - 2]![j - 2]! + 1);
+    }
+  }
+  return d[a.length]![b.length]!;
+}
+/**
+ * A misspelt practice word is read as the word: one letter off (two for long words). Capitalised words are left alone (a surname is
+ * never corrected), and so is every word the readers already know. « San » before a noun is « sans ».
+ */
+export function correctTypos(question: string): string {
+  return question.replace(/[\p{L}-]+/gu, (raw) => {
+    const w = fold(raw);
+    if (/^\p{Lu}/u.test(raw) || w.length < 4 || DOMAIN.has(w) || known(w)) return raw;
+    const max = w.length >= 8 ? 2 : 1;
+    // A longer word built on the practice word (« allergique », « patienter ») is another word, not a typo.
+    const best = DOMAIN_WORDS.filter((d) => !(w.length > d.length && w.startsWith(d.slice(0, -1))))
+      .map((d) => [d, distance(w, d, max)] as const).filter(([, n]) => n <= max).sort((a, b) => a[1] - b[1]);
+    return best.length && (best.length === 1 || best[0]![1] < best[1]![1]) ? best[0]![0] : raw;
+  }).replace(/\bsan\b(?= (?:telephone|numero|carte|piece|traitement|rendez-vous|dossier)\b)/gu, "sans");
+}
+
 /** The words of a question that none of the readers understood, whatever the route. */
-export const unreadOf = (question: string, asOf: string): string[] => unreadWords(fold(question), findPeriods(question, asOf), nameIn(question));
+export const unreadOf = (question: string, asOf: string, vocabulary?: ReadonlySet<string>): string[] => unreadWords(fold(question), findPeriods(question, asOf), nameIn(question, vocabulary));
+
+/** A question about the practice's people rather than one record. */
+const GROUP_QUESTION = /\bcombien de (?:patient\w*|personnes?|dossiers?|gens|malades)\b|\b(?:qui|lesquel\w*) (?:est|sont|a|ont|n'a|n'ont|manque)\b|\bchez qui\b|\bquel(?:le)?s (?:patient\w*|dossiers?|personnes?)\b|\bla liste des\b/u;
+
+/**
+ * Which one visit the words name, counted from the most recent completed one (1 = the last), or « first » for the very first.
+ * « La séance précédente », said during a consultation, is the last completed one. Null when no single visit is named.
+ */
+export function visitAsked(question: string): number | "first" | null {
+  const t = digits(fold(question));
+  const VISIT = "(?:consultations?|seances?|visites?|fois|entretiens?|venues?|passages?|rendez-vous honores?|notes?)";
+  if (new RegExp(`\\b(?:toute )?premiere ${VISIT}|\\bpremiere fois\\b|\\bdebut du suivi\\b`, "u").test(t)) return "first";
+  if (/\bavant[- ]derni\w+\b|\bavant (?:sa|son|la|le) (?:derniere?|plus recente?)\b|\bjuste avant\b.{0,20}\bderni\w+\b/u.test(t)) return 2;
+  const back = new RegExp(`\\b(\\d{1,2}|deuxieme|troisieme|quatrieme|cinquieme)(?:e|eme)? ${VISIT}? ?(?:en (?:remontant|partant)|avant la derniere|depuis la (?:plus recente|derniere))`, "u").exec(t);
+  if (back) { const n = /^\d+$/u.test(back[1]!) ? Number(back[1]) : ORDINALS.indexOf(back[1]!) + 1; return n >= 1 && n <= 50 ? n : null; }
+  if (new RegExp(`\\b(?:derniere?|precedente?|plus recente?) ${VISIT}|\\b${VISIT} (?:precedente?|plus recente?)\\b|\\bderniere fois\\b|\\bdernier (?:entretien|passage|rendez-vous honore)\\b`, "u").test(t)) return 1;
+  return null;
+}
 
 /** The money view the words ask for; « overview » when they name none. */
 export const financeModeIn = (t: string) => /repartition|composition|categor/u.test(t) ? "composition" as const : /\bcharges?\b|\bdepenses?\b|\bloyer\b|\bfrais\b/u.test(t) ? "charges" as const
@@ -308,9 +394,17 @@ export const asksAboutTheLast = (plan: Plan, last: Plan | null | undefined, ques
  * A question about the cabinet's own people, whatever medical words it holds: its answer is in their records, never in a book.
  * « Chez les patients âgés » and « chez un patient » are the book's patients, not ours.
  */
-const OUR_PEOPLE = /(?<!chez (?:le |la |les |un |une |des )?)\bpatient(?:e)?s\b(?! (?:ages?|agees?))|\b(?:mes|nos) (?:episodes?|troubles?|stress|schizophren\w*|bipolaires?|depressi\w*|patient\w*)\b|\bj'(?:en )?ai\b|\bon en a\b|\bchez quelqu'un\b|\bparmi\b|\bd'entre (?:eux|elles)\b|\blesquel(?:le)?s\b|\bpas (?:re)?vus?\b|\bsans consultation\b|\bretenu(?:e)? (?:pour|chez)\b|\bqui (?:trouve-t-on|est sous|sont sous|prend)\b|\btraitements? (?:actifs?|en cours)\b|\ben cours comme traitement\b|\bsans traitement actif\b|\baucun traitement en cours?\b|\bdans la base\b|\bsertraline active\b|\bbipolaires? (?:qui|sans)\b/u;
-export const asksAboutOurPatients = (question: string) => !/\b(?:maudsley|stahl|dsm)\b/u.test(fold(question))
-  && (OUR_PEOPLE.test(fold(question)) || /\b(?:m\.|mr|mme|monsieur|madame)\s+\p{L}/u.test(fold(question)) || (nameIn(question)?.split(" ").length ?? 0) >= 2);
+const OUR_PEOPLE = /\b(?:mes|nos) (?:episodes?|troubles?|stress|schizophren\w*|bipolaires?|depressi\w*|patient\w*)\b|\b(?:ma|notre) patientele\b|\bj'(?:en )?ai\b|\bon en a\b|\bchez quelqu'un\b|\bparmi\b|\bd'entre (?:eux|elles)\b|\blesquel(?:le)?s\b|\bpas (?:re)?vus?\b|\bsans consultation\b|\bretenu(?:e)? (?:pour|chez)\b|\bqui (?:trouve-t-on|est sous|sont sous|prend)\b|\btraitements? (?:actifs?|en cours)\b|\ben cours comme traitement\b|\bsans traitement actif\b|\baucun traitement en cours?\b|\bdans la base\b|\bsertraline active\b|\bbipolaires? (?:qui|sans)\b/u;
+/** « Patients » counts as ours only in a sentence that asks for people (« combien de patients… », « quels patients… »); « retient-elle les patients » is the book's. */
+const PATIENTS_WORD = /(?<!chez (?:le |la |les |un |une |des )?)\bpatient(?:e)?s\b(?! (?:ages?|agees?))/u;
+const ASKS_FOR_PEOPLE = /\b(?:combien|quels|quelles|lesquel\w*|qui|liste\w*|nombre|montre\w*|affiche\w*|donne-moi|cite)\b/u;
+export const asksAboutOurPatients = (question: string, context?: { readonly patient?: boolean; readonly lastWasPatient?: boolean; readonly vocabulary?: ReadonlySet<string> | undefined }) => {
+  const t = fold(question);
+  if (/\b(?:maudsley|stahl|dsm)\b/u.test(t)) return false;
+  // With one patient in view, words pointing at that person are about their record, never a book (« il prend quoi comme traitement ? »).
+  if (context?.patient && (asksAboutThePatient(question) || context.lastWasPatient && continuesThePatient(question))) return true;
+  return OUR_PEOPLE.test(t) || PATIENTS_WORD.test(t) && ASKS_FOR_PEOPLE.test(t) || /\b(?:m\.|mr|mme|monsieur|madame)\s+\p{L}/u.test(t) || (nameIn(question, context?.vocabulary)?.split(" ").length ?? 0) >= 2;
+};
 
 export function planFor(label: RouteLabel, question: string, state: SlotState, asOf: string): Slots {
   const t = fold(question);
@@ -329,7 +423,15 @@ export function planFor(label: RouteLabel, question: string, state: SlotState, a
   const done = (plan: Plan, unread?: readonly string[]): Slots => ({ plan, unread: unread ?? (["agenda", "consultations", "documents", "finance"].includes(plan.intent) ? unreadWords(t, periods, subject.name) : []) });
 
   const section = PATIENT_LABELS[label];
-  if (section) return done({ ...base, intent: "patient", section });
+  if (section) {
+    // « Combien de personnes ont une allergie ? », « qui est allergique… ? »: the practice's people, not one record.
+    if (subject.ref === "none" && GROUP_QUESTION.test(t)) return planFor("patients", question, state, asOf);
+    // « Combien de fois l'ai-je vu ? »: a count of this patient's completed consultations.
+    if (section === "history" && count && (subject.ref !== "none" || state.pagePatient)) {
+      return done({ ...base, subject: subject.ref === "none" ? { ref: "page" } : subject, intent: "consultations", output: "count", status: ["closed"] }, []);
+    }
+    return done({ ...base, intent: "patient", section });
+  }
   const view = APP_VIEWS[label];
   if (view) {
     const drug = view === "medication_catalog" ? unreadWords(t, periods).filter((w) => /(?:ine|ol|am|ate|ide|one|um|pram)$/u.test(w))[0] : undefined;

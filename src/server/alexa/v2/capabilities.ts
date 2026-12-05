@@ -12,6 +12,11 @@ export interface Unsupported { readonly attribute: string; readonly alternative:
 
 /** Attributes the practice reads do not hold or cannot filter on. Each is a capability row waiting for its gate. */
 const MISSING: readonly { readonly attribute: string; readonly test: (t: string, question: string) => boolean; readonly alternative: string }[] = [
+  // First: « allergique à la pénicilline » must never be read as « sous pénicilline ».
+  { attribute: "les allergies", test: (t) => /\ballergi\w*/u.test(t), alternative: `Je sais donner les allergies d'un patient précis. Je sais filtrer par ${PATIENT_FILTERS}.` },
+  { attribute: "le contact d'urgence", test: (t) => /\bcontacts? d'urgence\b|\bpersonnes? a (?:prevenir|contacter)\b/u.test(t), alternative: `Je sais donner le contact d'urgence d'un patient précis. Je sais filtrer par ${PATIENT_FILTERS}.` },
+  { attribute: "l'absence de traitement", test: (t) => /\bsans (?:aucun )?(?:traitement|medicament)\w*|\baucun (?:traitement|medicament)\w*|\bpas (?:de|sous) (?:traitement|medicament)\w*/u.test(t), alternative: `Je sais filtrer par médicament pris, et par ${PATIENT_FILTERS}.` },
+  { attribute: "l'ordre par âge", test: (t) => /\b(?:le|la) plus (?:jeune|age|agee|vieux|vieille)\b|\bpar (?:ordre d')?age\b/u.test(t), alternative: `Je sais filtrer par tranche d'âge, et par ${PATIENT_FILTERS}.` },
   { attribute: "la situation familiale", test: (t) => /\b(?:maries?|mariees?|celibataires?|divorce\w*|veuf\w*|veuve?s?|situation familiale)\b/u.test(t), alternative: `Je sais filtrer par ${PATIENT_FILTERS}.` },
   { attribute: "la ville ou l'adresse", test: (t) => /\b(?:habit\w+|ville|adresse|wilaya|commune|quartier)\b/u.test(t), alternative: `Je sais filtrer par ${PATIENT_FILTERS}.` },
   { attribute: "la profession", test: (t) => /\b(?:profession|metier|chomeur\w*|etudiants?|retraite\w*)\b/u.test(t), alternative: `Je sais filtrer par ${PATIENT_FILTERS}.` },

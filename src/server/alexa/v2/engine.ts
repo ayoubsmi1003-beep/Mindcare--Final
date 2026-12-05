@@ -21,13 +21,13 @@ import { patientConditionsGrounded } from "@/shared/alexa/request-contract";
 import { unsupportedFor } from "./capabilities";
 import { capabilityFor } from "./registry";
 import { diagnosticPlan } from "./diagnostic";
-import { describeCondition, groundedModelFilters, linkEntities } from "./entities";
+import { describeCondition, groundedModelFilters, linkEntities, wordsNotNames } from "./entities";
 import { chooseCandidate, chooseReading } from "./clarify";
 import { naturalLead } from "./phrase";
 import { planQuestion, type PlannerInfer } from "./planner";
 import { routePlan, type Embed } from "./router";
 import { resolvePlan, type Memory } from "./resolve";
-import { planFor, patientSection, notesSection, phoneLookupPlan, documentKindIn, financeModeIn, unreadByFullList, asksAboutTheLast, asksChangeIn, numbersLeftOut, fold } from "./slots";
+import { planFor, patientSection, notesSection, phoneLookupPlan, documentKindIn, financeModeIn, unreadByFullList, asksAboutTheLast, asksChangeIn, numbersLeftOut, correctTypos, fold } from "./slots";
 import { validatePlan } from "./validate";
 import type { Plan } from "@/shared/alexa/v2/plan";
 
@@ -128,7 +128,9 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
 
   const parsed = turnInput.parse(rawInput);
   // A consultation open on screen fixes whom « ce patient » means, and a stale patient id cannot override it.
-  const { input: seen } = await withConsultationPatient(parsed, deps.db, signal, deps.actor);
+  const { input: typed } = await withConsultationPatient(parsed, deps.db, signal, deps.actor);
+  // « conbien de dosier san numéro » is read as the practice words it misspells; names are never touched.
+  const seen = { ...typed, text: correctTypos(typed.text) };
   const picked = pending?.labels ? chooseReading(seen.text, { question: pending.question, labels: pending.labels as never }) : null;
   const chosen = pending?.candidates ? chooseCandidate(seen.text, pending.candidates) : null;
   // « Oui » to several names: ask which, and keep the question for the answer.
@@ -147,9 +149,12 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
 
   try {
     emit({ type: "stage", stage: "analysis" });
+    // Words that look like a name but are nobody's in the records are read as words, so they cannot turn a question into « aucun patient à ce nom ».
+    const vocabulary = await wordsNotNames(deps.db, input.text, asOf, signal).catch(() => new Set<string>());
+    if (vocabulary.size) trace["notNames"] = vocabulary.size;
     const state = {
       page: input.appContext.page, pagePatient: !!pagePatientId, focusPatient: !!memory.focusPatientId,
-      listSize: memory.listIds.length, lastPlan: memory.lastPlan,
+      listSize: memory.listIds.length, lastPlan: memory.lastPlan, vocabulary,
     };
     // The classifier reads the question in a fraction of a second; the local model is asked only when it is unsure.
     // Diagnostic experiments only (harness with ALEXA_TRACE=1 and ALEXA_DIAG): a verified plan replaces the understanding stages. Never in a cabinet.
@@ -157,6 +162,14 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
     if (injected) trace["injected"] = true;
     const routed = injected ? { plan: injected, sure: true } as const : picked ? { plan: planFor(picked, input.text, state, asOf).plan, sure: true } as const : await routePlan(input.text, state, asOf, deps.embed).catch(() => null);
     const cued = injected || picked ? null : cuedPlan(input.text, routed?.plan, { pagePatient: !!pagePatientId });
+    // A list condition no gate holds (allergies, emergency contact…) is said at once, even when the reading is unsure: linking or the model would answer another question.
+    const early = !cued && !injected && routed ? unsupportedFor(routed.plan, input.text) : null;
+    if (early) {
+      trace["verdict"] = `unsupported:${early.attribute}`;
+      say(copy.cannotFilter(early.attribute, early.alternative));
+      done("completed", { outcome: "capability_unavailable" });
+      return memory;
+    }
     let plan = cued ?? (routed?.sure ? routed.plan : null);
     // Words no slot read may name a diagnosis or a drug of the cabinet: ask the data, never a list of expressions. What was linked is said.
     let linkedLabels: readonly string[] = [];
@@ -269,9 +282,13 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
     if (linkedLabels.length) say(copy.linked(linkedLabels));
     // A condition the model added is said, so the doctor can check it.
     else if (modelStatus.length || modelFilters.length) say(copy.linked([...modelFilters.map(describeCondition), ...modelStatus.map((s) => (alexaRecordCopy.fr.labels as Record<string, string>)[s] ?? s)]));
-    // Answering about someone who is not on screen: their name is said first.
-    const other = plan.subject.ref === "focus" && pagePatientId && resolved.patientId && resolved.patientId !== pagePatientId
+    // A patient the doctor did not name in this sentence and who is not on screen (the one remembered, « le deuxième »), or one read
+    // after words were set aside as no name: their name is said first, so a wrong guess is heard at once.
+    const unnamed = plan.subject.ref === "focus" || plan.subject.ref === "listItem" || plan.subject.ref === "none" && plan.intent !== "patients";
+    const whose = resolved.patientId && (unnamed && resolved.patientId !== pagePatientId || vocabulary.size > 0 && plan.subject.ref !== "named")
       ? (await gateReader(deps.db).readPatientNames([resolved.patientId], asOf, signal).catch(() => null))?.names.get(resolved.patientId) : undefined;
+    // Not twice: some answers already start with the name (« karima khelifi a 42 ans »).
+    const other = whose && !fold(sentences[0] ?? "").includes(fold(whose)) ? whose : undefined;
     sentences.forEach((text, index) => say(index === 0 && other ? `${other} : ${text}` : text, execution.kind, index === 0 ? execution.sources : []));
     const status: AgentTerminal = execution.proposal ? "needs_confirmation" : execution.status;
     done(status, {

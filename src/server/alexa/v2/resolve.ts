@@ -69,11 +69,11 @@ export async function resolvePlan(db: Pick<DbPort, "rpc">, plan: Plan, context: 
     patientId = pagePatientId ?? memory.focusPatientId;
     if (!patientId) return { ok: false, ask: copy.whichPatient };
   } else if (ref === "focus") {
-    // Asked about B while A is on screen: « son » is B. After moving to another screen it could be either: ask,
-    // except on a consultation screen, where it is the patient being seen (owner, 2026-12-04).
+    // On a consultation screen « il », « son » is the patient being seen; another patient is asked about by name (owner, 2026-12-04).
+    // Elsewhere, asked about B while A is on screen: « son » is B; after moving to another screen it could be either: ask.
     const moved = pagePatientId && memory.focusPatientId && pagePatientId !== memory.focusPatientId && memory.focusPage !== pagePatientId;
     if (moved && !context.onConsultation) return { ok: false, ask: copy.pageOrFocus };
-    patientId = moved ? pagePatientId : memory.focusPatientId ?? pagePatientId;
+    patientId = context.onConsultation && pagePatientId ? pagePatientId : moved ? pagePatientId : memory.focusPatientId ?? pagePatientId;
     if (!patientId) return { ok: false, ask: copy.whichPatient };
   } else if (ref === "listItem") {
     if (!memory.listIds.length) return { ok: false, ask: copy.noList };

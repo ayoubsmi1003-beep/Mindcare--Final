@@ -24,7 +24,7 @@ import { aftercareRadarRead, caseSummaryStatusRead, medicationTimelineRead, medi
 import { patientProfileSchema, profileAnswer } from "../profile-answer";
 import { gateReader, patientResult, phoneCandidates, recordResult } from "../readers/gates";
 import { assertScope } from "./grounding-v2";
-import { findPeriods, fold, noteAreaIn, profileFieldsIn } from "./slots";
+import { findPeriods, fold, noteAreaIn, profileFieldsIn, visitAsked } from "./slots";
 import type { Period } from "./period";
 import type { ListSpec, Memory, Resolution } from "./resolve";
 
@@ -202,6 +202,9 @@ async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
     value = await readRows();
   }
   assertScope(value.rows, patientId ? [patientId] : undefined);
+  // The state asked is said with the count: « aucun rendez-vous à confirmer demain », never « aucun rendez-vous demain ».
+  const asked = domain === "agenda" && status?.length === 1 ? copy.appointmentState[status[0]!] : undefined;
+  const stateSaid = (many: boolean) => (asked ? ` ${asked(many)}` : "");
   const noun = { agenda: "rendez-vous", consultations: "consultation", documents: "document", finance: "paiement" }[domain];
   const plural = value.total > 1 && domain !== "agenda" ? "s" : "";
   // « Le prochain / le dernier » : one item. An appointment is the earliest from now; anything else is the latest in the window.
@@ -214,8 +217,10 @@ async function records(plan: Plan, c: ExecuteContext): Promise<Execution> {
   // The window of a payment depends on its state: the date used is said.
   const state = domain === "finance" && period ? status?.[0] : undefined;
   const axis = state === "collected" || state === "pending" ? ` (${copy.axis[state]})` : "";
-  return say(total ? `${total} ${noun}${plural}${axis}.${totals ? ` ${totals}.` : ""}` : `Aucun ${noun} sur cette recherche${axis}.`, {
-    lines: plan.output === "count" ? [] : lines, empty: !total,
+  // One appointment asked (« le premier de demain », « son prochain »): that appointment is the answer, not a count of one.
+  const one = domain === "agenda" && plan.output === "detail" && lines.length === 1 ? `${copy.oneAppointment[which]} ${lines[0]}.` : null;
+  return say(one ?? (total ? `${total} ${noun}${plural}${stateSaid(total > 1)}${axis}.${totals ? ` ${totals}.` : ""}` : `Aucun ${noun}${stateSaid(false)} sur cette recherche${axis}.`), {
+    lines: plan.output === "count" || one ? [] : lines, empty: !total,
     sources: [querySource("query_alexa_records"), ...(patientId ? [patientSource(patientId)] : [])],
     ...(patientId ? { patientId } : { listIds: value.rows.map((r) => r.patientId ?? ""), listComplete: value.rows.length === value.total }),
   });
@@ -242,7 +247,11 @@ async function phoneLookup(plan: Plan, c: ExecuteContext): Promise<Execution> {
  */
 async function noteSections(patientId: string, c: ExecuteContext): Promise<Execution> {
   const area = noteAreaIn(c.input.text), onScreen = c.input.appContext.consultationId;
-  const scoped = onScreen && /\bcette (?:consultation|note|seance)\b|\bla note en cours\b/u.test(fold(c.input.text)) ? onScreen : undefined;
+  // « Le plan de la dernière fois », « la note de la première séance »: that one visit's note, not every note.
+  const which = c.resolved.period ? null : visitAsked(c.input.text);
+  // Not found or not readable: the note gate answers for the whole record, and says when nothing is written.
+  const visit = which === null ? undefined : await oneVisit(patientId, which, c).catch((error: unknown) => { if (c.signal.aborted) throw error; return null; });
+  const scoped = onScreen && /\bcette (?:consultation|note|seance)\b|\bla note en cours\b/u.test(fold(c.input.text)) ? onScreen : visit?.visit.id;
   const spec = noteReadQuerySchema.parse({
     patientId,
     ...(c.resolved.period ? { from: c.resolved.period.from, to: c.resolved.period.to } : {}),
@@ -259,6 +268,17 @@ export function asksLastVisit(question: string): boolean {
   const t = fold(question);
   return /\b(?:quand|quel jour|date|remonte)\b/u.test(t) && /\b(?:dernier\w*|plus recente?)\b/u.test(t)
     && !/\bnotes?\b|\bplan\b|conduite|ordonnance|traitement|paiement|rendez|\brdv\b|document|certificat/u.test(t);
+}
+
+/** A question about one visit that asks only when it was. */
+const asksADate = (question: string) => /\b(?:quand|quel jour|quelle date|date|remonte)\b/u.test(fold(question))
+  && !/\bnotes?\b|\bplan\b|conduite|\becrit\b|\bnote\b|\bdisait\b|\bresum\w*|\bdetails?\b/u.test(fold(question));
+
+/** The completed consultation a visit word names (1 = the most recent), or null when the record has fewer. */
+async function oneVisit(patientId: string, which: number | "first", c: ExecuteContext) {
+  const context = await buildClinicalContext(c.db, { patientId }, which === "first" ? { count: 100, all: true } : { count: which }, c.signal);
+  const visit = which === "first" ? context.consultations.at(-1) : context.consultations[which - 1];
+  return visit ? { visit, context } : null;
 }
 
 async function patientRecord(plan: Plan, c: ExecuteContext): Promise<Execution> {
@@ -289,7 +309,19 @@ async function patientRecord(plan: Plan, c: ExecuteContext): Promise<Execution> 
   if (section === "history" && asksLastVisit(c.input.text)) {
     const latest = (await buildClinicalContext(c.db, { patientId }, { count: 1, ...(c.resolved.period ?? {}) }, c.signal)).consultations[0];
     if (!latest) return read(copy.noVisit, "get_alexa_clinical_context", true);
-    return read(copy.lastVisit(new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Algiers", dateStyle: "long" }).format(new Date(latest.startedAt))), "get_alexa_clinical_context");
+    return read(copy.lastVisit(longDay(new Date(latest.startedAt))), "get_alexa_clinical_context");
+  }
+  // « La toute première séance », « l'avant-dernière », « sa dernière consultation »: that one visit, its date and its note; not the whole history.
+  const which = section === "history" && !c.resolved.period ? visitAsked(c.input.text) : null;
+  if (which !== null) {
+    const found = await oneVisit(patientId, which, c);
+    if (!found) return read(which === "first" || which === 1 ? copy.noVisit : copy.fewerVisits((await buildClinicalContext(c.db, { patientId }, { count: 100, all: true }, c.signal)).consultations.length), "get_alexa_clinical_context", true);
+    const date = longDay(new Date(found.visit.startedAt));
+    if (asksADate(c.input.text)) return read(copy.visitDate(which, date), "get_alexa_clinical_context");
+    const one = { ...found.context, consultations: [found.visit], coverage: { requested: 1, returned: 1, complete: true, hasMore: false } };
+    // The count line, the date line and the excerpt heading of the history answer say nothing more than the lead.
+    const sentences = localResponse(one, { intent: "history", count: 1, language: "fr" }, []).slice(3);
+    return say(copy.visitLead(which, date), { patientId, lines: sentences.map((s) => s.text), sources: [patientSource(patientId), ...sentences.flatMap((s) => s.sources)] });
   }
   const context = await buildClinicalContext(c.db, { patientId }, { count: plan.limit ?? 100, all: section === "summary" && !plan.limit, ...(c.resolved.period ?? {}) }, c.signal);
   if (section === "summary") {

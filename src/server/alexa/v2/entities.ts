@@ -1,9 +1,10 @@
 import { z } from "zod";
 import type { DbPort } from "@/services/db/port";
 import type { Plan } from "@/shared/alexa/v2/plan";
+import { resolvePatient } from "../patient-resolver";
 import { gateReader, patientResult } from "../readers/gates";
 import { patientConditionsGrounded } from "@/shared/alexa/request-contract";
-import { fold } from "./slots";
+import { fold, nameIn } from "./slots";
 
 /**
  * Entity linking against the cabinet's own records. The words no slot could read are put to the audited gates:
@@ -66,6 +67,27 @@ async function linkSurname(db: Pick<DbPort, "rpc">, words: readonly string[], as
     if (tokens.includes(word)) return word;
   }
   return null;
+}
+
+/**
+ * Words taken for a name that the records show are nobody's (« j'avais mis », « tenir décidée », « trouble neurocognitif frontotemporal »):
+ * no patient is close to the whole name and no patient has any of its words. They are then read as words.
+ * A capital inside the sentence is a name by every reading, so it is kept and the resolver says nobody has it.
+ */
+export async function wordsNotNames(db: Pick<DbPort, "rpc">, question: string, asOf: string, signal: AbortSignal): Promise<ReadonlySet<string>> {
+  const found = new Set<string>();
+  const opening = question.trim().split(/[\s,;:?!.]+/u)[0];
+  for (let i = 0; i < 2; i++) {
+    const name = nameIn(question, found);
+    if (!name || name.split(" ").some((w) => /^\p{Lu}/u.test(w) && w !== opening)) break;
+    const heard = await resolvePatient(db, { name }, signal, asOf);
+    if (heard.status !== "absent") break;
+    const words = fold(name).split(/[^a-z0-9]+/u).filter(Boolean);
+    if (await linkSurname(db, words.filter((w) => w.length >= 3), asOf, signal)) break;
+    // Whole words as the name reader sees them (« avais-je »), and their parts.
+    for (const w of [...fold(name).split(" "), ...words]) found.add(w);
+  }
+  return found;
 }
 
 export async function linkEntities(db: Pick<DbPort, "rpc">, phrase: string, asOf: string, signal: AbortSignal): Promise<Linked | null> {

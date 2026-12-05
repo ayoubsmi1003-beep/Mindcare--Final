@@ -1,4 +1,17 @@
+/** One visit, counted from the most recent completed one, or the very first. */
+const visitName = (which: number | "first") => which === "first" ? "La première consultation" : which === 1 ? "La dernière consultation"
+  : which === 2 ? "L’avant-dernière consultation" : `La ${which}e consultation en partant de la plus récente`;
+
 export const alexaV2Copy = {
+  visitDate: (which: number | "first", date: string) => `${visitName(which)} date du ${date}.`,
+  visitLead: (which: number | "first", date: string) => `${visitName(which)}, le ${date}.`,
+  fewerVisits: (count: number) => `Je ne trouve que ${count} consultation${count > 1 ? "s" : ""} terminée${count > 1 ? "s" : ""}.`,
+  /** The appointment state a question asked for, said with its count. */
+  appointmentState: {
+    requested: () => "à confirmer", confirmed: (many: boolean) => `confirmé${many ? "s" : ""}`, cancelled: (many: boolean) => `annulé${many ? "s" : ""}`,
+    no_show: (many: boolean) => `manqué${many ? "s" : ""}`, completed: (many: boolean) => `honoré${many ? "s" : ""}`, arrived: (many: boolean) => `arrivé${many ? "s" : ""}`,
+  } as Readonly<Record<string, (many: boolean) => string>>,
+  oneAppointment: { next: "Prochain rendez-vous :", last: "Dernier rendez-vous :", first: "Premier rendez-vous :" } as const,
   whichPatient: "De quel patient parlez-vous ?",
   nameNotHeard: "Je n’ai pas bien saisi le nom. Pouvez-vous le redire ?",
   noSuchPatient: "Je ne trouve aucun patient à ce nom.",

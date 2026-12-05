@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 // Rule A: Alexa is never taught the benchmark. No C270 question may appear in the code or the tests, word for word (accents,
@@ -34,5 +34,23 @@ describe("no benchmark question in the code or the tests", () => {
     const found = ["src", join("tests", "unit"), join("tests", "integration")].flatMap((dir) => files(join(process.cwd(), dir)))
       .flatMap((path) => { const text = ` ${fold(readFileSync(path, "utf8"))} `; return questions.filter((question) => text.includes(` ${question.said} `)).map((question) => `${path} ${question.id}`); });
     expect(found).toEqual([]);
+  });
+
+  // The doctor set graded by hand (owner, 2026-12-04): Alexa learns to understand, never these sentences.
+  // Short everyday phrasings that the older code and examples already held before the set was written are listed once; none may be added.
+  const BEFORE_THE_SET = new Set([
+    "src/i18n/alexa-routes.ts doc-ecran-032", "src/services/jarvis-identite.ts doc-agenda-019", "src/shared/alexa/intent-catalogue.ts doc-ecran-032",
+    "src/shared/jarvis/lexique-multilingue.ts doc-agenda-019", "tests/unit/alexa-native-context-retention.test.ts doc-ecran-032",
+    "tests/unit/alexa-patient-names.test.ts doc-ecran-043", "tests/unit/alexa-v2-general-gateway.test.ts doc-ecran-032",
+    "tests/unit/alexa-v2-request-identity.test.ts doc-ecran-044", "tests/unit/alexa-v2-slots.test.ts doc-ecran-043",
+    "tests/unit/jarvis-catalogue-synthese.test.ts doc-agenda-019", "tests/unit/jarvis-parefeu-mots.test.ts doc-agenda-019",
+    "tests/unit/jarvis-routage-multilingue.test.ts doc-agenda-019", "tests/integration/alexa-local-semantic.live.test.ts doc-admin-001",
+  ]);
+  it("finds no new question of the doctor set, word for word", () => {
+    const doctor = (JSON.parse(readFileSync(join(process.cwd(), "tests", "eval", "alexa-v2-docteur", "questions.json"), "utf8")) as { id: string; say: string }[])
+      .map((q) => ({ id: q.id, said: fold(q.say) })).filter((q) => q.said.split(" ").length >= 3 && !q.said.includes("{"));
+    const found = ["src", join("tests", "unit"), join("tests", "integration")].flatMap((dir) => files(join(process.cwd(), dir)))
+      .flatMap((path) => { const text = ` ${fold(readFileSync(path, "utf8"))} `; return doctor.filter((q) => text.includes(` ${q.said} `)).map((q) => `${relative(process.cwd(), path).replace(/\\/gu, "/")} ${q.id}`); });
+    expect(found.filter((f) => !BEFORE_THE_SET.has(f))).toEqual([]);
   });
 });
