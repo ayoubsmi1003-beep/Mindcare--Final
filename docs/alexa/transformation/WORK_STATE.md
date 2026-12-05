@@ -394,6 +394,19 @@ next honest measure. Failure themes (generalisable, not sentence fixes):
   4B model (minutes on an 8 GB PC) or to « two readings »; D5's arbiter-on-disagreement is the fix, not a number.
 - Lesson recorded in memory: never quote eval sentences in comments; commit only on a green leak guard.
 
+## HC-2 first run `hc2-a` (2026-12-05 night, server 8165ae51, graded by hand) — blind, after every fix of the day
+**59 / 10 / 41 of 110 (54 %).** App 46/70 (66 %; without the 3 common phrasings 43/67), books 13/40 (33 %).
+HC-1 blind was 60 % (app 71 %, books 40 %); its rerun after fixes 84 % app — **the HC-1 fixes did not generalise to new
+phrasings.** Verdicts `verdicts-hc2-a.json`, grader `.eval-out/grade-hc2.cjs`. New failure kinds (none in HC-1):
+1. A doctor's abbreviations: ttt, diag, consult, péni, semaine pro (6 turns: follow-ups repeat the previous section).
+2. A title before a surname (« mr X », « mme X ») and a lone first name listed instead of asked (4).
+3. Group counts without « patients »: « combien d'allergiques à X », « combien sont allergiques » (2).
+4. Agenda states with no period (« quels rdv ne sont pas confirmés », « et depuis 3 mois ») — also HC-1 (3).
+5. Follow-up topic changes through the model → two readings (« et les annulés ? », « nombre de visites », « elle a un
+   rdv de prévu ? ») (5); « les absents » counted patients (1); a diagnosis + drug count got an old v1 message (1).
+6. Books: the fact absent from the quoted passages in 24 of 40.
+Next honest measure: HC-3, after general work on these kinds (never sentence fixes).
+
 ## d10 and the HC-1 rerun (server 49ff3dad, coverage arbiter in)
 - d10-docteur: 182 / 12 / 6 (one regression, 046: the arbiter made a summary request unsure → model 268 s → case
   summary instead of the last consultation). Timing 9.7 min, median 0.5 s, p90 4.6 s (d8: 19.6 min).
@@ -477,7 +490,9 @@ conditions from the words (`patientFilters`); the model may not (groundedModelFi
   46/10.6 (4 threads) · Kokoro 11.4 s for 5.0 s of sound · Whisper small 9.7 s for 5.0 s · e5-base query 0.09 s ·
   C: 33.6 GB free, E: 23.5 GB.
 - **Doctor PC report: not run.** Owner command (installed app):
-  `& "C:Program FilesMindCare OSesourcescabinetapport-materiel.cmd"` (never proven in a built package;
+  `& "C:Program FilesMindCare OS
+esourcescabinet
+apport-materiel.cmd"` (never proven in a built package;
   the report is a text file on the Desktop).
 - Disk E: 24 GB free at the end of the session (12.9 GB earlier the same day).
 - Old packaged copies remain under `<rework worktree>\.eval-out\dist-*`. **Not deleted:** the inspection needed before
