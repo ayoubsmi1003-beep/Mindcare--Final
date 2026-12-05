@@ -362,6 +362,10 @@ async function patientRecord(plan: Plan, c: ExecuteContext): Promise<Execution> 
   }
   const intent = section === "treatments" ? "treatments" : section === "diagnoses" ? "diagnoses" : section === "scales" ? "scales" : section === "current" ? "current_consultation" : "history";
   const sentences = localResponse(context, { intent, count: context.consultations.length || 1, language: "fr" }, []);
+  // « Le matin ou le soir ? »: a time of intake nobody recorded is said, not left to be guessed from the list.
+  const noTiming = section === "treatments" && /\b(?:matin|soir|midi|coucher|moment de (?:la )?prise|heure de (?:la )?prise)\b/u.test(fold(c.input.text))
+    && context.treatments.current.length > 0 && context.treatments.current.every((t) => !t.timing?.length);
+  if (noTiming) return say(copy.noTiming, { patientId, lines: sentences.map((s) => s.text), sources: [patientSource(patientId), ...sentences.flatMap((s) => s.sources)] });
   return say(sentences[0]?.text ?? copy.unavailable, { patientId, lines: sentences.slice(1).map((s) => s.text), sources: [patientSource(patientId), ...sentences.flatMap((s) => s.sources)] });
 }
 

@@ -161,6 +161,18 @@ describe("alexa v2 executor", () => {
     expect((await executePlan(timeline, ctx([{ ...started, action: "dose_changed" }], "sa dose a-t-elle été modifiée ?"))).lead).not.toContain("Aucun changement");
     expect((await executePlan(timeline, ctx([started], "la chronologie de ses ordonnances"))).lead).not.toContain("Aucun changement");
   });
+  it("says the time of intake is not recorded when the doctor asks morning or evening and no treatment has one", async () => {
+    const treatment = (timing: string[]) => ({ id: other, medication: "X 10 mg", version: 1, status: "active", dose: "10", doseUnit: "mg", frequency: "une prise par jour", timing, instructions: null, startDate: "2026-01-01", endDate: null });
+    const payload = (timing: string[]) => ({ patientId: mine, consultations: [], treatments: { current: [treatment(timing)], history: [], historyComplete: true }, sourceRevision: "a".repeat(64),
+      coverage: { requested: 1, returned: 0, complete: true, hasMore: false }, diagnoses: [], scales: [] });
+    const ask = async (timing: string[]) => {
+      const c = context(null, { ok: true, patientId: mine }, undefined, "il le prend plutôt le soir ?");
+      c.db.rpc = async <T,>(name: string) => ({ ok: true, data: (name === "get_patient" ? [{ id: mine }] : [payload(timing)]) as T[] });
+      return executePlan({ intent: "patient", subject: { ref: "page" }, section: "treatments" }, c);
+    };
+    expect((await ask([])).lead).toMatch(/^Le moment de la prise/u);
+    expect((await ask(["soir"])).lead).not.toMatch(/^Le moment de la prise/u);
+  });
   it("finds one patient's last appointment years back, stopping at the first year that has one", async () => {
     let n = 0;
     const ctx = context(null, { ok: true, patientId: mine }, undefined, "son dernier rendez-vous, c'était quand ?");
