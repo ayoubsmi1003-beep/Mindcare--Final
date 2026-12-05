@@ -316,8 +316,12 @@ async function patientRecord(plan: Plan, c: ExecuteContext): Promise<Execution> 
   if (section === "profile") return read(profileAnswer(patientProfileSchema.parse(await rpc("get_patient", { p_id: patientId }, c.signal)), c.input.text, c.asOf, profileFieldsIn(c.input.text)), "get_patient");
   if (section === "notes") return noteSections(patientId, c, plan.query);
   if (section === "medication_timeline") {
-    const found = medicationTimelineRead(await rpc("list_patient_medication_timeline", { p_id: patientId, p_limit: 21 }, c.signal, true, true));
-    return read(found.text, "list_patient_medication_timeline", found.empty);
+    const rows = await rpc("list_patient_medication_timeline", { p_id: patientId, p_limit: 21 }, c.signal, true, true);
+    const found = medicationTimelineRead(rows);
+    // « Sa dose a-t-elle changé ? » is answered in so many words when no change is recorded, before the events that are.
+    const doseAsked = /\b(?:doses?|posologies?)\b/u.test(fold(c.input.text));
+    const changed = Array.isArray(rows) && rows.some((r) => (r as { action?: unknown }).action === "dose_changed");
+    return read(doseAsked && !changed ? `${copy.noDoseChange}${found.empty ? "" : `\n${found.text}`}` : found.text, "list_patient_medication_timeline", found.empty);
   }
   if (section === "case_summary_status") {
     const found = caseSummaryStatusRead(await rpc("get_alexa_case_summary", { p_patient_id: patientId }, c.signal, true));

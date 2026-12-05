@@ -149,3 +149,13 @@ describe("a phone number said in words", () => {
     expect(phoneIn("j'ai vu deux patients et un seul rendez-vous")).toBeUndefined();
   });
 });
+
+describe("alexa v2 a change of treatment is the timeline", () => {
+  const page = { ...none, pagePatient: true };
+  it("reads the treatment timeline when a change or a history is asked, and today's treatments otherwise", () => {
+    expect(plan("patient_treatments", "est-ce que sa posologie a été modifiée récemment ?", page).plan).toMatchObject({ intent: "patient", section: "medication_timeline" });
+    expect(plan("patient_treatments", "son neuroleptique, on l'a augmenté ?", page).plan).toMatchObject({ section: "medication_timeline" });
+    expect(plan("patient_summary", "donne-moi la chronologie de ses ordonnances", page).plan).toMatchObject({ section: "medication_timeline" });
+    expect(plan("patient_treatments", "quel est son traitement en ce moment ?", page).plan).toMatchObject({ section: "treatments" });
+  });
+});

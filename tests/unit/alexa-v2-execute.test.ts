@@ -153,6 +153,14 @@ describe("alexa v2 executor", () => {
     expect(Date.parse(windows[0]!.to)).toBeGreaterThan(Date.parse(asOf));
     expect(said.lead).toMatch(/^Sur les dix dernières années et l'année à venir : 11 rendez-vous/u);
   });
+  it("says no dose change is recorded before the timeline events, and only when none is", async () => {
+    const started = { occurred_at: "2025-03-01T10:00:00Z", action: "started", medication_name: "X", reason: null, document_number: null };
+    const ctx = (rows: unknown[], text: string) => { const c = context(null, { ok: true, patientId: mine }, undefined, text); c.db.rpc = async <T,>() => ({ ok: true, data: rows as T[] }); return c; };
+    const timeline = { intent: "patient", subject: { ref: "page" }, section: "medication_timeline" } as const;
+    expect((await executePlan(timeline, ctx([started], "sa dose a-t-elle été modifiée ?"))).lead).toMatch(/^Aucun changement de dose[^\n]*\n.*événement/su);
+    expect((await executePlan(timeline, ctx([{ ...started, action: "dose_changed" }], "sa dose a-t-elle été modifiée ?"))).lead).not.toContain("Aucun changement");
+    expect((await executePlan(timeline, ctx([started], "la chronologie de ses ordonnances"))).lead).not.toContain("Aucun changement");
+  });
   it("finds one patient's last appointment years back, stopping at the first year that has one", async () => {
     let n = 0;
     const ctx = context(null, { ok: true, patientId: mine }, undefined, "son dernier rendez-vous, c'était quand ?");
