@@ -12,6 +12,7 @@ import { segmenterVoix } from "@/shared/jarvis/segments-voix";
 import { z } from "zod";
 
 import { echec, identite, refusIaClinique } from "../_commun";
+import { texteOral } from "@/server/voice/texte-oral";
 
 const Schema = z
   .object({
@@ -90,9 +91,9 @@ export async function POST(req: Request): Promise<Response> {
         runId: v.data.runId,
         utteranceId: v.data.utteranceId,
         action: "tts",
-        texte: v.data.texte,
+        texte: texteOral(v.data.texte),
         langue: "fr",
-        segments: segments.map((segment) => ({ texte: segment.texte, langue: segment.langue })),
+        segments: segments.map((segment) => ({ texte: segment.langue === "fr" ? texteOral(segment.texte) : segment.texte, langue: segment.langue })),
       },
       req.signal,
     );
