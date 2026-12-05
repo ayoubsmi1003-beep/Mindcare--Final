@@ -163,6 +163,8 @@ export async function classify(question: string, embed: Embed = vecteurRequeteSe
 
 /** Above this the classifier is trusted; below it the local model is asked (owner, 2026-12-01). */
 export const CONFIDENT = weights.confident;
+/** Above this the classifier alone decides (96 % precise on the gold dev turns). */
+const SURE_ALONE = 0.45;
 
 /** The words that start a question of its own: a short sentence with one of them is not a follow-up. */
 const OWN_QUESTION = /\b(?:rendez|rdv|agenda|planning|patients?|patientes?|dossiers?|fiches?|consultations?|seances?|documents?|ordonnances?|certificats?|paiements?|charges?|recettes?|statistiques?|livres?|ouvre|va sur|emmene)\b/u;
@@ -255,5 +257,9 @@ export async function routePlan(question: string, state: SlotState & { readonly 
   const { plan, unread } = planFor(route.label, question, state, asOf);
   // A list whose every condition was read from the words (« combien ont une allergie connue ? ») needs no second opinion.
   const read = plan.intent === "patients" && plan.subject.ref === "none" && !!plan.filters?.length && !unread.length && route.label !== "unclear" && route.label !== "book";
-  return { plan, sure: read || route.p >= CONFIDENT && !unread.length && route.label !== "unclear", label: route.label, alt: route.alt, p: route.p, unread: unread.length || route.p >= CONFIDENT ? unread : unreadOf(question, asOf, state.vocabulary) };
+  // D5 coverage arbiter: below SURE_ALONE the top reading is kept only if the runner-up does not read every word too (or reads the
+  // same intent). Measured on 158 gold dev turns: « sure » 70 % → 89 % precise for about as many turns (routeur.calib.ts).
+  const rival = route.p < SURE_ALONE && route.alt ? planFor(route.alt, question, state, asOf) : null;
+  const unopposed = !rival || !!rival.unread.length || rival.plan.intent === plan.intent;
+  return { plan, sure: read || route.p >= CONFIDENT && !unread.length && route.label !== "unclear" && unopposed, label: route.label, alt: route.alt, p: route.p, unread: unread.length || route.p >= CONFIDENT ? unread : unreadOf(question, asOf, state.vocabulary) };
 }
