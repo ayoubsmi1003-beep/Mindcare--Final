@@ -421,3 +421,16 @@ describe("un démarrage annulé pendant l'acquisition du micro", () => {
     if (!arret.ok) expect(arret.error.message).toBe(fr.jarvis.voix.aucuneDictee);
   });
 });
+
+describe("écoute permanente par défaut (propriétaire, 2026-12-05)", () => {
+  it("est active sans préférence, et seul l'arrêt choisi par la praticienne est retenu", async () => {
+    const { voixSouhaitee } = await import("@/services/jarvis-reveil");
+    expect(voixSouhaitee()).toBe(true);
+    arreterMainsLibres();
+    expect(stockage.get(CLE_SOUHAIT)).toBeUndefined();
+    expect(voixSouhaitee()).toBe(true);
+    arreterMainsLibres(true);
+    expect(stockage.get(CLE_SOUHAIT)).toBe("0");
+    expect(voixSouhaitee()).toBe(false);
+  });
+});

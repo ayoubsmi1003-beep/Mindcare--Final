@@ -122,8 +122,7 @@ export async function demarrerMainsLibres(
       publier();
       desarmerReveil();
       installerDetecteur(null);
-      definirVoixSouhaitee(false);
-      return err(pret.error);
+      return err(pret.error); // a failed arm is not the doctor's choice: the default stays on
     }
   }
   if (eteint()) return annuler();
@@ -134,7 +133,8 @@ export async function demarrerMainsLibres(
   return ok(true);
 }
 
-export function arreterMainsLibres(): void {
+/** `choixPraticienne`: the doctor switched listening off herself, remembered on this PC; closing the app is not a choice. */
+export function arreterMainsLibres(choixPraticienne = false): void {
   // Périme tout démarrage en vol AVANT de rendre les ressources : sa
   // continuation verra l'époque changée et ne rallumera pas le détecteur.
   demarrageGeneration += 1;
@@ -151,6 +151,6 @@ export function arreterMainsLibres(): void {
     publier();
   }
   annulerSuivi();
-  definirVoixSouhaitee(false);
+  if (choixPraticienne) definirVoixSouhaitee(false);
   desarmerReveil();
 }

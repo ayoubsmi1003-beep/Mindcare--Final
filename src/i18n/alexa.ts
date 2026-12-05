@@ -60,6 +60,7 @@ export const alexa = {
   lectureAutoActiver: "Lecture automatique",
   lectureAutoCouper: "Couper la lecture automatique",
   voixAuRevoir: "Au revoir.",
+  voixPatience: "Je cherche toujours…",
   carteQuestion: "Voulez-vous que je le fasse ?",
   carteAEcran: "Une action est prête à l’écran.",
   carteConfirmerEcran: "Cette action se confirme à l’écran.",

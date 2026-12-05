@@ -96,7 +96,7 @@ function detruire(): void {
 function ouvrir(sessionId: string): NonNullable<Etat["courant"]> {
   if (sessionId === SESSION_PRECHARGE && etat.courant !== null && !etat.courant.processus.killed) return etat.courant;
   // Préchargé et jamais utilisé : aucun son en mémoire, la première session l'adopte.
-  if (etat.courant !== null && etat.courant.sessionId === SESSION_PRECHARGE && !etat.courant.processus.killed) etat.courant.sessionId = sessionId;
+  if (etat.courant !== null && (etat.courant.sessionId === SESSION_PRECHARGE || etat.attente === null) && !etat.courant.processus.killed) etat.courant.sessionId = sessionId;
   if (etat.courant !== null && etat.courant.sessionId !== sessionId) detruire();
   if (etat.courant !== null && !etat.courant.processus.killed) return etat.courant;
   const c = configuration();

@@ -26,6 +26,8 @@ export interface PortsVoixLocale {
   noticeIncompris?: () => string;
   /** Dite quand la praticienne clôt la conversation (« merci », « au revoir ») ; la boucle repasse alors en veille. */
   noticeAuRevoir?: () => string;
+  /** Said every 20 s while a long turn has not spoken yet (owner Q8: she may think long, but not in silence). */
+  noticePatience?: () => string;
   /** Une consultation est ouverte : chaque demande exige « Alexa », la conversation ne reste jamais ouverte. */
   consultation?: () => boolean;
   /** « oui » ou « non » : rend ce qu'Alexa répond si une carte est ouverte, `null` sinon. */
@@ -45,13 +47,13 @@ export interface PortsVoixLocale {
 }
 
 /** An open conversation, however it was opened, waits this long for her next words before returning to standby. */
-export const CONVERSATION_SILENCE_MS = 30_000;
+export const CONVERSATION_SILENCE_MS = 10_000; // owner 2026-12-05: 10 s of follow-up without the wake word
 
 const plier = (texte: string): string => texte.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[’]/gu, "'")
   .replace(/[^a-z']+/gu, " ").trim();
 /** L'énoncé ENTIER est une clôture : « merci » suivi d'une demande n'en est pas une. */
 export function estAuRevoir(texte: string): boolean {
-  return /^(?:(?:alexa|ok|okay|d'accord|parfait|tres bien|super|c'est bon) )*(?:merci(?: beaucoup| bien| infiniment| a toi| a vous)?|au revoir|a plus tard|bonne journee)(?: (?:alexa|merci|au revoir|beaucoup|bonne journee))*$/u.test(plier(texte));
+  return /^(?:(?:alexa|ok|okay|d'accord|parfait|tres bien|super|c'est bon) )*(?:merci(?: beaucoup| bien| infiniment| a toi| a vous)?|au revoir|a plus tard|bonne journee|c'est bon|c'est tout|ca ira|ca sera tout|stop)(?: (?:alexa|merci|au revoir|beaucoup|bonne journee|c'est tout))*$/u.test(plier(texte));
 }
 /** L'énoncé ENTIER est une décision sur une carte : « oui mais à 10 h » reste une demande. */
 export function decisionDite(texte: string): "oui" | "non" | null {
@@ -167,7 +169,7 @@ export function creerBoucleVoixLocale(ports: PortsVoixLocale) {
     // transcription), plus the local-model turn and synthesis. A 90 s deadline
     // aborts a cold first turn the worker would have completed; bound the
     // whole turn at 10 min instead.
-    const epoch = generation, deadline = setTimeout(() => c.abort(), 600_000);
+    const epoch = generation, deadline = setTimeout(() => c.abort(), 3_600_000); // owner Q8: correctness over speed, one hour is only the safety net
     let stage: "stt" | "turn" | "tts" = "stt";
     try {
       ports.phase("transcription");
@@ -235,7 +237,15 @@ export function creerBoucleVoixLocale(ports: PortsVoixLocale) {
         });
       };
       ports.trace?.("tourEnvoye");
-      const result = await ports.repondre(texte, c.signal, (phrase) => { if (alive(epoch, c)) { dites += 1; speak(phrase); } },id);
+      // Not on the consultation screen (a patient is present), and never once she has started answering.
+      const patience = ports.noticePatience && !ports.consultation?.() ? setInterval(() => {
+        if (dites || !alive(epoch, c)) return;
+        const notice = ports.noticePatience!();
+        queue = queue.then(() => say(notice, (p) => ports.lire(notice, c.signal, p), epoch, c, false)).catch(() => { /* a missed reassurance is not a voice failure */ });
+      }, 20_000) : undefined;
+      let result: Awaited<ReturnType<PortsVoixLocale["repondre"]>>;
+      try { result = await ports.repondre(texte, c.signal, (phrase) => { if (alive(epoch, c)) { dites += 1; speak(phrase); } },id); }
+      finally { clearInterval(patience); }
       ports.trace?.("tourRecu");
       if (!alive(epoch, c)) return;
       if (result.speechAllowed!==false) {

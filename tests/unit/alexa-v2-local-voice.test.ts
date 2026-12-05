@@ -373,7 +373,7 @@ describe("wake-word conversation, barge-in and self-echo", () => {
     expect(ressembleEcho("vous avez trois rendez vous demain", "Vous avez trois rendez-vous demain matin.")).toBe(true);
   });
 
-  it("a conversation closes itself after 30 s of silence, opened by the wake word or by a click (T2.8)", async () => {
+  it("a conversation closes itself after 10 s of silence, opened by the wake word or by a click (T2.8, owner 2026-12-05)", async () => {
     const { vi } = await import("vitest");
     vi.useFakeTimers();
     try {
@@ -384,7 +384,7 @@ describe("wake-word conversation, barge-in and self-echo", () => {
       vi.advanceTimersByTime(1); expect(h.loop.active()).toBe(false);
       const manual = harness();
       await manual.loop.demarrer();
-      expect(CONVERSATION_SILENCE_MS).toBe(30_000);
+      expect(CONVERSATION_SILENCE_MS).toBe(10_000);
       vi.advanceTimersByTime(CONVERSATION_SILENCE_MS); expect(manual.loop.active()).toBe(false);
     } finally { vi.useRealTimers(); }
   });

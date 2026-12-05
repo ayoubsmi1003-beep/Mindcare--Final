@@ -1254,7 +1254,8 @@ const abonnesSouhait = new Set<(actif: boolean) => void>();
 export function voixSouhaitee(): boolean {
   if (typeof window === "undefined") return false;
   try {
-    return window.localStorage.getItem(CLE_SOUHAIT) === "1";
+    // Owner 2026-12-05: always listening by default; only the doctor's own « off » ("0") is remembered.
+    return window.localStorage.getItem(CLE_SOUHAIT) !== "0";
   } catch {
     // Stockage refusé (navigation privée, politique d'entreprise) : la voix
     // reste utilisable pour la session, simplement non mémorisée.
@@ -1265,8 +1266,7 @@ export function voixSouhaitee(): boolean {
 export function definirVoixSouhaitee(actif: boolean): void {
   if (typeof window !== "undefined") {
     try {
-      if (actif) window.localStorage.setItem(CLE_SOUHAIT, "1");
-      else window.localStorage.removeItem(CLE_SOUHAIT);
+      window.localStorage.setItem(CLE_SOUHAIT, actif ? "1" : "0");
     } catch {
       // Voir ci-dessus : on n'échoue pas sur un stockage indisponible.
     }

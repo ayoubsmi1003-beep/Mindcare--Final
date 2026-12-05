@@ -170,6 +170,7 @@ const loop = creerBoucleVoixLocale({
   speechWithheldNotice: text => dialogue(planRequest(text, null).language).speechWithheld,
   noticeIncompris: () => alexa.voixIncompris,
   noticeAuRevoir: () => alexa.voixAuRevoir,
+  noticePatience: () => alexa.voixPatience,
   consultation: () => typeof window !== "undefined" && window.location.pathname.startsWith("/consultation/"),
   decisionCarte: async (decision) => {
     for (const handler of decisionSubscribers) { const reponse = await handler(decision); if (reponse !== null) return reponse; }

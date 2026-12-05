@@ -3,10 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import { creerBoucleVoixLocale, estAuRevoir, estCorrection, type PortsVoixLocale, type TourVoix } from "@/shared/alexa/voice-loop";
 
 describe("clôture et correction", () => {
-  it.each(["Merci.", "Merci beaucoup Alexa", "Au revoir !", "D'accord, merci, au revoir.", "Parfait, merci."])("« %s » clôt la conversation", (texte) => {
+  it.each(["Merci.", "Merci beaucoup Alexa", "Au revoir !", "D'accord, merci, au revoir.", "Parfait, merci.", "Alexa, merci.", "C'est bon.", "Ça ira, merci.", "Stop.", "C'est tout."])("« %s » clôt la conversation", (texte) => {
     expect(estAuRevoir(texte)).toBe(true);
   });
-  it.each(["Merci de me montrer l'agenda de demain.", "Oui.", "Qui a dit merci ?", "Et le revoir quand ?"])("« %s » reste une demande", (texte) => {
+  it.each(["Merci de me montrer l'agenda de demain.", "Oui.", "Qui a dit merci ?", "Et le revoir quand ?", "Merci, et son prochain rendez-vous ?", "C'est bon pour l'ordonnance de demain ?", "Stop la sertraline ?"])("« %s » reste une demande", (texte) => {
     expect(estAuRevoir(texte)).toBe(false);
   });
   it("reconnaît une correction", () => {
@@ -57,5 +57,28 @@ describe("fenêtre de conversation", () => {
     await vi.waitFor(() => expect(h.questions).toHaveLength(2));
     expect(h.boucle.active()).toBe(true);
     h.boucle.arreter();
+  });
+});
+
+describe("patience pendant un long tour (Q8)", () => {
+  it("rassure toutes les 20 s tant que rien n'est dit, puis donne la réponse ; jamais en consultation", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      for (const consultation of [false, true]) {
+        let finir!: () => void;
+        const h = monter(["Quels rendez-vous demain ?"], {
+          noticePatience: () => "Je cherche toujours…",
+          consultation: () => consultation,
+          repondre: () => new Promise((r) => { finir = () => r({ texte: "Trois rendez-vous.", speechAllowed: true }); }),
+        });
+        await h.boucle.demarrer(); await h.dire();
+        await vi.waitFor(() => expect(finir).toBeTypeOf("function"));
+        vi.advanceTimersByTime(45_000);
+        finir();
+        await vi.waitFor(() => expect(h.dits.at(-1)).toBe("Trois rendez-vous."));
+        expect(h.dits.filter((d) => d === "Je cherche toujours…")).toHaveLength(consultation ? 0 : 2);
+        h.boucle.arreter();
+      }
+    } finally { vi.useRealTimers(); }
   });
 });
