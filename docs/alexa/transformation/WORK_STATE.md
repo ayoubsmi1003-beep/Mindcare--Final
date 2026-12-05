@@ -413,6 +413,10 @@ the read; « absents » are missed appointments (« il me manque » excluded aft
 appointments with no period are the upcoming ones; an unsure reading that read every word and holds a state or filter
 is used (measured: period alone 73 %, so excluded); diagnosis/drug conditions are linked before being called
 unsupported, and that message no longer claims patient lists cannot be filtered by them.
+Books after HC-2 (retrieval measured with the real readKnowledge): HC-2 right page among candidates 28/40, in final
+19/40, first 16/40 — 12 never found, 9 found then lost by the final selection. Tried and reverted: dense weight 1.5 and 2
+in the rank fusion (doctor and HC-2 unchanged, dev −1): the order is decided by the heuristic reranker (`rerank.ts`)
+after fusion, which is where the next book work belongs.
 d12-docteur (server of 7d835722): same as d11 except 016 (the « manque » regression, fixed in 7fbc1587) → 181/12/7.
 
 ## d10 and the HC-1 rerun (server 49ff3dad, coverage arbiter in)
