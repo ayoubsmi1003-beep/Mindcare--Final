@@ -326,6 +326,19 @@ Fixed after d7 (all unit-tested, 1365 pass):
   record, so the resolver asks which of the patients carrying it.
 E: now has 50 GB free (owner removed the old server copies, `dist-v2`, `dist-r8/r9/t23`).
 
+## Doctor set d8-docteur (2026-12-05, server of 50787505, graded by hand): 180 good, 13 partly, 7 wrong
+(The 298192c4 commit message says 14/6; the verdicts file `verdicts-d8-docteur.json` holds 180/13/7.) Timing on an idle
+PC: 19.6 min, median 1.0 s, p90 8.5 s, max 564 s (144, the model on an unsure route). Now right: 056 (2024, year
+said), 109, 111, 144, 151 (screen patient benyahia, your rule), 158, 159. Still partly: 107 (the typo reader rewrote
+« a-t-elle »), 112 (one prescription dated, no drug named), 160 (« infos administratives » asked which field).
+Fixed after d8 (298192c4): the dose-change test needs only the participle; « tous / l'ensemble de ses rendez-vous » is
+cued (no model); « infos administratives » is the whole record; a counted period is said once (« L'an passé : 1
+consultation. », not « … pour l'an passe »).
+All 7 wrong are book turns (093, 094, 098, 186, 190, 192, 195). e1eba4f1: « quand on arrête X » now reaches Stahl's
+« How to Stop » (terminology v5): doctor set 44/50 final, 43 first three, MRR 0.788 (from 43, 42, 0.768); dev 33/60, 27,
+0.444 (no loss). Tried and reverted: aliases retient→retention, neutrophiles→neutrophil (doctor no gain, dev −1).
+192: the right Maudsley page (p.520) is a lexical candidate but loses the final ranking to p.535.
+
 ## Run t6-docteur (2026-12-05, old 555 dev set, 357 turns, server of 51771387)
 Machine score 48.0 % (164/342), follow-ups 14/63, book page 27/60. **Not comparable with t3-full (54.4 %)**: the eval
 database was filled between them and the SQL truth changed on 151 of 357 turns (t3 got many « aucun » right on empty
