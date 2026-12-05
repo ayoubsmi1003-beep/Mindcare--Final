@@ -22,10 +22,11 @@ describe("a misheard name", () => {
     expect(result).toMatchObject({ status: "ambiguous", suggested: true, candidates: [{ patientId: id(1), label: "Karim Benali" }] });
   });
 
-  it("looks by sound when nothing matches as written, and reads nothing", async () => {
+  it("looks by sound when nothing matches as written, and reads nothing (lexicon gate unavailable: first letters)", async () => {
     const calls: string[] = [];
     const db = { rpc: async (name: string, args: Record<string, unknown>) => {
       calls.push(name);
+      if (name === "alexa_name_lexicon") return { ok: false, error: "unavailable" };
       if (name === "search_patients" && args["p_spec"]) return { ok: true, data: [{ search_patients: { total: 0, rows: [], complete: true, offset: 0, revision: "a".repeat(32) } }] };
       if (name === "search_patients" && args["p_query"] === "kar") return { ok: true, data: [row(1, "Karim", "Benali")] };
       return { ok: true, data: [] };
@@ -57,5 +58,23 @@ describe("the name check counts names, not approximate rows", () => {
     expect(await namesAnotherPatient(db([row(2, "Sitou", "Ation")]), ["situation"], id(1))).toBe(false);
     expect(await namesAnotherPatient(db([row(2, "Karim", "Haddad")]), ["karim"], id(1))).toBe(true);
     expect(await namesAnotherPatient(db([row(1, "Karim", "Benali")]), ["karim"], id(1))).toBe(false);
+  });
+});
+
+describe("a misheard name through the audited lexicon (C2)", () => {
+  const lex = (n: number, first: string, last: string) => ({ patient_id: id(n), first_name: first, last_name: last, archived: false });
+  const db = (lexicon: unknown[]) => ({ rpc: async (name: string, args: Record<string, unknown>) => {
+    if (name === "alexa_name_lexicon") return { ok: true, data: lexicon };
+    if (name === "search_patients" && args["p_spec"]) return { ok: true, data: [{ search_patients: { total: 0, rows: [], complete: true, offset: 0, revision: "a".repeat(32) } }] };
+    return { ok: true, data: [] };
+  } });
+  it("offers the one patient whose name sounds the same, for confirmation, when the search finds nobody", async () => {
+    const result = await resolvePatient(db([lex(1, "Mohamed", "Zerbouti"), lex(2, "Samir", "Kechroud")]) as never, { name: "Mouhamed Zerbouty" });
+    expect(result).toMatchObject({ status: "ambiguous", suggested: true, candidates: [{ patientId: id(1), label: "Mohamed Zerbouti" }] });
+  });
+  it("asks between two patients of the same name and offers nobody for a name nobody carries", async () => {
+    const twins = [lex(1, "Karim", "Zerbouti"), lex(2, "Karim", "Zerbouti")];
+    expect(await resolvePatient(db(twins) as never, { name: "Karime Zerbouti" })).toMatchObject({ status: "ambiguous", candidates: [{}, {}] });
+    expect(await resolvePatient(db(twins) as never, { name: "Brahim Lounici" })).toMatchObject({ status: "absent" });
   });
 });

@@ -1,5 +1,10 @@
 import type { DbPort } from "@/services/db/port";
 import { z } from "zod";
+import { decide, scoreAll } from "./name-index";
+import calibrated from "./name-thresholds.json";
+
+/** τ and μ frozen by the C3 calibration (scripts/alexa-v2/calibration/noms.calib.ts). */
+const nameThresholds = { tau: calibrated.tau ?? 0.9, margin: calibrated.margin ?? 0.1 };
 
 /** All labels and identity tokens are for local use; never include this result in egress. */
 export type PatientResolution =
@@ -74,8 +79,24 @@ export function closeNames(rows: readonly PatientRow[], name: string): { patient
       return { patientId: row.id, label: fullName(row) + detail };
     });
 }
-/** When nothing matches as written, look for sound-alike names by the first letters of each word. */
+const lexiconRow = z.object({ patient_id: z.uuid(), first_name: z.string().max(200), last_name: z.string().max(200), archived: z.boolean() });
+/**
+ * When nothing matches as written: every name the caller may see (audited lexicon gate, migration 244) scored by spelling,
+ * transliteration and sound (ENTITY_RESOLUTION §3–5). Always offered for confirmation, never resolved here: a decisive
+ * score offers one name, a close call up to three. Falls back to the first-letters search when the gate is unavailable.
+ */
 async function soundAlikeNames(db: Pick<DbPort, "rpc">, name: string, signal?: AbortSignal): Promise<{ patientId: string; label: string }[]> {
+  const lexicon = await db.rpc<unknown>("alexa_name_lexicon", {}).catch(() => null);
+  if (signal?.aborted) return [];
+  const rows = lexicon?.ok ? z.array(lexiconRow).safeParse(lexicon.data) : null;
+  if (rows?.success) {
+    const decision = decide(scoreAll(rows.data, name), nameThresholds);
+    return decision.kind === "resolved" ? [rows.data.find((r) => r.patient_id === decision.patientId)!].map((r) => ({ patientId: r.patient_id, label: `${r.first_name} ${r.last_name}`.trim() }))
+      : decision.kind === "ask" ? decision.candidates.map((c) => ({ patientId: c.patientId, label: c.label })) : [];
+  }
+  return firstLetterNames(db, name, signal);
+}
+async function firstLetterNames(db: Pick<DbPort, "rpc">, name: string, signal?: AbortSignal): Promise<{ patientId: string; label: string }[]> {
   const rows: PatientRow[] = [];
   for (const word of [...new Set(normalise(name).split(" ").filter(word => word.length >= 3))].slice(0, 2)) {
     if (signal?.aborted) return [];
