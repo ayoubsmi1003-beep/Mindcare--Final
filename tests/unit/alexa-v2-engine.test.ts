@@ -181,3 +181,25 @@ describe("alexa v2 book source read back", () => {
     expect(bookSourcesOf([{ type: "knowledge", label: "The Maudsley Prescribing Guidelines · Chapter 4 › Cannabis" }])).toEqual(["The Maudsley Prescribing Guidelines"]);
   });
 });
+
+describe("alexa v2 books against records", () => {
+  const traced = async (text: string, stored: unknown, page: string | null = null) => {
+    process.env["ALEXA_TRACE"] = "1";
+    try {
+      const events: AlexaEvent[] = [];
+      const deps: V2Dependencies = { actor: id, asOf: "2026-12-01T10:00:00Z",
+        db: { rpc: async <T,>() => ({ ok: true, data: [] as T[] }) }, knowledge: { rpc: async <T,>() => ({ data: stored as T, error: null }) }, infer: async () => "{}" };
+      await runAlexaV2({ text, conversationId: id, clientTurnId: id, appContext: { patientId: page, page: page ? "/patients/x" : "/jarvis" } }, deps, (e) => events.push(e), new AbortController().signal);
+      return JSON.stringify(events.filter((e) => e.type === "trace"));
+    } finally { delete process.env["ALEXA_TRACE"]; }
+  };
+  it("sends a drug question about nobody to the books, and a drug's standing on a patient page to that patient", async () => {
+    expect(await traced("valproate, quelle dose pour un patient de 70 kg ?", null)).toContain('"intent":"book"');
+    const other = "44444444-4444-4444-8444-444444444444";
+    expect(await traced("et la clozapine, il la prend encore ?", null, other)).toContain('"section":"treatments"');
+  });
+  it("leaves a book conversation when a part of the record is asked about the patient in view", async () => {
+    const book = { listIds: [], lastPlan: { intent: "book", subject: { ref: "none" }, book: { question_fr: "effets de la quétiapine", terms_en: [] } }, focusPatientId: id };
+    expect(await traced("son portable, c'est lequel déjà ?", book)).not.toContain('"intent":"book"');
+  });
+});

@@ -92,12 +92,12 @@ const SECTION_CUES: readonly (readonly [RouteLabel, RegExp])[] = [
   ["patient_diagnoses", /\bdiagnostics?\b/u],
   ["patient_adherence", /\bobservance\b/u],
   ["patient_scales", /\bechelles?\b|\bscores?\b/u],
-  ["patient_measurements", /\bpoids\b|\btaille\b|\btension\b|\bimc\b/u],
+  ["patient_measurements", /\bpoids\b|\btaille\b|\btension\b|\bimc\b|\bpes(?:e|ent|ait)\b|\bmesure\w*\b|\bgrossi\w*|\bmaigri\w*/u],
   ["patient_treatments", /\btraitements?\b|\bmedicaments?\b|\bprend(?:-il|-elle)? (?:quoi|comme)\b|\bsous quoi\b|\bordonnance (?:en cours|actuelle)\b|\b(?:sur )?(?:son|sa) ordonnance\b|\bprescriptions?\b|\bposologie\b|\bdoses?\b|\bantidepresseur\b|\bneuroleptique\b|\bantipsychotique\b|\banxiolytique\b/u],
   ["patient_summary", /\bfai[st]?(?:-moi)? le point\b|\bou (?:on|en) en est\b|\bsynthese\b|\bprise en charge\b|\bce que je dois savoir\b|\bresume (?:du|de son|de sa) dossier\b/u],
 ];
 /** Words naming a part of the record that the section cues do not hold. */
-const RECORD_PART = /\b(?:ages?|ans|telephone|numero|adresse|habite\w*|naissance|marie\w*|celibataire|situation|contact|urgence|identite|carte|rendez-vous|rdv|consultations?|seances?|visites?|notes?|plan|evaluation|resume\w*|dossier|paiements?|documents?|certificats?)\b/u;
+const RECORD_PART = /\b(?:ages?|ans|telephone|portable|mobile|numero|adresse|habite\w*|naissance|marie\w*|celibataire|situation|contact|urgence|identite|carte|rendez-vous|rdv|consultations?|seances?|visites?|notes?|plan|evaluation|resume\w*|dossier|paiements?|documents?|certificats?)\b/u;
 const ABOUT_A_GROUP =/\bpatient(?:e)?s\b|\blesquel\w*\b|\bparmi\b|\bcombien de\b|\bqui sont\b|\bceux\b|\bcelles\b|\bqui (?:est|a|prend)\b|\bchez qui\b/u;
 
 export interface Route { readonly label: RouteLabel; readonly p: number; readonly alt: RouteLabel }
@@ -191,7 +191,9 @@ function followUp(question: string, state: SlotState, last: Plan, asOf: string):
     const before = fold(last.book?.question_fr ?? "");
     const newDrug = (t.match(/[a-z]+/gu) ?? []).some((w) => isMedicationName(w) && !before.includes(w));
     const ownDomain = OWN_QUESTION.test(t.replace(/\blivres?\b/gu, " "));
-    if (words > 16 || newDrug || ownDomain || nameIn(question, state.vocabulary) || asksAboutOurPatients(question, { ...inView, lastWasPatient: false })) return null;
+    // A part of the record with a patient in view (« son adresse », « il pèse combien ») is that patient's, not the book's.
+    const recordAsked = inView.patient && (RECORD_PART.test(t) || SECTION_CUES.some(([, cue]) => cue.test(t))) && /\b(?:son|sa|ses|il|elle|lui)\b/u.test(t);
+    if (words > 16 || newDrug || ownDomain || recordAsked || nameIn(question, state.vocabulary) || asksAboutOurPatients(question, { ...inView, lastWasPatient: false })) return null;
     // « Et pour la catatonie ? » after the criteria of another disorder: the same aspect of a NEW disorder. The old topic would bring the first one back.
     const disorders = (s: string) => new Set((s.match(/[a-z-]+/gu) ?? []).filter((w) => w.length > 4 && (CLINICAL_STEMS.test(w) || mentionsBookTopic(w))));
     const said = disorders(t), was = disorders(before);

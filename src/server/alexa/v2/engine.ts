@@ -27,7 +27,9 @@ import { naturalLead } from "./phrase";
 import { planQuestion, type PlannerInfer } from "./planner";
 import { routePlan, type Embed } from "./router";
 import { resolvePlan, type Memory } from "./resolve";
-import { planFor, patientSection, notesSection, phoneLookupPlan, documentKindIn, financeModeIn, unreadByFullList, asksAboutTheLast, asksChangeIn, numbersLeftOut, correctTypos, fold, nameIn, profileFieldsIn } from "./slots";
+import { planFor, patientSection, notesSection, phoneLookupPlan, documentKindIn, financeModeIn, unreadByFullList, asksAboutTheLast, asksChangeIn, numbersLeftOut, correctTypos, fold, nameIn, profileFieldsIn, asksAboutThePatient } from "./slots";
+import { mentionsMedication } from "@/shared/alexa/medications";
+import { mentionsBookTopic } from "@/shared/alexa/book-topics";
 
 /** « Livre · p. N » from a passage's source label (« Titre · Section › … · 5e éd. · p. 158 »). */
 export function bookSourcesOf(sources: readonly { readonly type: string; readonly label: string }[]): string[] {
@@ -272,6 +274,12 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
     plan = notesSection(plan, input.text);
     // « Le portable de zerbouti », « l'âge de karim »: one person's read with nobody in view. Before asking « de quel
     // patient ? », the data says whether a word of the sentence is a patient's name; if so the resolver offers the names.
+    // A record read about nobody (no name, nobody in view, no « son / il ») that names a drug or a disorder asks the books.
+    if (plan.intent === "patient" && plan.subject.ref === "none" && !pagePatientId && !memory.focusPatientId && !forName && !nameIn(input.text, state.vocabulary)
+      && (mentionsMedication(fold(input.text)) || mentionsBookTopic(input.text)) && !asksAboutThePatient(input.text)) {
+      plan = { intent: "book", subject: { ref: "none" }, book: { question_fr: input.text.slice(0, 500), terms_en: [] } };
+      trace["dialogueAct"] = "record-to-book";
+    }
     if (forName && plan.subject.ref !== "list" && plan.subject.ref !== "listItem") plan = { ...plan, subject: { ref: "named", name: forName } };
     else if ((plan.subject.ref === "focus" || plan.subject.ref === "page") && !pagePatientId && !memory.focusPatientId) {
       const linked = await linkEntities(deps.db, input.text, asOf, signal).catch(() => null);

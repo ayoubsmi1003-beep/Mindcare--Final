@@ -1,4 +1,5 @@
 import { asksForAChange } from "@/shared/alexa/request-contract";
+import { mentionsMedication } from "@/shared/alexa/medications";
 import type { Plan } from "@/shared/alexa/v2/plan";
 import { fold, phoneIn, phoneLookupPlan } from "./slots";
 
@@ -21,8 +22,12 @@ const PRONOUN =/\b(?:son|sa|elle|il|lui|cette patiente|ce patient)\b/u;
  * lowercase. It is handed to the resolver (found, asked or absent), never dropped to the practice's agenda.
  */
 const OF_SOMEONE = /\b(?:rendez[- ]?vous|rdv|consultation|seance|visite)\s+(?:de|du|pour|chez)\s+(?!(?:demain|aujourd|apres|hier|avant|la |le |l'|les |ce |cet|cette|ces |mon |ma |mes |son |sa |ses |lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|\d|matin|soir|midi|patient|monsieur|madame|lui|elle)\b)([a-z][a-z'-]{2,30}(?: [a-z][a-z'-]{2,30})?)\s*(?:[?.!,]|$)/u;
+/** Where one patient stands with a drug: « en est où », « toujours sous », « il la prend encore ». */
+const DRUG_STATUS = /\b(?:en est ou|ou en est|ou on en est|toujours sous|encore sous|(?:il|elle) (?:la|le|les) prend(?: encore| toujours)?|(?:il|elle) prend (?:encore|toujours)|on l'a arrete\w*)\b/u;
 export function cuedPlan(question: string, routed: Plan | undefined, screen: { readonly pagePatient: boolean }): Plan | null {
   if (asksForAChange(question)) return null;
+  // On a patient's page, « et la clozapine, il la prend encore ? » asks that patient's treatment, not the books.
+  if (screen.pagePatient && DRUG_STATUS.test(fold(question)) && mentionsMedication(fold(question))) return { intent: "patient", subject: { ref: "page" }, section: "treatments" };
   const someone = OF_SOMEONE.exec(fold(question))?.[1];
   const named = routed?.subject.ref === "named" ? routed.subject : someone ? { ref: "named" as const, name: someone } : null;
   if (!named && phoneIn(question)) return phoneLookupPlan({ intent: "patients", subject: { ref: "none" } }, question);
