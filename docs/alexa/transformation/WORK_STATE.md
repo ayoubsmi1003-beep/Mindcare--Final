@@ -409,7 +409,9 @@ next honest measure. Failure themes (generalisable, not sentence fixes):
 ## Stop point (2026-12-05 night, usage limit) — where to resume
 - Voice: G1 adapter proven (siwis-medium 0 unmapped / 100, RTF 0.18; `piper-essai.py`), NOT wired into the worker
   (pinned inventory + owner licence decision). G2 speech normaliser live in the voice-out route (40f4b798).
-  Running when stopped: Kokoro round-trip baseline (`.eval-out/voix-piper/kokoro.log`), then F1 suite
+  G1 vs Kokoro (same 100 sentences, same PC): Kokoro median 13.1 s per sentence, RTF 2.55 (slower than real time),
+  round-trip WER 0.27; Piper siwis median 0.96 s, RTF 0.18, WER 0.265 — same intelligibility, about 14× faster.
+  Running when stopped: F1 suite
   (`.eval-out/voix-piper/f1.log`, script `f1-voix-synthetique.py`) — read both logs first.
 - H2 done: migrations 245–246 (fencing after a BLOCKING review; recheck OK), 15b467a0. H3 done for v2 (c07aa4fe):
   queue, lease, heartbeat, event log, finish, memory write retried. Next: H4 re-attach GET
