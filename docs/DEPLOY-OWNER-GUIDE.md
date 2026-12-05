@@ -42,12 +42,28 @@ Le médecin peut changer le mot de passe de l'accueil dans **Paramètres → Cab
 Si l'accueil ne trouve pas le cabinet, cliquer sur **Le cabinet n'apparaît pas ?** et
 saisir le nom du PC médecin, qui s'affiche sur son écran.
 
-## 4. Chaque jour
+## 4. Parler à Alexa (PC du médecin seulement)
+
+- **Windows d'abord :** Paramètres → Confidentialité → Microphone → autoriser l'accès au micro,
+  et **« Autoriser les applications de bureau à accéder au microphone »**.
+  (`rapport-materiel.cmd` dans `C:\Program Files\MindCare OS\resources\cabinet` le vérifie.)
+- Alexa **écoute en permanence** dès la connexion du médecin : dire **« Alexa »**, attendre
+  « Oui Docteur, je vous écoute », puis poser la question.
+- Après sa réponse, elle écoute encore **10 secondes** sans qu'il faille redire « Alexa ».
+- **« Merci »** (ou « au revoir », « c'est bon », « ça ira », « stop », « c'est tout ») la remet
+  en veille tout de suite.
+- **Écran de consultation :** dire « Alexa » avant chaque question (le patient est présent).
+- Une question difficile peut prendre du temps : elle dit « Je cherche toujours… » en attendant.
+  On peut l'interrompre en parlant pendant qu'elle répond.
+- Pour couper l'écoute permanente : le bouton micro « mains libres » ; ce choix est retenu.
+- Le PC de l'accueil n'a ni micro ni modèles vocaux : on y tape les questions.
+
+## 5. Chaque jour
 
 Allumer d'abord le PC du médecin, puis l'accueil. Tout redémarre seul après une coupure
 de courant ou un redémarrage de Windows.
 
-## 5. Si un écran d'erreur apparaît
+## 6. Si un écran d'erreur apparaît
 
 | Bouton | Effet |
 |---|---|
@@ -60,10 +76,25 @@ de courant ou un redémarrage de Windows.
 Si la toute première préparation a été interrompue (coupure, fermeture), MindCare la
 recommence seul au lancement suivant (deux fois au plus).
 
-## 6. À savoir
+## 7. Mettre à jour
 
-- Les données du cabinet sont dans `C:\ProgramData\MindCare`. Une mise à jour **ne les
-  efface pas**.
-- Mettre à jour = lancer `MindCare OS.exe` depuis le nouveau dossier.
-- Pas encore vérifié sur vos deux vrais PC : le premier essai au cabinet sert de réception
-  (voir `docs/QUALIFICATION-DEUX-PC.md`).
+1. Copier le **nouveau** dossier `win-unpacked` sur le PC du médecin.
+2. Double-cliquer sur son `MindCare OS.exe`, répondre **Oui**, accepter la demande de Windows.
+3. Au démarrage, MindCare **sauvegarde d'abord la base** dans `C:\ProgramData\MindCare\backups`
+   (fichier `avant-mise-a-jour-….dump` et son empreinte `.sha256`), puis applique les nouveautés.
+   Si quelque chose échoue, il refuse de démarrer avec un message clair : **rien n'est perdu**,
+   la sauvegarde reste dans `backups`.
+4. L'ancienne version reste à côté : `C:\Program Files\MindCare OS (precedente)`.
+5. Faire de même sur le PC de l'accueil.
+
+Les données du cabinet sont dans `C:\ProgramData\MindCare`. Une mise à jour **ne les efface pas**.
+
+## 8. Contrôle au cabinet (les deux PC)
+
+Le lien entre les deux PC n'a pas pu être essayé sur vos vrais postes (voir `docs/QUALIFICATION-DEUX-PC.md`) :
+
+- [ ] PC médecin : connexion `drlarbi` / `admin`, liste des patients vide, aperçu d'un document avec l'en-tête du Dr Larbi.
+- [ ] PC médecin : « Alexa, qui vient demain ? », puis une seconde question sans « Alexa », puis « merci ».
+- [ ] Accueil : appairage avec le code (5 min), connexion `admin` / `admin`.
+- [ ] Accueil : créer un rendez-vous ; il apparaît sur le PC médecin.
+- [ ] Redémarrer le PC médecin : l'accueil se reconnecte seul après quelques minutes.
