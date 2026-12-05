@@ -37,6 +37,25 @@ export async function ensureAlexaConversation(): Promise<string> {
 }
 export interface AlexaContinuationProgress {kind:"application"|"analysis"|"document"|"notes"|"calendar"|"timeline";completedBatches:number;position:number}
 export interface AlexaTurnResult { texte: string; sources: AlexaSource[]; blocks?:AlexaAnswerBlock[]; patientId: string | null; limited: boolean; persiste: boolean; status?: import("@/shared/alexa/agent").AgentTerminal; parts?: import("@/shared/alexa/agent").RequestPart[]; speechAllowed?:boolean; porteIdentite?:boolean; /** Ce que la voix doit dire, quand il diffère du texte affiché (consultation ouverte). */ parole?:string; navigation?: AlexaNavigation; proposal?:AlexaProposal; progress?:{completedBatches:number;complete:boolean} }
+/**
+ * H4 re-attach: after a broken stream, the turn's own log (migrations 245–246) is read until the turn has ended; the events
+ * not heard yet are returned as stream records for the same reader. Null when the log cannot finish the turn.
+ */
+async function resumedRecords(turnId: string, heard: number, proposalSeen: boolean, signal?: AbortSignal): Promise<string | null> {
+  for (let tries = 0; tries < 300; tries++) {
+    if (signal?.aborted) return null;
+    const read = await db().invokeFunction<{ state?: string; events?: { kind?: string; payload?: { type?: string } }[] }>("alexa-turn-reattach", { clientTurnId: turnId, after: 0 }, signal);
+    if (!read.ok) return null;
+    if (["done", "failed", "cancelled", "interrupted"].includes(read.data.state ?? "")) {
+      let skipped = 0;
+      const unheard = (read.data.events ?? []).map((e) => e.payload).filter((e): e is { type?: string } => !!e && typeof e === "object")
+        .filter((e) => e.type === "sentence" ? ++skipped > heard : !(e.type === "proposal" && proposalSeen));
+      return unheard.some((e) => e.type === "done") ? unheard.map((e) => `data: ${JSON.stringify(e)}\n\n`).join("") : null;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+  }
+  return null;
+}
 export class AlexaTurnError extends Error {
   constructor(message: string, readonly partial: boolean) { super(message); this.name = "AlexaTurnError"; }
 }
@@ -94,7 +113,8 @@ export async function envoyerTourAlexa(text: string, signal?: AbortSignal, callb
   for(;;){
     checkScope();
     if(continuationToken){if(seenTokens.has(continuationToken))throw new Error(alexa.format);seenTokens.add(continuationToken);}
-    const response=await db().invokeFunctionStream("alexa-turn",{text,conversationId:id,clientTurnId:batchNumber===0?(callbacks.clientTurnId??crypto.randomUUID()):crypto.randomUUID(),appContext,...(continuationToken?{continuationToken}:{})},signal);
+    const turnId=batchNumber===0?(callbacks.clientTurnId??crypto.randomUUID()):crypto.randomUUID();
+    const response=await db().invokeFunctionStream("alexa-turn",{text,conversationId:id,clientTurnId:turnId,appContext,...(continuationToken?{continuationToken}:{})},signal);
     if(!response.ok)throw new Error(alexa.lectureIndisponible);
     const reader=response.data.getReader(),decoder=new TextDecoder();
     let pending="",batchAnswer="",batchDone=false,batchLimited=true,batchPersiste=false,batchPatientId:string|null=null,batchReplacePatient=false;
@@ -103,7 +123,10 @@ export async function envoyerTourAlexa(text: string, signal?: AbortSignal, callb
     const batchSources:AlexaSource[]=[],batchBlocks:AlexaAnswerBlock[]=[];
     try{
       for(;;){
-        checkScope();const chunk=await reader.read();checkScope();pending+=decoder.decode(chunk.value,{stream:!chunk.done});
+        checkScope();let chunk:ReadableStreamReadResult<Uint8Array>;
+        // H4: a broken stream is finished from the turn's own log, never asked again.
+        try{chunk=await reader.read();}catch(broken){const resumed=signal?.aborted?null:await resumedRecords(turnId,batchBlocks.length,!!batchProposal,signal);if(resumed===null)throw broken;pending+=resumed;chunk={done:true,value:undefined};}
+        checkScope();pending+=decoder.decode(chunk.value,{stream:!chunk.done});
         if(pending.length>256_000)throw new Error(alexa.format);
         let boundary:number;
         while((boundary=pending.indexOf("\n\n"))!==-1){

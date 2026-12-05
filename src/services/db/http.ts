@@ -312,7 +312,7 @@ export const httpDbPort: DbPort = {
    * entre la phase 4 et la phase 5. Les écrans cliniques, eux, fonctionnent.
    */
   invokeFunction: <T>(name: string, body: unknown, signal?: AbortSignal) =>
-    poster<T>(name === "alexa-summary" ? "/api/alexa/summary" : name === "alexa-qualify" ? "/api/alexa/qualify" : `/api/jarvis/${encodeURIComponent(name)}`, body, `http.invoke:${name}`, signal),
+    poster<T>(name === "alexa-summary" ? "/api/alexa/summary" : name === "alexa-qualify" ? "/api/alexa/qualify" : name === "alexa-turn-reattach" ? "/api/alexa/turn/reattach" : `/api/jarvis/${encodeURIComponent(name)}`, body, `http.invoke:${name}`, signal),
 
   invokeFunctionStream: async (name: string, body: unknown, signal?: AbortSignal) => {
     let reponse: Response;
