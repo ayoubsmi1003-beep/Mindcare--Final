@@ -2,8 +2,9 @@ import { routeExamples, type RouteLabel } from "@/i18n/alexa-routes";
 import type { Plan } from "@/shared/alexa/v2/plan";
 import { vecteurRequeteSecondaireProduction } from "@/server/knowledge/vecteur-secondaire-production";
 import { isMedicationName } from "@/shared/alexa/medications";
+import { mentionsBookTopic } from "@/shared/alexa/book-topics";
 import { readFamily } from "@/shared/alexa/patient-question";
-import { asksForAChange, isClinicalKnowledgeQuestion } from "@/shared/alexa/request-contract";
+import { asksForAChange, CLINICAL_STEMS, isClinicalKnowledgeQuestion } from "@/shared/alexa/request-contract";
 import { fold, findPeriods, nameIn, planFor, unreadOf, asksAboutOurPatients, continuesThePatient, type SlotState } from "./slots";
 import weights from "./router-weights.json";
 
@@ -170,6 +171,14 @@ function followUp(question: string, state: SlotState, last: Plan, asOf: string):
     const newDrug = (t.match(/[a-z]+/gu) ?? []).some((w) => isMedicationName(w) && !before.includes(w));
     const ownDomain = OWN_QUESTION.test(t.replace(/\blivres?\b/gu, " "));
     if (words > 16 || newDrug || ownDomain || nameIn(question, state.vocabulary) || asksAboutOurPatients(question, { ...inView, lastWasPatient: false })) return null;
+    // « Et pour l'hypomanie ? » after the criteria of mania: the same aspect of a NEW disorder. The old topic would bring mania back.
+    const disorders = (s: string) => new Set((s.match(/[a-z-]+/gu) ?? []).filter((w) => w.length > 4 && (CLINICAL_STEMS.test(w) || mentionsBookTopic(w))));
+    const said = disorders(t), was = disorders(before);
+    const fresh = [...said].some((w) => !was.has(w));
+    if (fresh && words <= 8) {
+      const aspect = before.match(/\b(?:criteres?|symptomes?|duree|definition|traitement|posologie|effets? (?:indesirables|secondaires)|surveillance|bilan|evolution|prevalence|diagnostic differentiel)\b/u)?.[0];
+      return { intent: "book", subject: { ref: "none" }, book: { question_fr: `${aspect ? `${aspect} ` : ""}${question}`.slice(0, 500), terms_en: [] } };
+    }
     return { intent: "book", subject: { ref: "none" }, book: { question_fr: question.slice(0, 500), terms_en: [], follow_up: true } };
   }
   // « Non, je voulais dire X »: the last question, about X.

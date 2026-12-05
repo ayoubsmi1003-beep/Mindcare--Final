@@ -290,6 +290,20 @@ firing on an agenda question, « que se passe-t-il quand » taken as a visit, un
 patient-screen consultation counts. Still open: book retrieval (8 wrong, 7 partly), two-part questions (138-140), past
 and future appointments of one patient (144), how care evolved (143), lost connections in the harness (007, 070).
 
+## Doctor set d3-docteur (2026-12-05, server of 1c54e8fa): 164 good, 22 partly, 14 wrong
+Then 695f54cd fixed allergy counts, « lequel » lists, and the record part named about the patient in view.
+
+## WP-E2 book work (2026-12-05) — measured with `mesure-recherche.mjs --fichier tests/eval/alexa-v2-docteur/questions.json`
+A passage counts when it holds every expected fact. Baseline: doctor set final 41/50, first three 39, MRR 0.732; dev
+book turns final 32/60, first three 26, MRR 0.438. Adopted (no turn lost on either set): dense-only neighbours rank after
+every word match above the bar (a83528f5); no bibliography or index page as evidence, spoken framing words (« ça dure »,
+« atteint ») out of the AND word gate (ccdd77af). Now: doctor 43/50 final, 42 first three, MRR 0.768; dev 33/60, 27.
+Book follow-up naming a new disorder keeps the aspect and drops the old topic (not measurable by the script: the engine).
+Limits found, not fixable without re-chunking (STRUCT-V2, postponed): Stahl's lorazepam « Elderly » heading was lost in
+chunking (its dose sits under « Pregnancy »); long criteria passages (PTSD, 13.7 KB) exceed the 10 400 quote budget and
+are withheld whole by design (precautions kept whole) — quoting part of a criteria list is an **owner decision**.
+Not in candidates: hyperprolactinaemia options, buprenorphine retention, valbenazine stop, synthetic cannabinoids.
+
 ## Migration 243 (735db669, 2026-12-05, owner standing OK) — patient-list filters
 Address (missing/present/contains), marital status (missing/present/eq enum), emergency contact (missing/present),
 allergy (present/eq substance, current = latest event `noted`; clinical), medication `missing` (no active treatment;

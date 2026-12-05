@@ -182,3 +182,16 @@ describe("the record reads a round of grading asked for", () => {
     expect(profileFieldsIn("Il est divorcé ?")).toContain("marital_status");
   });
 });
+
+describe("book follow-ups", () => {
+  const embed = async () => null;
+  const state = (lastPlan: Plan) => ({ page: "jarvis", pagePatient: false, focusPatient: false, listSize: 0, lastPlan });
+  it("a new disorder keeps the aspect and drops the old topic; a plain aspect keeps the topic", async () => {
+    const last: Plan = { intent: "book", subject: { ref: "none" }, book: { question_fr: "Quels sont les critères de la manie ?", terms_en: [] } };
+    const fresh = await routePlan("Et pour la catatonie ?", state(last), "2026-12-05T09:00:00+01:00", embed as never);
+    expect(fresh?.plan.book).toMatchObject({ question_fr: "criteres Et pour la catatonie ?" });
+    expect(fresh?.plan.book?.follow_up).toBeUndefined();
+    const aspect = await routePlan("Et chez l'enfant ?", state(last), "2026-12-05T09:00:00+01:00", embed as never);
+    expect(aspect?.plan.book?.follow_up).toBe(true);
+  });
+});
