@@ -22,7 +22,7 @@ Specs: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | H3 | done for v2: queue, lease, heartbeat, event log, finish, memory write retried; chaos 4/4 | Ordered runner, lease, heartbeat, events, cancel, re-attach | H2 | chaos-tours.mjs | c07aa4fe |
 | H4 | done: re-attach route + client resume from the log | Client re-attaches and never speaks a cancelled turn | H3 | alexa-turn-resume test | 82451ed5 |
 | H5 | waiting | Scheduler lanes, one LLM slot, thread policy, RAM guard | H1 | — | — |
-| H6 | waiting | Stage telemetry and diagnostic report | H3 | — | — |
+| H6 | doing: codes-only stage log + diagnostic script; voice stages not yet | Stage telemetry and diagnostic report | H3 | alexa-v2-stage-log test | 8165ae51 |
 | B1a | done | Date ranges and limits read whole, or asked | A4 | this session | d7ad7df5 |
 | B1b | ready | Structured TimeSpec; phrase table ≥ 150 | B1a | — | — |
 | B2a | done | Registry of what each v2 read really does | A4 | this session | f8d927d7 |
@@ -64,8 +64,8 @@ Specs: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | G5 | waiting | Endpointing measurement | F1 | — | — |
 | G6 | waiting | Piper default; remove Kokoro from the package | G2 go | — | — |
 | G7 | waiting | Remove the retired live-voice path | G3 | — | — |
-| I1 | done: HC-1 written blind; hc1-a 66/13/31 (blind), hc1-b 74/12/24 (seen) | HC-1 hold-out, sealed | B2 | verdicts-hc1-*.json | 97c37847 |
-| I2 | doing: doctor set by hand … d9 183/11/6, d10 182/12/6 | Workflow scripts and component suites in the harness | B2, D2 | verdicts-d9-docteur.json | 9c2b58c6 |
+| I1 | done: HC-1 blind 60 %; HC-2 blind 54 % (app 66 %, books 33 %); HC-3 after general work | HC-1 hold-out, sealed | B2 | verdicts-hc2-a.json | c4bc166c |
+| I2 | doing: doctor set by hand … d11 182/12/6, d12 181/12/7 (016 fixed after) | Workflow scripts and component suites in the harness | B2, D2 | verdicts-d11-docteur.json | 34f38864 |
 | I3 | doing: t1-full 45.3 %; t3-full 54.4 % (186/342); t4-guards merged 56.1 % (partial rerun); S1/S2 not met | Full dev rerun and taxonomy after each phase | end of each phase | this session | 45349919 |
 | J1 | waiting | Gate run | all | — | — |
 | J2 | waiting: owner | Optional owner listening session | G2 | — | — |

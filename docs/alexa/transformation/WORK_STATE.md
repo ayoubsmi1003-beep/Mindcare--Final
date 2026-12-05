@@ -417,6 +417,8 @@ Books after HC-2 (retrieval measured with the real readKnowledge): HC-2 right pa
 19/40, first 16/40 — 12 never found, 9 found then lost by the final selection. Tried and reverted: dense weight 1.5 and 2
 in the rank fusion (doctor and HC-2 unchanged, dev −1): the order is decided by the heuristic reranker (`rerank.ts`)
 after fusion, which is where the next book work belongs.
+Also tried (not kept): the pre-a83528f5 dense-after-words rule — HC-2 final 20/40 (+1) but first three 18 (−1), doctor
+43/50 (−1), dev unchanged: no net gain. Book work needs evidence windows and better FR→EN query terms, not thresholds.
 d12-docteur (server of 7d835722): same as d11 except 016 (the « manque » regression, fixed in 7fbc1587) → 181/12/7.
 
 ## d10 and the HC-1 rerun (server 49ff3dad, coverage arbiter in)
