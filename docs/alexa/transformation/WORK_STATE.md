@@ -301,6 +301,15 @@ unanswered « did you mean »), 144 (past and future appointments of one patient
 Caution: five rounds were tuned on this set; it is now a development set. Generalisation is checked on the older 555 dev
 set (run t6-docteur) and must later be proven on a blind hold-out (I1).
 
+## Doctor set d6-docteur (2026-12-05, server of d030e01e, graded by hand): 166 good, 21 partly, 13 wrong
+Four wrong turns (072, 073, 075, 079) were the entity-linker read failing under load and falling to the slow model
+(877 s, « two readings »); rerun alone they are right, and e8e3be99 retries the read once and traces a failure.
+Now right: 140 (both parts). Fixed after the run (e8e3be99): 127 said twice, 139 « prochaine consultation ».
+Timing 39 min, median 1.2 s, p90 8.8 s — **not comparable with d5 (8.4 min)**: tests and type checks ran on the same
+PC during the run. Measure the next run with the PC otherwise idle. E: has 6 GB free and each server copy is about
+2.2 GB: the new build is now **moved** (`mv resources/serveur .eval-out/dist-v3m/resources/serveur`, same drive, no
+space used), not copied. `--dist resources` does not work: the worktree has no Qwen3-4B model.
+
 ## Run t6-docteur (2026-12-05, old 555 dev set, 357 turns, server of 51771387)
 Machine score 48.0 % (164/342), follow-ups 14/63, book page 27/60. **Not comparable with t3-full (54.4 %)**: the eval
 database was filled between them and the SQL truth changed on 151 of 357 turns (t3 got many « aucun » right on empty
