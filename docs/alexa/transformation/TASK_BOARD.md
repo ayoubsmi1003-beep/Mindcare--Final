@@ -18,9 +18,9 @@ Specs: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | A4 | done | Gold plan for every scored dev turn | A2 | this session | a59aa7f8 |
 | A5 | waiting | Replay one turn; run substitution experiments | A3, A4 | — | — |
 | H1 | doing: eval-run profile measured, ONNX audit done (no duplicate); voice profiles and clinic PC open | ◆ Measure memory and CPU; audit duplicate ONNX sessions | A0 | RESOURCE_SCHEDULER §1 | 222aaaba |
-| H2 | waiting | Migration 240: turn jobs, events, gates, claim v-next | A0 | — | — |
-| H3 | waiting | Ordered runner, lease, heartbeat, events, cancel, re-attach | H2 | — | — |
-| H4 | waiting | Client re-attaches and never speaks a cancelled turn | H3 | — | — |
+| H2 | done: migrations 245-246 (fencing after review), checkpoint 53/53 | Migration 240: turn jobs, events, gates, claim v-next | A0 | checkpoint-alexa-durable-turns.sql | 15b467a0 |
+| H3 | done for v2: queue, lease, heartbeat, event log, finish, memory write retried; chaos 4/4 | Ordered runner, lease, heartbeat, events, cancel, re-attach | H2 | chaos-tours.mjs | c07aa4fe |
+| H4 | done: re-attach route + client resume from the log | Client re-attaches and never speaks a cancelled turn | H3 | alexa-turn-resume test | 82451ed5 |
 | H5 | waiting | Scheduler lanes, one LLM slot, thread policy, RAM guard | H1 | — | — |
 | H6 | waiting | Stage telemetry and diagnostic report | H3 | — | — |
 | B1a | done | Date ranges and limits read whole, or asked | A4 | this session | d7ad7df5 |
@@ -52,7 +52,7 @@ Specs: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | E3 | done: head arm re-measured, hurts on all three sets; window arms not built | ◆ mmarco four-arm experiment | E2 | WORK_STATE | 9c2b58c6 |
 | E4 | doing: « sur quelle page ? » from memory done; insufficient-evidence open | Book follow-ups and insufficient evidence | E2, D1 | engine tests | 3f0100a6 |
 | E5 | waiting | Enable mmarco (only if E3 says go) | E3 go | — | — |
-| F1 | waiting | ◆ Synthetic speech suites; beam; noise suppression | G1 | — | — |
+| F1 | done (synthetic): beam 1 best clean; names heard 2-3/11, drugs 8/12 | ◆ Synthetic speech suites; beam; noise suppression | G1 | f1-voix-synthetique.py | a2f34c27 |
 | F2 | waiting | ◆ Does word probability predict errors? | F1 | — | — |
 | F3 | waiting | ◆ Hotword three-arm experiment | F1, C2 | — | — |
 | F4 | waiting | ◆ Encode once, decode with several prompts; N-best | F1 | — | — |
