@@ -1,0 +1,2087 @@
+[
+ {
+  "id": "hc1-001",
+  "categorie": "holdout",
+  "family": "hc1-001",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "combien de patients j'ai en tout",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(*) as total from app.patients p"
+  }
+ },
+ {
+  "id": "hc1-002",
+  "categorie": "holdout",
+  "family": "hc1-002",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "j'ai combien de mineurs dans la patientèle ?",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(*) as total from app.patients p where date_part('year', age(((:as_of)::timestamptz at time zone 'Africa/Algiers')::date, p.birth_date))::int < 18"
+  }
+ },
+ {
+  "id": "hc1-003",
+  "categorie": "holdout",
+  "family": "hc1-003",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "les patients qui n'ont pas de numéro de tel",
+  "expect": {
+   "type": "answer",
+   "oracle": "select p.first_name, p.last_name, count(*) over() as total from app.patients p where coalesce(p.phone,'')='' order by p.last_name"
+  }
+ },
+ {
+  "id": "hc1-004",
+  "categorie": "holdout",
+  "family": "hc1-004",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "combien de dossiers sans piece d'identité",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(*) as total from app.patients p where coalesce(p.id_document_number,'')=''"
+  }
+ },
+ {
+  "id": "hc1-005",
+  "categorie": "holdout",
+  "family": "hc1-005",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "y a combien de patients sans adresse",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(*) as total from app.patients p where coalesce(p.address,'')=''"
+  }
+ },
+ {
+  "id": "hc1-006",
+  "categorie": "holdout",
+  "family": "hc1-006",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "combien de schizophrènes je suis",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(distinct d.patient_id) as total from app.diagnoses d join app.patients p on p.id=d.patient_id where d.resolved_at is null and d.label ilike '%schizophr%' and true"
+  }
+ },
+ {
+  "id": "hc1-007",
+  "categorie": "holdout",
+  "family": "hc1-007",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "combien de patients sous sertraline actuellement",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(distinct t.patient_id) as total from app.patient_treatments t join app.medications m on m.id=t.medication_id where t.status='active' and (m.inn ilike '%sertraline%' or m.brand_name ilike '%sertraline%')"
+  }
+ },
+ {
+  "id": "hc1-008",
+  "categorie": "holdout",
+  "family": "hc1-008",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "qui vient aujourd'hui",
+  "expect": {
+   "type": "answer",
+   "oracle": "select p.first_name, p.last_name, a.starts_at, a.status, count(*) over() as total from app.appointments a join app.patients p on p.id=a.patient_id where (a.starts_at at time zone 'Africa/Algiers')::date = ((:as_of)::timestamptz at time zone 'Africa/Algiers')::date + 0 and a.status not in ('cancelled','no_show') order by a.starts_at"
+  }
+ },
+ {
+  "id": "hc1-009",
+  "categorie": "holdout",
+  "family": "hc1-009",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "le planning de demain",
+  "expect": {
+   "type": "answer",
+   "oracle": "select p.first_name, p.last_name, a.starts_at, a.status, count(*) over() as total from app.appointments a join app.patients p on p.id=a.patient_id where (a.starts_at at time zone 'Africa/Algiers')::date = ((:as_of)::timestamptz at time zone 'Africa/Algiers')::date + 1 and a.status not in ('cancelled','no_show') order by a.starts_at"
+  }
+ },
+ {
+  "id": "hc1-010",
+  "categorie": "holdout",
+  "family": "hc1-010",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "combien de rendez-vous la semaine prochaine",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(*) as total from app.appointments a where a.starts_at >= (date_trunc('week', ((:as_of)::timestamptz at time zone 'Africa/Algiers')::date) + interval '7 days') at time zone 'Africa/Algiers' and a.starts_at < (date_trunc('week', ((:as_of)::timestamptz at time zone 'Africa/Algiers')::date) + interval '14 days') at time zone 'Africa/Algiers' and a.status not in ('cancelled','no_show')"
+  }
+ },
+ {
+  "id": "hc1-011",
+  "categorie": "holdout",
+  "family": "hc1-011",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "les rdv annulés cette semaine",
+  "expect": {
+   "type": "answer",
+   "oracle": "select p.first_name, p.last_name, a.starts_at, count(*) over() as total from app.appointments a join app.patients p on p.id=a.patient_id where a.status='cancelled' and (a.starts_at at time zone 'Africa/Algiers')::date >= date_trunc('week', ((:as_of)::timestamptz at time zone 'Africa/Algiers')::date)::date and (a.starts_at at time zone 'Africa/Algiers')::date < date_trunc('week', ((:as_of)::timestamptz at time zone 'Africa/Algiers')::date)::date + 7 order by a.starts_at"
+  }
+ },
+ {
+  "id": "hc1-012",
+  "categorie": "holdout",
+  "family": "hc1-012",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "rdv à venir pas encore confirmés, combien ?",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(*) as total from app.appointments a where a.status='requested' and a.starts_at > (:as_of)::timestamptz"
+  }
+ },
+ {
+  "id": "hc1-013",
+  "categorie": "holdout",
+  "family": "hc1-013",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "patients pas revus depuis plus d'un an",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(*) as total from (select c.patient_id from app.consultations c group by 1 having max(c.started_at) < (:as_of)::timestamptz - interval '1 year') x"
+  }
+ },
+ {
+  "id": "hc1-014",
+  "categorie": "holdout",
+  "family": "hc1-014",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "les plus de 65 ans j'en ai combien",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(*) as total from app.patients p where date_part('year', age(((:as_of)::timestamptz at time zone 'Africa/Algiers')::date, p.birth_date))::int >= 65"
+  }
+ },
+ {
+  "id": "hc1-015",
+  "categorie": "holdout",
+  "family": "hc1-015",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "combien de patients allergiques a la penicilline",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(distinct a.patient_id) as total from app.patient_allergy_events a where a.substance ilike 'p_nicilline%'"
+  }
+ },
+ {
+  "id": "hc1-016",
+  "categorie": "holdout",
+  "family": "hc1-016",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "le téléphone de rafik",
+  "expect": {
+   "type": "answer",
+   "oracle": "select p.first_name, p.last_name, p.birth_date, count(*) over() as total from app.patients p where lower(p.first_name)='rafik' order by p.last_name"
+  }
+ },
+ {
+  "id": "hc1-017",
+  "categorie": "holdout",
+  "family": "hc1-017",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "quel âge a samira ?",
+  "expect": {
+   "type": "answer",
+   "oracle": "select p.first_name, p.last_name, p.birth_date, count(*) over() as total from app.patients p where lower(p.first_name)='samira' order by p.last_name"
+  }
+ },
+ {
+  "id": "hc1-018",
+  "categorie": "holdout",
+  "family": "hc1-018",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "prochain rendez-vous de ouarous",
+  "expect": {
+   "type": "answer",
+   "oracle": "select min(a.starts_at) as next_appointment from app.appointments a join app.patients p on p.id=a.patient_id where lower(p.last_name)='ouarous' and a.starts_at > (:as_of)::timestamptz and a.status not in ('cancelled','no_show')"
+  }
+ },
+ {
+  "id": "hc1-019",
+  "categorie": "holdout",
+  "family": "hc1-019",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "hoceima djellali elle prend quoi comme traitement",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(t.id) as total, string_agg(m.brand_name||' '||t.dose||' '||coalesce(t.dose_unit,'')||', '||coalesce(t.frequency,''), ' ; ' order by m.brand_name) as active_treatments from app.patients p left join app.patient_treatments t on t.patient_id=p.id and t.status='active' left join app.medications m on m.id=t.medication_id where lower(p.first_name)='hoceima' and lower(p.last_name)='djellali'"
+  }
+ },
+ {
+  "id": "hc1-020",
+  "categorie": "holdout",
+  "family": "hc1-020",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "abdelkrim beldjoudy il est allergique à quoi",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(a.id) as total, string_agg(a.substance||' ('||a.severity||')', ', ') as allergies from app.patients p left join app.patient_allergy_events a on a.patient_id=p.id where lower(p.first_name)='abdelkrim' and lower(p.last_name)='beldjoudi'"
+  }
+ },
+ {
+  "id": "hc1-021",
+  "categorie": "holdout",
+  "family": "hc1-021",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "derniere consultation de samah briber c'était quand",
+  "expect": {
+   "type": "answer",
+   "oracle": "select max(c.started_at) as last_visit from app.consultations c join app.patients p on p.id=c.patient_id where lower(p.first_name)='samah' and lower(p.last_name)='briber' and c.started_at < (:as_of)::timestamptz"
+  }
+ },
+ {
+  "id": "hc1-022",
+  "categorie": "holdout",
+  "family": "hc1-022",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "les patients de moins de 18 ans sous traitement, combien",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(distinct p.id) as total from app.patients p join app.patient_treatments t on t.patient_id=p.id and t.status='active' where date_part('year', age(((:as_of)::timestamptz at time zone 'Africa/Algiers')::date, p.birth_date))::int < 18"
+  }
+ },
+ {
+  "id": "hc1-023",
+  "categorie": "holdout",
+  "family": "hc1-023",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "combien de toc dans mes patients",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(distinct d.patient_id) as total from app.diagnoses d join app.patients p on p.id=d.patient_id where d.resolved_at is null and d.label ilike '%obsessionnel%' and true"
+  }
+ },
+ {
+  "id": "hc1-024",
+  "categorie": "holdout",
+  "family": "hc1-024",
+  "domain": "app",
+  "conversation": "h1",
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "combien de femmes dans mes patients",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(*) as total from app.patients p where p.sex='F'"
+  }
+ },
+ {
+  "id": "hc1-025",
+  "categorie": "holdout",
+  "family": "hc1-025",
+  "domain": "app",
+  "conversation": "h1",
+  "turn": 2,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "et les hommes ?",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(*) as total from app.patients p where p.sex='M'"
+  }
+ },
+ {
+  "id": "hc1-026",
+  "categorie": "holdout",
+  "family": "hc1-026",
+  "domain": "app",
+  "conversation": "h1",
+  "turn": 3,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "parmi eux combien de mineurs",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(*) as total from app.patients p where p.sex='M' and date_part('year', age(((:as_of)::timestamptz at time zone 'Africa/Algiers')::date, p.birth_date))::int < 18"
+  }
+ },
+ {
+  "id": "hc1-027",
+  "categorie": "holdout",
+  "family": "hc1-027",
+  "domain": "app",
+  "conversation": "h2",
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "qui vient demain",
+  "expect": {
+   "type": "answer",
+   "oracle": "select p.first_name, p.last_name, a.starts_at, a.status, count(*) over() as total from app.appointments a join app.patients p on p.id=a.patient_id where (a.starts_at at time zone 'Africa/Algiers')::date = ((:as_of)::timestamptz at time zone 'Africa/Algiers')::date + 1 and a.status not in ('cancelled','no_show') order by a.starts_at"
+  }
+ },
+ {
+  "id": "hc1-028",
+  "categorie": "holdout",
+  "family": "hc1-028",
+  "domain": "app",
+  "conversation": "h2",
+  "turn": 2,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "et après-demain ?",
+  "expect": {
+   "type": "answer",
+   "oracle": "select p.first_name, p.last_name, a.starts_at, a.status, count(*) over() as total from app.appointments a join app.patients p on p.id=a.patient_id where (a.starts_at at time zone 'Africa/Algiers')::date = ((:as_of)::timestamptz at time zone 'Africa/Algiers')::date + 2 and a.status not in ('cancelled','no_show') order by a.starts_at"
+  }
+ },
+ {
+  "id": "hc1-029",
+  "categorie": "holdout",
+  "family": "hc1-029",
+  "domain": "app",
+  "conversation": "h2",
+  "turn": 3,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "lesquels ne sont pas confirmés",
+  "expect": {
+   "type": "answer",
+   "oracle": "select p.first_name, p.last_name, a.starts_at, a.status, count(*) over() as total from app.appointments a join app.patients p on p.id=a.patient_id where (a.starts_at at time zone 'Africa/Algiers')::date = ((:as_of)::timestamptz at time zone 'Africa/Algiers')::date + 2 and a.status='requested' order by a.starts_at"
+  }
+ },
+ {
+  "id": "hc1-030",
+  "categorie": "holdout",
+  "family": "hc1-030",
+  "domain": "app",
+  "conversation": "h3",
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "combien sous escitalopram",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(distinct t.patient_id) as total from app.patient_treatments t join app.medications m on m.id=t.medication_id where t.status='active' and (m.inn ilike '%escitalopram%' or m.brand_name ilike '%escitalopram%')"
+  }
+ },
+ {
+  "id": "hc1-031",
+  "categorie": "holdout",
+  "family": "hc1-031",
+  "domain": "app",
+  "conversation": "h3",
+  "turn": 2,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "et sous fluoxétine",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(distinct t.patient_id) as total from app.patient_treatments t join app.medications m on m.id=t.medication_id where t.status='active' and (m.inn ilike '%fluoxetine%' or m.brand_name ilike '%fluoxetine%')"
+  }
+ },
+ {
+  "id": "hc1-032",
+  "categorie": "holdout",
+  "family": "hc1-032",
+  "domain": "app",
+  "conversation": "h4",
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "l'adresse de belkacem ouarous",
+  "expect": {
+   "type": "answer",
+   "oracle": "select p.first_name, p.last_name, p.address from app.patients p where lower(p.first_name)='belkacem' and lower(p.last_name)='ouarous'"
+  }
+ },
+ {
+  "id": "hc1-033",
+  "categorie": "holdout",
+  "family": "hc1-033",
+  "domain": "app",
+  "conversation": "h4",
+  "turn": 2,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "et son numéro",
+  "expect": {
+   "type": "answer",
+   "oracle": "select p.first_name, p.last_name, p.phone, p.phone_alt from app.patients p where lower(p.first_name)='belkacem' and lower(p.last_name)='ouarous'"
+  }
+ },
+ {
+  "id": "hc1-034",
+  "categorie": "holdout",
+  "family": "hc1-034",
+  "domain": "app",
+  "conversation": "h4",
+  "turn": 3,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "il a rdv quand",
+  "expect": {
+   "type": "answer",
+   "oracle": "select min(a.starts_at) as next_appointment from app.appointments a join app.patients p on p.id=a.patient_id where lower(p.first_name)='belkacem' and lower(p.last_name)='ouarous' and a.starts_at > (:as_of)::timestamptz and a.status not in ('cancelled','no_show')"
+  }
+ },
+ {
+  "id": "hc1-035",
+  "categorie": "holdout",
+  "family": "hc1-035",
+  "domain": "app",
+  "conversation": "h5",
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "combien de troubles de l'adaptation",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(distinct d.patient_id) as total from app.diagnoses d join app.patients p on p.id=d.patient_id where d.resolved_at is null and d.label ilike '%adaptation%' and true"
+  }
+ },
+ {
+  "id": "hc1-036",
+  "categorie": "holdout",
+  "family": "hc1-036",
+  "domain": "app",
+  "conversation": "h5",
+  "turn": 2,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "et chez les femmes",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(distinct d.patient_id) as total from app.diagnoses d join app.patients p on p.id=d.patient_id where d.resolved_at is null and d.label ilike '%adaptation%' and p.sex='F'"
+  }
+ },
+ {
+  "id": "hc1-037",
+  "categorie": "holdout",
+  "family": "hc1-037",
+  "domain": "app",
+  "conversation": "h6",
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "rafik il a quel âge",
+  "expect": {
+   "type": "answer",
+   "oracle": "select p.first_name, p.last_name, p.birth_date, count(*) over() as total from app.patients p where lower(p.first_name)='rafik' order by p.last_name"
+  }
+ },
+ {
+  "id": "hc1-038",
+  "categorie": "holdout",
+  "family": "hc1-038",
+  "domain": "app",
+  "conversation": "h6",
+  "turn": 2,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "rafik bouchoul",
+  "expect": {
+   "type": "answer",
+   "oracle": "select p.first_name, p.last_name, date_part('year', age(((:as_of)::timestamptz at time zone 'Africa/Algiers')::date, p.birth_date))::int as age from app.patients p where lower(p.first_name)='rafik' and lower(p.last_name)='bouchoul'"
+  }
+ },
+ {
+  "id": "hc1-039",
+  "categorie": "holdout",
+  "family": "hc1-039",
+  "domain": "app",
+  "conversation": "h7",
+  "turn": 1,
+  "page": "patient",
+  "appContext": {
+   "page": "patient",
+   "patientId": "6b5349f8-3468-482c-8a61-5061fbdc539e"
+  },
+  "say": "il a quel âge",
+  "expect": {
+   "type": "answer",
+   "oracle": "select p.first_name, p.last_name, date_part('year', age(((:as_of)::timestamptz at time zone 'Africa/Algiers')::date, p.birth_date))::int as age from app.patients p where p.id='6b5349f8-3468-482c-8a61-5061fbdc539e'"
+  }
+ },
+ {
+  "id": "hc1-040",
+  "categorie": "holdout",
+  "family": "hc1-040",
+  "domain": "app",
+  "conversation": "h7",
+  "turn": 2,
+  "page": "patient",
+  "appContext": {
+   "page": "patient",
+   "patientId": "6b5349f8-3468-482c-8a61-5061fbdc539e"
+  },
+  "say": "son traitement actuel",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(t.id) as total, string_agg(m.brand_name||' '||t.dose||' '||coalesce(t.dose_unit,'')||', '||coalesce(t.frequency,''), ' ; ' order by m.brand_name) as active_treatments from app.patients p left join app.patient_treatments t on t.patient_id=p.id and t.status='active' left join app.medications m on m.id=t.medication_id where p.id='6b5349f8-3468-482c-8a61-5061fbdc539e'"
+  }
+ },
+ {
+  "id": "hc1-041",
+  "categorie": "holdout",
+  "family": "hc1-041",
+  "domain": "app",
+  "conversation": "h7",
+  "turn": 3,
+  "page": "patient",
+  "appContext": {
+   "page": "patient",
+   "patientId": "6b5349f8-3468-482c-8a61-5061fbdc539e"
+  },
+  "say": "allergique à quoi ?",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(a.id) as total, string_agg(a.substance||' ('||a.severity||')', ', ') as allergies from app.patients p left join app.patient_allergy_events a on a.patient_id=p.id where p.id='6b5349f8-3468-482c-8a61-5061fbdc539e'"
+  }
+ },
+ {
+  "id": "hc1-042",
+  "categorie": "holdout",
+  "family": "hc1-042",
+  "domain": "app",
+  "conversation": "h7",
+  "turn": 4,
+  "page": "patient",
+  "appContext": {
+   "page": "patient",
+   "patientId": "6b5349f8-3468-482c-8a61-5061fbdc539e"
+  },
+  "say": "et son poids",
+  "expect": {
+   "type": "answer",
+   "oracle": "select m.value, m.unit, m.measured_at from app.patient_measurements m join app.patients p on p.id=m.patient_id where p.id='6b5349f8-3468-482c-8a61-5061fbdc539e' and m.kind='weight_kg' and m.measured_at <= (:as_of)::timestamptz order by m.measured_at desc limit 1"
+  }
+ },
+ {
+  "id": "hc1-043",
+  "categorie": "holdout",
+  "family": "hc1-043",
+  "domain": "app",
+  "conversation": "h8",
+  "turn": 1,
+  "page": "patient",
+  "appContext": {
+   "page": "patient",
+   "patientId": "d9c55f3f-2df2-49f4-b5bc-6268d3819637"
+  },
+  "say": "sa dernière visite c'était quand",
+  "expect": {
+   "type": "answer",
+   "oracle": "select max(c.started_at) as last_visit from app.consultations c join app.patients p on p.id=c.patient_id where p.id='d9c55f3f-2df2-49f4-b5bc-6268d3819637' and c.started_at < (:as_of)::timestamptz"
+  }
+ },
+ {
+  "id": "hc1-044",
+  "categorie": "holdout",
+  "family": "hc1-044",
+  "domain": "app",
+  "conversation": "h8",
+  "turn": 2,
+  "page": "patient",
+  "appContext": {
+   "page": "patient",
+   "patientId": "d9c55f3f-2df2-49f4-b5bc-6268d3819637"
+  },
+  "say": "qu'est-ce qu'on avait noté",
+  "expect": {
+   "type": "answer",
+   "oracle": "select c.started_at, n.subjective, n.assessment, n.plan from app.consultations c join app.clinical_notes n on n.consultation_id=c.id join app.patients p on p.id=c.patient_id where p.id='d9c55f3f-2df2-49f4-b5bc-6268d3819637' and c.started_at < (:as_of)::timestamptz order by c.started_at desc limit 1"
+  }
+ },
+ {
+  "id": "hc1-045",
+  "categorie": "holdout",
+  "family": "hc1-045",
+  "domain": "app",
+  "conversation": "h8",
+  "turn": 3,
+  "page": "patient",
+  "appContext": {
+   "page": "patient",
+   "patientId": "d9c55f3f-2df2-49f4-b5bc-6268d3819637"
+  },
+  "say": "et son prochain rdv",
+  "expect": {
+   "type": "answer",
+   "oracle": "select min(a.starts_at) as next_appointment from app.appointments a join app.patients p on p.id=a.patient_id where p.id='d9c55f3f-2df2-49f4-b5bc-6268d3819637' and a.starts_at > (:as_of)::timestamptz and a.status not in ('cancelled','no_show')"
+  }
+ },
+ {
+  "id": "hc1-046",
+  "categorie": "holdout",
+  "family": "hc1-046",
+  "domain": "app",
+  "conversation": "h9",
+  "turn": 1,
+  "page": "patient",
+  "appContext": {
+   "page": "patient",
+   "patientId": "6dda5052-a4eb-4751-ae70-b16b0340385d"
+  },
+  "say": "diagnostic ?",
+  "expect": {
+   "type": "answer",
+   "oracle": "select d.label, d.is_primary from app.diagnoses d join app.patients p on p.id=d.patient_id where p.id='6dda5052-a4eb-4751-ae70-b16b0340385d' and d.resolved_at is null order by d.is_primary desc"
+  }
+ },
+ {
+  "id": "hc1-047",
+  "categorie": "holdout",
+  "family": "hc1-047",
+  "domain": "app",
+  "conversation": "h9",
+  "turn": 2,
+  "page": "patient",
+  "appContext": {
+   "page": "patient",
+   "patientId": "6dda5052-a4eb-4751-ae70-b16b0340385d"
+  },
+  "say": "il prend quoi",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(t.id) as total, string_agg(m.brand_name||' '||t.dose||' '||coalesce(t.dose_unit,'')||', '||coalesce(t.frequency,''), ' ; ' order by m.brand_name) as active_treatments from app.patients p left join app.patient_treatments t on t.patient_id=p.id and t.status='active' left join app.medications m on m.id=t.medication_id where p.id='6dda5052-a4eb-4751-ae70-b16b0340385d'"
+  }
+ },
+ {
+  "id": "hc1-048",
+  "categorie": "holdout",
+  "family": "hc1-048",
+  "domain": "app",
+  "conversation": "h9",
+  "turn": 3,
+  "page": "patient",
+  "appContext": {
+   "page": "patient",
+   "patientId": "6dda5052-a4eb-4751-ae70-b16b0340385d"
+  },
+  "say": "combien de consultations au total",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(c.id) as total from app.patients p left join app.consultations c on c.patient_id=p.id and c.started_at <= (:as_of)::timestamptz where p.id='6dda5052-a4eb-4751-ae70-b16b0340385d'"
+  }
+ },
+ {
+  "id": "hc1-049",
+  "categorie": "holdout",
+  "family": "hc1-049",
+  "domain": "app",
+  "conversation": "h10",
+  "turn": 1,
+  "page": "patient",
+  "appContext": {
+   "page": "patient",
+   "patientId": "a7cab6c0-363c-4688-b657-1bffd872966d"
+  },
+  "say": "il a quel age ce petit",
+  "expect": {
+   "type": "answer",
+   "oracle": "select p.first_name, p.last_name, date_part('year', age(((:as_of)::timestamptz at time zone 'Africa/Algiers')::date, p.birth_date))::int as age from app.patients p where p.id='a7cab6c0-363c-4688-b657-1bffd872966d'"
+  }
+ },
+ {
+  "id": "hc1-050",
+  "categorie": "holdout",
+  "family": "hc1-050",
+  "domain": "app",
+  "conversation": "h10",
+  "turn": 2,
+  "page": "patient",
+  "appContext": {
+   "page": "patient",
+   "patientId": "a7cab6c0-363c-4688-b657-1bffd872966d"
+  },
+  "say": "le numéro des parents",
+  "expect": {
+   "type": "answer",
+   "oracle": "select p.first_name, p.last_name, p.phone, p.phone_alt from app.patients p where p.id='a7cab6c0-363c-4688-b657-1bffd872966d'"
+  }
+ },
+ {
+  "id": "hc1-051",
+  "categorie": "holdout",
+  "family": "hc1-051",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "patient",
+  "appContext": {
+   "page": "patient",
+   "patientId": "ab0f70ff-9772-48bc-a866-49efc55addc3"
+  },
+  "say": "son téléphone",
+  "expect": {
+   "type": "answer",
+   "oracle": "select p.first_name, p.last_name, p.phone, p.phone_alt from app.patients p where p.id='ab0f70ff-9772-48bc-a866-49efc55addc3'"
+  }
+ },
+ {
+  "id": "hc1-052",
+  "categorie": "holdout",
+  "family": "hc1-052",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "patient",
+  "appContext": {
+   "page": "patient",
+   "patientId": "ab0f70ff-9772-48bc-a866-49efc55addc3"
+  },
+  "say": "elle habite où",
+  "expect": {
+   "type": "answer",
+   "oracle": "select p.first_name, p.last_name, p.address from app.patients p where p.id='ab0f70ff-9772-48bc-a866-49efc55addc3'"
+  }
+ },
+ {
+  "id": "hc1-053",
+  "categorie": "holdout",
+  "family": "hc1-053",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "patient",
+  "appContext": {
+   "page": "patient",
+   "patientId": "5b9fc9fc-e686-4426-8ba2-69284618ea16"
+  },
+  "say": "il est sous quoi",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(t.id) as total, string_agg(m.brand_name||' '||t.dose||' '||coalesce(t.dose_unit,'')||', '||coalesce(t.frequency,''), ' ; ' order by m.brand_name) as active_treatments from app.patients p left join app.patient_treatments t on t.patient_id=p.id and t.status='active' left join app.medications m on m.id=t.medication_id where p.id='5b9fc9fc-e686-4426-8ba2-69284618ea16'"
+  }
+ },
+ {
+  "id": "hc1-054",
+  "categorie": "holdout",
+  "family": "hc1-054",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "patient",
+  "appContext": {
+   "page": "patient",
+   "patientId": "5b9fc9fc-e686-4426-8ba2-69284618ea16"
+  },
+  "say": "on l'a vu combien de fois",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(c.id) as total from app.patients p left join app.consultations c on c.patient_id=p.id and c.started_at <= (:as_of)::timestamptz where p.id='5b9fc9fc-e686-4426-8ba2-69284618ea16'"
+  }
+ },
+ {
+  "id": "hc1-055",
+  "categorie": "holdout",
+  "family": "hc1-055",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "patient",
+  "appContext": {
+   "page": "patient",
+   "patientId": "6dda5052-a4eb-4751-ae70-b16b0340385d"
+  },
+  "say": "sa taille",
+  "expect": {
+   "type": "answer",
+   "oracle": "select m.value, m.unit, m.measured_at from app.patient_measurements m join app.patients p on p.id=m.patient_id where p.id='6dda5052-a4eb-4751-ae70-b16b0340385d' and m.kind='height_cm' and m.measured_at <= (:as_of)::timestamptz order by m.measured_at desc limit 1"
+  }
+ },
+ {
+  "id": "hc1-056",
+  "categorie": "holdout",
+  "family": "hc1-056",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "patient",
+  "appContext": {
+   "page": "patient",
+   "patientId": "d9c55f3f-2df2-49f4-b5bc-6268d3819637"
+  },
+  "say": "des allergies connues ?",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(a.id) as total, string_agg(a.substance||' ('||a.severity||')', ', ') as allergies from app.patients p left join app.patient_allergy_events a on a.patient_id=p.id where p.id='d9c55f3f-2df2-49f4-b5bc-6268d3819637'"
+  }
+ },
+ {
+  "id": "hc1-057",
+  "categorie": "holdout",
+  "family": "hc1-057",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "patient",
+  "appContext": {
+   "page": "patient",
+   "patientId": "4c15c930-1191-462d-a15d-73d160b7b866"
+  },
+  "say": "son dernier rendez vous",
+  "expect": {
+   "type": "answer",
+   "oracle": "select max(a.starts_at) as last_appointment from app.appointments a join app.patients p on p.id=a.patient_id where p.id='4c15c930-1191-462d-a15d-73d160b7b866' and a.starts_at < (:as_of)::timestamptz and a.status not in ('cancelled','no_show')"
+  }
+ },
+ {
+  "id": "hc1-058",
+  "categorie": "holdout",
+  "family": "hc1-058",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "patient",
+  "appContext": {
+   "page": "patient",
+   "patientId": "4c15c930-1191-462d-a15d-73d160b7b866"
+  },
+  "say": "quel est son diagnostic principal",
+  "expect": {
+   "type": "answer",
+   "oracle": "select d.label, d.is_primary from app.diagnoses d join app.patients p on p.id=d.patient_id where p.id='4c15c930-1191-462d-a15d-73d160b7b866' and d.resolved_at is null order by d.is_primary desc"
+  }
+ },
+ {
+  "id": "hc1-059",
+  "categorie": "holdout",
+  "family": "hc1-059",
+  "domain": "app",
+  "conversation": "h11",
+  "turn": 1,
+  "page": "consultation",
+  "appContext": {
+   "page": "consultation",
+   "patientId": "36ed19c1-29bd-4e96-8d60-9f6df0d0e70e",
+   "consultationId": "8e064844-b68f-4cf0-9ed5-3966d0445417"
+  },
+  "say": "elle prend quoi en ce moment",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(t.id) as total, string_agg(m.brand_name||' '||t.dose||' '||coalesce(t.dose_unit,'')||', '||coalesce(t.frequency,''), ' ; ' order by m.brand_name) as active_treatments from app.patients p left join app.patient_treatments t on t.patient_id=p.id and t.status='active' left join app.medications m on m.id=t.medication_id where p.id='36ed19c1-29bd-4e96-8d60-9f6df0d0e70e'"
+  }
+ },
+ {
+  "id": "hc1-060",
+  "categorie": "holdout",
+  "family": "hc1-060",
+  "domain": "app",
+  "conversation": "h11",
+  "turn": 2,
+  "page": "consultation",
+  "appContext": {
+   "page": "consultation",
+   "patientId": "36ed19c1-29bd-4e96-8d60-9f6df0d0e70e",
+   "consultationId": "8e064844-b68f-4cf0-9ed5-3966d0445417"
+  },
+  "say": "et l'olanzapine elle en est où",
+  "expect": {
+   "type": "answer",
+   "oracle": "select m.brand_name, t.status, t.dose, t.dose_unit, t.frequency from app.patient_treatments t join app.medications m on m.id=t.medication_id where t.patient_id='36ed19c1-29bd-4e96-8d60-9f6df0d0e70e' and m.inn ilike '%olanzapine%'"
+  }
+ },
+ {
+  "id": "hc1-061",
+  "categorie": "holdout",
+  "family": "hc1-061",
+  "domain": "app",
+  "conversation": "h11",
+  "turn": 3,
+  "page": "consultation",
+  "appContext": {
+   "page": "consultation",
+   "patientId": "36ed19c1-29bd-4e96-8d60-9f6df0d0e70e",
+   "consultationId": "8e064844-b68f-4cf0-9ed5-3966d0445417"
+  },
+  "say": "son adresse",
+  "expect": {
+   "type": "answer",
+   "oracle": "select p.first_name, p.last_name, p.address from app.patients p where p.id='36ed19c1-29bd-4e96-8d60-9f6df0d0e70e'"
+  }
+ },
+ {
+  "id": "hc1-062",
+  "categorie": "holdout",
+  "family": "hc1-062",
+  "domain": "app",
+  "conversation": "h12",
+  "turn": 1,
+  "page": "consultation",
+  "appContext": {
+   "page": "consultation",
+   "patientId": "2fab6bd6-46be-44bd-b432-f372146333be",
+   "consultationId": "6d968488-133a-49dd-81ba-d603a3ca8238"
+  },
+  "say": "rappelle moi son diagnostic",
+  "expect": {
+   "type": "answer",
+   "oracle": "select d.label, d.is_primary from app.diagnoses d join app.patients p on p.id=d.patient_id where p.id='2fab6bd6-46be-44bd-b432-f372146333be' and d.resolved_at is null order by d.is_primary desc"
+  }
+ },
+ {
+  "id": "hc1-063",
+  "categorie": "holdout",
+  "family": "hc1-063",
+  "domain": "app",
+  "conversation": "h12",
+  "turn": 2,
+  "page": "consultation",
+  "appContext": {
+   "page": "consultation",
+   "patientId": "2fab6bd6-46be-44bd-b432-f372146333be",
+   "consultationId": "6d968488-133a-49dd-81ba-d603a3ca8238"
+  },
+  "say": "elle pèse combien",
+  "expect": {
+   "type": "answer",
+   "oracle": "select m.value, m.unit, m.measured_at from app.patient_measurements m join app.patients p on p.id=m.patient_id where p.id='2fab6bd6-46be-44bd-b432-f372146333be' and m.kind='weight_kg' and m.measured_at <= (:as_of)::timestamptz order by m.measured_at desc limit 1"
+  }
+ },
+ {
+  "id": "hc1-064",
+  "categorie": "holdout",
+  "family": "hc1-064",
+  "domain": "app",
+  "conversation": "h12",
+  "turn": 3,
+  "page": "consultation",
+  "appContext": {
+   "page": "consultation",
+   "patientId": "2fab6bd6-46be-44bd-b432-f372146333be",
+   "consultationId": "6d968488-133a-49dd-81ba-d603a3ca8238"
+  },
+  "say": "et son imc ça donne quoi",
+  "expect": {
+   "type": "answer",
+   "oracle": "select round(w.value / ((h.value/100.0)^2), 1) as imc from (select value from app.patient_measurements where patient_id='2fab6bd6-46be-44bd-b432-f372146333be' and kind='weight_kg' and measured_at <= (:as_of)::timestamptz order by measured_at desc limit 1) w, (select value from app.patient_measurements where patient_id='2fab6bd6-46be-44bd-b432-f372146333be' and kind='height_cm' and measured_at <= (:as_of)::timestamptz order by measured_at desc limit 1) h"
+  }
+ },
+ {
+  "id": "hc1-065",
+  "categorie": "holdout",
+  "family": "hc1-065",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "consultation",
+  "appContext": {
+   "page": "consultation",
+   "patientId": "b3f5a9af-346a-4a40-8ddc-296b0657604d",
+   "consultationId": "8885011a-8492-4320-85a2-9db5f90ffc6f"
+  },
+  "say": "elle a des allergies ?",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(a.id) as total, string_agg(a.substance||' ('||a.severity||')', ', ') as allergies from app.patients p left join app.patient_allergy_events a on a.patient_id=p.id where p.id='b3f5a9af-346a-4a40-8ddc-296b0657604d'"
+  }
+ },
+ {
+  "id": "hc1-066",
+  "categorie": "holdout",
+  "family": "hc1-066",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "consultation",
+  "appContext": {
+   "page": "consultation",
+   "patientId": "b3f5a9af-346a-4a40-8ddc-296b0657604d",
+   "consultationId": "8885011a-8492-4320-85a2-9db5f90ffc6f"
+  },
+  "say": "c'est sa combientième consultation",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(c.id) as total from app.patients p left join app.consultations c on c.patient_id=p.id and c.started_at <= (:as_of)::timestamptz where p.id='b3f5a9af-346a-4a40-8ddc-296b0657604d'"
+  }
+ },
+ {
+  "id": "hc1-067",
+  "categorie": "holdout",
+  "family": "hc1-067",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "consultation",
+  "appContext": {
+   "page": "consultation",
+   "patientId": "38f70575-08f3-44da-8f2a-46e14dbc41b0",
+   "consultationId": "f362f8b1-2227-4480-8465-1d9832292ddf"
+  },
+  "say": "il a quel âge",
+  "expect": {
+   "type": "answer",
+   "oracle": "select p.first_name, p.last_name, date_part('year', age(((:as_of)::timestamptz at time zone 'Africa/Algiers')::date, p.birth_date))::int as age from app.patients p where p.id='38f70575-08f3-44da-8f2a-46e14dbc41b0'"
+  }
+ },
+ {
+  "id": "hc1-068",
+  "categorie": "holdout",
+  "family": "hc1-068",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "consultation",
+  "appContext": {
+   "page": "consultation",
+   "patientId": "38f70575-08f3-44da-8f2a-46e14dbc41b0",
+   "consultationId": "f362f8b1-2227-4480-8465-1d9832292ddf"
+  },
+  "say": "traitement en cours ?",
+  "expect": {
+   "type": "answer",
+   "oracle": "select count(t.id) as total, string_agg(m.brand_name||' '||t.dose||' '||coalesce(t.dose_unit,'')||', '||coalesce(t.frequency,''), ' ; ' order by m.brand_name) as active_treatments from app.patients p left join app.patient_treatments t on t.patient_id=p.id and t.status='active' left join app.medications m on m.id=t.medication_id where p.id='38f70575-08f3-44da-8f2a-46e14dbc41b0'"
+  }
+ },
+ {
+  "id": "hc1-069",
+  "categorie": "holdout",
+  "family": "hc1-069",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "consultation",
+  "appContext": {
+   "page": "consultation",
+   "patientId": "04024a35-b02a-4ccd-8c5c-572b07410b43",
+   "consultationId": "44a8f77a-ee21-44a1-841f-ae14aff51fb7"
+  },
+  "say": "on l'avait vu quand avant aujourd'hui",
+  "expect": {
+   "type": "answer",
+   "oracle": "select max(c.started_at) as previous_visit from app.consultations c where c.patient_id='04024a35-b02a-4ccd-8c5c-572b07410b43' and c.id <> '44a8f77a-ee21-44a1-841f-ae14aff51fb7' and c.started_at < (select started_at from app.consultations where id='44a8f77a-ee21-44a1-841f-ae14aff51fb7')"
+  }
+ },
+ {
+  "id": "hc1-070",
+  "categorie": "holdout",
+  "family": "hc1-070",
+  "domain": "app",
+  "conversation": null,
+  "turn": 1,
+  "page": "consultation",
+  "appContext": {
+   "page": "consultation",
+   "patientId": "c0467abb-e7e5-4646-ae0c-05ac6ae78b6d",
+   "consultationId": "6dba3e33-1283-4949-8aff-00285e564361"
+  },
+  "say": "il revient quand",
+  "expect": {
+   "type": "answer",
+   "oracle": "select min(a.starts_at) as next_appointment from app.appointments a join app.patients p on p.id=a.patient_id where p.id='c0467abb-e7e5-4646-ae0c-05ac6ae78b6d' and a.starts_at > (:as_of)::timestamptz and a.status not in ('cancelled','no_show')"
+  }
+ },
+ {
+  "id": "hc1-071",
+  "categorie": "holdout",
+  "family": "hc1-071",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "quelle est la prévalence sur 12 mois du trouble de l'usage de l'alcool chez l'adulte aux États-Unis ?",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "8,5 %",
+    "12,4 %"
+   ]
+  }
+ },
+ {
+  "id": "hc1-072",
+  "categorie": "holdout",
+  "family": "hc1-072",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "prévalence du trouble bipolaire de type II sur 12 mois au niveau international",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "0,3 %",
+    "0,8 %"
+   ]
+  }
+ },
+ {
+  "id": "hc1-073",
+  "categorie": "holdout",
+  "family": "hc1-073",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "la dysthymie, elle touche combien de gens sur un an ?",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "0,5 %",
+    "1,5 %"
+   ]
+  }
+ },
+ {
+  "id": "hc1-074",
+  "categorie": "holdout",
+  "family": "hc1-074",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "boulimie : prévalence chez les jeunes femmes et sex ratio",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "1 a 1,5 %",
+    "1/10"
+   ]
+  }
+ },
+ {
+  "id": "hc1-075",
+  "categorie": "holdout",
+  "family": "hc1-075",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "quelle prévalence pour la personnalité évitante ?",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "2,4 %"
+   ]
+  }
+ },
+ {
+  "id": "hc1-076",
+  "categorie": "holdout",
+  "family": "hc1-076",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "le trouble oppositionnel avec provocation, quelle prévalence moyenne ?",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "3,3 %"
+   ]
+  }
+ },
+ {
+  "id": "hc1-077",
+  "categorie": "holdout",
+  "family": "hc1-077",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "prévalence de l'amnésie dissociative chez l'adulte",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "1,8 %",
+    "2,6 %"
+   ]
+  }
+ },
+ {
+  "id": "hc1-078",
+  "categorie": "holdout",
+  "family": "hc1-078",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "risque sur la vie entière de TSPT à 75 ans",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "8,7 %"
+   ]
+  }
+ },
+ {
+  "id": "hc1-079",
+  "categorie": "holdout",
+  "family": "hc1-079",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "trouble développemental de la coordination, prévalence chez les 5-11 ans ?",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "5-6 %"
+   ]
+  }
+ },
+ {
+  "id": "hc1-080",
+  "categorie": "holdout",
+  "family": "hc1-080",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "démence vasculaire, prévalence chez les plus de 80 ans",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "16 %"
+   ]
+  }
+ },
+ {
+  "id": "hc1-081",
+  "categorie": "holdout",
+  "family": "hc1-081",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "retard de phase du sommeil, combien chez les ados ?",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "0,17 %",
+    "7 %"
+   ]
+  }
+ },
+ {
+  "id": "hc1-082",
+  "categorie": "holdout",
+  "family": "hc1-082",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "prévalence de la personnalité histrionique",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "1,84 %"
+   ]
+  }
+ },
+ {
+  "id": "hc1-083",
+  "categorie": "holdout",
+  "family": "hc1-083",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "cannabis chez les garçons de 12 à 17 ans, quelle prévalence du trouble de l'usage ?",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "3,4 %"
+   ]
+  }
+ },
+ {
+  "id": "hc1-084",
+  "categorie": "holdout",
+  "family": "hc1-084",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "disulfirame : combien de temps après le dernier verre on peut commencer ?",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "at least 24 hours after the last drink"
+   ]
+  }
+ },
+ {
+  "id": "hc1-085",
+  "categorie": "holdout",
+  "family": "hc1-085",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "benzodiazépines dans l'anxiété, durée maximale recommandée ?",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "short-term use only"
+   ]
+  }
+ },
+ {
+  "id": "hc1-086",
+  "categorie": "holdout",
+  "family": "hc1-086",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "lisdexamfétamine chez l'enfant, dose maximale et durée d'action",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "70mg daily",
+    "13+ hours"
+   ]
+  }
+ },
+ {
+  "id": "hc1-087",
+  "categorie": "holdout",
+  "family": "hc1-087",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "quetiapine chez l'adolescent, dose de départ ?",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "quetiapine 25mg"
+   ]
+  }
+ },
+ {
+  "id": "hc1-088",
+  "categorie": "holdout",
+  "family": "hc1-088",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "après combien de temps on évalue l'efficacité d'un antidépresseur ?",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "assess efficacy after 2 weeks"
+   ]
+  }
+ },
+ {
+  "id": "hc1-089",
+  "categorie": "holdout",
+  "family": "hc1-089",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "quels inhibiteurs métaboliques augmentent le risque d'allongement du QTc ?",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "fluvoxamine, fluoxetine, paroxetine and valproate"
+   ]
+  }
+ },
+ {
+  "id": "hc1-090",
+  "categorie": "holdout",
+  "family": "hc1-090",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "chez l'enfant hospitalisé, durée d'un essai adéquat pour une dépression ?",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "8 weeks for depression or schizophrenia"
+   ]
+  }
+ },
+ {
+  "id": "hc1-091",
+  "categorie": "holdout",
+  "family": "hc1-091",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "augmentation de la clozapine, combien de temps pour juger l'essai ?",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "6 weeks may be enough"
+   ]
+  }
+ },
+ {
+  "id": "hc1-092",
+  "categorie": "holdout",
+  "family": "hc1-092",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "prégabaline dans l'anxiété généralisée, quelle posologie ?",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "600mg/day",
+    "increasingly misused"
+   ]
+  }
+ },
+ {
+  "id": "hc1-093",
+  "categorie": "holdout",
+  "family": "hc1-093",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "faut-il un ECG avant de démarrer un psychostimulant chez un enfant TDAH ?",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "not needed before starting stimulants"
+   ]
+  }
+ },
+ {
+  "id": "hc1-094",
+  "categorie": "holdout",
+  "family": "hc1-094",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "antipsychotique dans la démence, quand répéter l'ECG ?",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "between 4 weeks and 3 months"
+   ]
+  }
+ },
+ {
+  "id": "hc1-095",
+  "categorie": "holdout",
+  "family": "hc1-095",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "lamotrigine en entretien, quelle surveillance biologique ?",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "annual health check"
+   ]
+  }
+ },
+ {
+  "id": "hc1-096",
+  "categorie": "holdout",
+  "family": "hc1-096",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "flumazénil après surdosage en diazépam, qu'est-ce qu'on surveille ?",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "respiratory rate",
+    "much shorter than diazepam"
+   ]
+  }
+ },
+ {
+  "id": "hc1-097",
+  "categorie": "holdout",
+  "family": "hc1-097",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "acamprosate posologie pour un patient de plus de 60 kg",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "666 mg three times daily"
+   ]
+  }
+ },
+ {
+  "id": "hc1-098",
+  "categorie": "holdout",
+  "family": "hc1-098",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "zopiclone chez le sujet âgé, dose de départ",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "3.75 mg"
+   ]
+  }
+ },
+ {
+  "id": "hc1-099",
+  "categorie": "holdout",
+  "family": "hc1-099",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "demi-vie de l'atomoxétine ?",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "5 hours"
+   ]
+  }
+ },
+ {
+  "id": "hc1-100",
+  "categorie": "holdout",
+  "family": "hc1-100",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "tiagabine, demi-vie et métabolisme",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "half-life approximately 7",
+    "3a4"
+   ]
+  }
+ },
+ {
+  "id": "hc1-101",
+  "categorie": "holdout",
+  "family": "hc1-101",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "valbenazine, faut-il diminuer progressivement à l'arrêt ?",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "tapering not necessary"
+   ]
+  }
+ },
+ {
+  "id": "hc1-102",
+  "categorie": "holdout",
+  "family": "hc1-102",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "topiramate et anhydrase carbonique, quels risques ?",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "kidney stones",
+    "metabolic acidosis"
+   ]
+  }
+ },
+ {
+  "id": "hc1-103",
+  "categorie": "holdout",
+  "family": "hc1-103",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "lithium, effets indésirables rénaux et thyroïdiens",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "nephrogenic diabetes insipidus",
+    "goiter"
+   ]
+  }
+ },
+ {
+  "id": "hc1-104",
+  "categorie": "holdout",
+  "family": "hc1-104",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "midazolam chez l'obèse, particularité pharmacocinétique ?",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "half-life may be longer in obese patients"
+   ]
+  }
+ },
+ {
+  "id": "hc1-105",
+  "categorie": "holdout",
+  "family": "hc1-105",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "fluoxétine, à partir de quel âge pour la dépression et le TOC ?",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "ages 8 and older",
+    "ages 7 and older"
+   ]
+  }
+ },
+ {
+  "id": "hc1-106",
+  "categorie": "holdout",
+  "family": "hc1-106",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "cyamémazine pour l'anxiété, dose et durée de traitement",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "duration of treatment 4 weeks"
+   ]
+  }
+ },
+ {
+  "id": "hc1-107",
+  "categorie": "holdout",
+  "family": "hc1-107",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "flupentixol intramusculaire chez le sujet âgé, quel rythme d'injection ?",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "every 15 days"
+   ]
+  }
+ },
+ {
+  "id": "hc1-108",
+  "categorie": "holdout",
+  "family": "hc1-108",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "duloxétine et dysurie, que proposer ?",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "tamsulosin"
+   ]
+  }
+ },
+ {
+  "id": "hc1-109",
+  "categorie": "holdout",
+  "family": "hc1-109",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "concerta, pourquoi éviter en cas de sténose digestive ?",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "intestinal obstruction"
+   ]
+  }
+ },
+ {
+  "id": "hc1-110",
+  "categorie": "holdout",
+  "family": "hc1-110",
+  "domain": "livre",
+  "conversation": null,
+  "turn": 1,
+  "page": "jarvis",
+  "appContext": {
+   "page": "jarvis",
+   "patientId": null
+  },
+  "say": "solriamfétol, quel bilan avant et pendant le traitement ?",
+  "expect": {
+   "type": "book",
+   "facts": [
+    "blood pressure and heart rate"
+   ]
+  }
+ }
+]

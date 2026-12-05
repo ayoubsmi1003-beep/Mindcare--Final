@@ -53,4 +53,11 @@ describe("no benchmark question in the code or the tests", () => {
       .flatMap((path) => { const text = ` ${fold(readFileSync(path, "utf8"))} `; return doctor.filter((q) => text.includes(` ${q.said} `)).map((q) => `${relative(process.cwd(), path).replace(/\\/gu, "/")} ${q.id}`); });
     expect(found.filter((f) => !BEFORE_THE_SET.has(f))).toEqual([]);
   });
+  it("finds no question of the blind hold-out HC-1, word for word (its authors never saw the code)", () => {
+    const held = (JSON.parse(readFileSync(join(process.cwd(), "tests", "eval", "alexa-v2-holdout", "questions.json"), "utf8")) as { id: string; say: string }[])
+      .map((q) => ({ id: q.id, said: fold(q.say) })).filter((q) => q.said.split(" ").length >= 3);
+    const found = ["src", join("tests", "unit"), join("tests", "integration")].flatMap((dir) => files(join(process.cwd(), dir)))
+      .flatMap((path) => { const text = ` ${fold(readFileSync(path, "utf8"))} `; return held.filter((q) => text.includes(` ${q.said} `)).map((q) => q.id); });
+    expect(found).toEqual([]);
+  });
 });
