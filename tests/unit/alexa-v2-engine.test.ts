@@ -67,6 +67,13 @@ describe("alexa v2 engine", () => {
     expect(result.said.join(" ")).toMatch(/rendez-vous/iu);
     expect(result.memory.pending).toBeUndefined();
   });
+  it("takes the one name offered when the next question speaks of « him »", async () => {
+    const other = "33333333-3333-4333-8333-333333333333";
+    const stored = { listIds: [], lastPlan: null, pending: { question: "combien de séances pour Zorblax", candidates: [{ patientId: other, label: "karim zorblax" }] } };
+    const result = await turn("Et ses allergies ?", stored, "{}", []);
+    expect(result.said.join(" ")).not.toMatch(/De quel patient/u);
+    expect(result.memory.focusPatientId).toBe(other);
+  });
   it("gives the rest of a long answer without asking the model", async () => {
     const result = await turn("la suite", { listIds: [], lastPlan: null, rest: ["quatrième", "cinquième"], restPage: "" }, "{}", null);
     expect(result.said).toEqual(["quatrième", "cinquième"]);

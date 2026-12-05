@@ -27,7 +27,7 @@ import { naturalLead } from "./phrase";
 import { planQuestion, type PlannerInfer } from "./planner";
 import { routePlan, type Embed } from "./router";
 import { resolvePlan, type Memory } from "./resolve";
-import { planFor, patientSection, notesSection, phoneLookupPlan, documentKindIn, financeModeIn, unreadByFullList, asksAboutTheLast, asksChangeIn, numbersLeftOut, correctTypos, fold } from "./slots";
+import { planFor, patientSection, notesSection, phoneLookupPlan, documentKindIn, financeModeIn, unreadByFullList, asksAboutTheLast, asksChangeIn, numbersLeftOut, correctTypos, fold, nameIn } from "./slots";
 import { validatePlan } from "./validate";
 import type { Plan } from "@/shared/alexa/v2/plan";
 
@@ -85,7 +85,8 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
   const asOf = deps.asOf ?? new Date().toISOString();
   const stored = carried ? null : await deps.knowledge.rpc<unknown>("get_alexa_conversation_memory", { p_conversation_id: rawInput.conversationId });
   // A question asked back lasts one turn: it is answered now or forgotten.
-  const { pending, ...memory } = carried ?? readMemory(stored && !stored.error ? stored.data : null);
+  const { pending, ...restored } = carried ?? readMemory(stored && !stored.error ? stored.data : null);
+  let memory = restored;
   const say = (text: string, kind: Execution["kind"] = "fact", sources: Execution["sources"] = []) => emit({ type: "sentence", text, kind, sources: [...sources] });
   // Evaluation harness only: which stage said what. Plans are reduced to their shape (no names, no query text).
   const trace: Record<string, unknown> = { q: rawInput.text };
@@ -138,6 +139,10 @@ async function runOne(rawInput: TurnInput, given: V2Dependencies, emit: (event: 
     say(copy.didYouMean(pending.candidates.map((c) => c.label)));
     done("needs_input");
     return { ...memory, pending };
+  }
+  // « Voulez-vous dire X ? » then « Son diagnostic ? »: a pronoun about the one name offered takes that patient, and the new question is asked.
+  if (!chosen && pending?.candidates?.length === 1 && !nameIn(seen.text) && /\b(?:son|sa|ses|il|elle|lui)\b/u.test(fold(seen.text))) {
+    memory = { ...memory, focusPatientId: pending.candidates[0]!.patientId, focusPage: seen.appContext.patientId ?? "" };
   }
   const input = (picked || chosen) && pending ? { ...seen, text: pending.question } : seen;
   const pagePatientId = input.appContext.patientId ?? undefined;
