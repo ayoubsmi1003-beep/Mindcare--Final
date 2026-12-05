@@ -270,3 +270,11 @@ describe("one patient's appointments", () => {
     expect(planFor("patient_history", "Ses dernières séances ?", onScreen, asOf).plan.intent).toBe("patient");
   });
 });
+
+describe("people not seen for a while", () => {
+  it("reads the corrected span, « j » for days, and « sans consultation depuis » as a patient list", () => {
+    expect(planFor("patients", "Ceux que je n'ai pas revus depuis deux mois, enfin trente jours ?", nobody, asOf).plan.filters).toEqual([{ field: "no_completed_days", op: "eq", value: 30 }]);
+    expect(planFor("patients", "Les anxieux pas revus depuis 45 j", nobody, asOf).plan.filters).toEqual([{ field: "no_completed_days", op: "eq", value: 45 }]);
+    expect(planFor("consultations", "Les dépressifs sans séance depuis 2 mois", nobody, asOf).plan).toMatchObject({ intent: "patients", filters: [{ field: "no_completed_months", op: "eq", value: 2 }] });
+  });
+});

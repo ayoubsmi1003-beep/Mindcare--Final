@@ -140,7 +140,10 @@ const TAKES_SUBJECT = new Set<RouteLabel>([...Object.keys(PATIENT_LABELS) as Rou
 
 const NUMBERS: Record<string, number> = { un: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, douze: 12, quinze: 15, dix_huit: 18, vingt: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60, soixante_dix: 70, quatre_vingts: 80 };
 const digits = (t: string) => t.replace(/\bsoixante[- ]dix\b/gu, "70").replace(/\bquatre[- ]vingts?\b/gu, "80").replace(/\bdix[- ]huit\b/gu, "18")
-  .replace(/\b(deux|trois|quatre|cinq|six|sept|huit|neuf|dix|douze|quinze|vingt|trente|quarante|cinquante|soixante)\b/gu, (w) => String(NUMBERS[w]));
+  .replace(/\b(deux|trois|quatre|cinq|six|sept|huit|neuf|dix|douze|quinze|vingt|trente|quarante|cinquante|soixante)\b/gu, (w) => String(NUMBERS[w]))
+  // « 60 j » is days; « deux mois, enfin soixante jours »: the corrected span is the one meant.
+  .replace(/\b(\d+) ?j\b/gu, "$1 jours")
+  .replace(/\b(?:\d+|un|une) (?:jours?|semaines?|mois|ans?|annees?),? (?:enfin|non|pardon|plutot|je veux dire),? (\d+ (?:jours?|semaines?|mois|ans?|annees?))\b/gu, "$1");
 
 /** The longest stretches of words the period reader understands, in the order they are said. */
 export function findPeriods(text: string, asOf: string): string[] {
@@ -336,7 +339,7 @@ function patientFilters(t: string): { filters: Condition[]; rest: string; sort?:
     filters.push({ field: "outstanding_balance", op: "gt", value: 0 }); sort = "outstanding_desc";
   });
   take(/\bjamais (?:\w+ )?(?:vus?|consultes?|venus?|revenus?)\b/u, () => filters.push({ field: "completed_consultations", op: "eq", value: 0 }));
-  take(/\b(?:pas|plus)(?: ete)? (?:re)?(?:vus?|venus?|consultes?) depuis (?:plus de )?(\d{1,3}|un) (mois|ans?|annee|jours?)\b/u, (m) => {
+  take(/\b(?:(?:pas|plus)(?: ete)? (?:re)?(?:vus?|venus?|consultes?)|sans (?:aucune )?(?:consultation|seance|visite)s?) depuis (?:plus de )?(\d{1,3}|un) (mois|ans?|annee|jours?)\b/u, (m) => {
     const n = m[1] === "un" ? 1 : Number(m[1]);
     if (m[2]!.startsWith("jour")) { filters.push({ field: "no_completed_days", op: "eq", value: n }); return; }
     filters.push({ field: "no_completed_months", op: "eq", value: m[2] === "mois" ? n : n * 12 });
@@ -469,6 +472,8 @@ export function planFor(label: RouteLabel, question: string, state: SlotState, a
   // A word none of the readers understood (« en attente de signature ») must not vanish: the question goes to the model or is asked again.
   const done = (plan: Plan, unread?: readonly string[]): Slots => ({ plan, unread: unread ?? (["agenda", "consultations", "documents", "finance"].includes(plan.intent) ? unreadWords(t, periods, subject.name) : []) });
 
+  // « Sans consultation depuis 60 jours », « pas revus depuis 3 mois »: people not seen, a patient list whatever screen the words evoke.
+  if (label !== "patients" && subject.ref === "none" && !state.pagePatient && /\b(?:sans (?:aucune )?(?:consultation|seance|visite)s?|(?:pas|plus) (?:re)?vus?) depuis\b/u.test(t)) return planFor("patients", question, state, asOf);
   const section = PATIENT_LABELS[label];
   if (section) {
     // « Combien de personnes ont une allergie ? », « qui est allergique… ? »: the practice's people, not one record.

@@ -4,7 +4,7 @@ import { fold, phoneIn, phoneLookupPlan } from "./slots";
 
 // « Que se passe-t-il quand… » is no visit: only « vient / viendra » ask when someone comes.
 const NEXT_VISIT = /\bprochaine? (?:rendez[- ]?vous|rdv)\b|\b(?:re)?(?:vient|viendra)\b.*\bquand\b|\bquand\b.*\b(?:re)?(?:vient|viendra)\b|\brendez[- ]?vous (?:a venir|prevus?)\b/u;
-const BY_NAME = /\b(?:s'appell?e(?:nt)?|au nom de|dont le nom est)\s+([a-z][a-z'-]+)/u;
+const BY_NAME = /\b(?:s'appell?e(?:nt)?|au nom de|du nom de|dont le nom est)\s+([a-z][a-z'-]+)/u;
 const NOTE_SEARCH = /\b(?:il est question|est-il question|question|parle\w*|mentionne\w*|evoque\w*|il s'agit)\s+(?:de |d'|du |des )(?:la |le |l'|les )?([a-z][a-z' -]{2,40}?)(?=\s*(?:\?|$|,|\.|\bdans\b))/u;
 // No `i` flag: the capital of the name is the evidence.
 const FAMILY = /^(?:(?:[Ll]a )?[Ll]iste des|(?:[Ss]ors|[Mm]ontre|[Aa]ffiche|[Dd]onne)[- ]moi les|[Tt]ous les|[Tt]oute la famille) (\p{Lu}[\p{L}'-]+)\s*[.?!]*$/u;
