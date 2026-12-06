@@ -16,6 +16,7 @@ import { rerankerSecondaireProduction } from "@/server/knowledge/rerank-secondai
 import { recetteSecondaireGelee } from "@/server/knowledge/embeddings-secondaires";
 import type { ClientSql } from "@/server/jarvis/client-sql";
 import { isKnowledgeLocationQuestion, matchesLeafHint, matchesRequestedBook, ownsLeafSubject, planKnowledgeQuery, matchesSectionFocus, textOpensWithAspect } from "./knowledge-query";
+import { JUGE_CANDIDATS, reordonnerParJuge, type JugePassages } from "@/server/knowledge/juge-passages";
 import {headingOnlyEvidence,bibliographyEvidence,bibliographyTextEvidence,bibliographyRequested,indexEvidence,indexRequested,unboundTableEvidence} from './knowledge-evidence-content';
 
 /** Une preuve structurée, telle que rendue par l'orchestration gouvernée. */
@@ -148,6 +149,8 @@ export interface DependancesReadKnowledge {
   readonly vecteurRequete?: (requete: string) => Promise<readonly number[] | null>;
   /** Cross-encoder optionnel ; absent = baseline heuristique (défaut). */
   readonly rerankerLocal?: RerankerLocalAsync;
+  /** Phase 3.2: the local model says which of the best candidates answer (null or [] changes nothing). */
+  readonly jugePassages?: JugePassages;
   /**
    * Index SECONDAIRE (188/191) : quand il est renseigné, la branche vectorielle
    * interroge la porte de CET espace avec ce triplet (modele, version,
@@ -192,6 +195,7 @@ interface TraceExecutionKnowledge {
   readonly reranker: { readonly mode: "cross-encoder" | "heuristic-baseline"; invocations: number; fallback: boolean };
   readonly evidence: { selected: number; pages: number };
   readonly fallbacks: string[];
+  judge?: "ranked" | "none" | "failed";
   result: "ok" | "faible" | "sans-preuve" | "panne" | "aborted" | "unknown";
   readonly startedAtMs: number;
 }
@@ -628,7 +632,16 @@ export async function readKnowledge(client: ClientSql, question: string, signal?
       // A dense-only row is capped at the best lexical score, so it can tie that row and lead it, only on an on-aspect section of its own monograph.
       eligible: ({ preuve }) => pertinenceEffective(preuve) >= SEUIL_PERTINENCE && pertinenceEffective(preuve) >= meilleurePertinence * 0.6,
     });
-    for (const { preuve } of selection) {
+    // Phase 3.2: the judge reads the first distinct candidates; those it says answer lead, in its order.
+    let jugee = selection;
+    if (deps.jugePassages !== undefined) {
+      const tete = selection.filter((e, i, t) => t.findIndex((x) => x.preuve.chunkId === e.preuve.chunkId) === i).slice(0, JUGE_CANDIDATS);
+      const verdict = await deps.jugePassages(question, tete.map(({ preuve }) => ({ section: preuve.section ?? null, texte: preuve.texte })), signal);
+      signal?.throwIfAborted();
+      trace.judge = verdict === null ? "failed" : verdict.length === 0 ? "none" : "ranked";
+      if (verdict && verdict.length) jugee = [...reordonnerParJuge(tete, verdict), ...selection.filter((e) => !tete.includes(e))];
+    }
+    for (const { preuve } of jugee) {
       if (preuves.length >= LIMITES.FINAL) break;
       if (vus.has(preuve.chunkId)) continue;
       const marque = empreinte(preuve);
@@ -701,6 +714,7 @@ export async function readKnowledge(client: ClientSql, question: string, signal?
       ...(!vectorielIndisponible && vectorielNonCalibre ? { vectoriel: "non-calibre" as const } : {}),
       ...(repliReranker ? { reranker: "repli" as const } : {}),
       ...(options.relaxerFeuille === true ? { sectionLeafRelaxed: true as const } : {}),
+      ...(trace.judge === "none" ? { jugeAucun: true as const } : {}),
       preuves: preuvesAffichables };
     if (omittedLongPassages) trace.fallbacks.push("oversized-evidence-omitted");
     if (options.relaxerFeuille === true) trace.fallbacks.push("section-leaf-relaxed");

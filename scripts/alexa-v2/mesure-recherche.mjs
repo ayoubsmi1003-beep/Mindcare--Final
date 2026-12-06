@@ -42,6 +42,12 @@ if (!args.includes("--lexical")) {
 
 // E3 first arm: the pinned reranker as production would load it (head of each chunk).
 if (args.includes("--mmarco")) deps = { ...deps, rerankerLocal: (await charger("server/knowledge/rerank-secondaire-production.js")).rerankerSecondaireProduction() };
+// Phase 3.2: the local Qwen3-4B judge (run with ALEXA_ENGINE=v2 so the resident model is the v2 one).
+const verdicts = { ranked: 0, none: 0, failed: 0 };
+if (args.includes("--juge")) {
+  const juge = (await charger("server/knowledge/juge-passages.js")).jugePassagesLocal;
+  deps = { ...deps, jugePassages: async (...a) => { const v = await juge(...a); verdicts[v === null ? "failed" : v.length ? "ranked" : "none"]++; return v; } };
+}
 const { default: pg } = await import("pg");
 const pool = new pg.Pool({ connectionString: url.href, max: 4 });
 const lire = async (sql, valeurs) => {
@@ -108,6 +114,7 @@ for (const tour of liste.filter((t) => t.expect?.type === "book")) {
   });
 }
 await pool.end();
+if (args.includes("--juge")) await (await charger("server/alexa/local-model.js")).releaseLocalModel();
 
 const n = resultats.length, part = (f) => `${resultats.filter(f).length}/${n}`;
 const mrr = (k) => (resultats.reduce((s, r) => s + (r[k] ? 1 / r[k] : 0), 0) / n).toFixed(3);
@@ -120,8 +127,9 @@ const resume = {
   "MRR final": mrr("final"), "P@5 final": (resultats.reduce((s, r) => s + r.pertinents, 0) / (5 * n)).toFixed(3), "right book among candidates": part((r) => r.livreParmiCandidats), "evidence rows resolved": `${resultats.reduce((s, r) => s + r.relues, 0)}/${resultats.reduce((s, r) => s + r.preuves, 0)}`,
 };
 console.log(resume);
+if (args.includes("--juge")) console.log("judge verdicts", verdicts);
 for (const livre of Object.keys(LIVRES)) {
   const r = resultats.filter((x) => x.livre === livre);
   if (r.length) console.log(livre, { turns: r.length, candidates: r.filter((x) => x.lexical || x.vectoriel).length, final: r.filter((x) => x.final).length, first3: r.filter((x) => x.final && x.final <= 3).length });
 }
-writeFileSync(path.join(RACINE, ".eval-out", `mesure-recherche-${option("--fichier") ? "docteur-" : ""}${args.includes("--mmarco") ? "mmarco" : deps.vectorActif ? "hybride" : "lexical"}.json`), JSON.stringify(resultats, null, 1));
+writeFileSync(path.join(RACINE, ".eval-out", `mesure-recherche-${option("--fichier") ? "docteur-" : ""}${args.includes("--mmarco") ? "mmarco" : deps.vectorActif ? "hybride" : "lexical"}${args.includes("--juge") ? "-juge" : ""}.json`), JSON.stringify(resultats, null, 1));

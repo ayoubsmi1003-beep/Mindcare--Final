@@ -70,6 +70,7 @@ export const alexaV2Copy = {
   noMore: "Je vous ai tout dit.",
   rephrase: "Je n’ai pas compris. Pouvez-vous le redire autrement ?",
   greeting: "Bonjour Docteur, je vous écoute.",
+  bookNoAnswer: (sections: string) => `Je n’ai pas trouvé de passage qui réponde exactement. Les sections les plus proches : ${sections}.`,
   /** A request whose only read would answer something else (registry `instead`). */
   cannotRead: (what: string, instead: string) => `Je ne sais pas encore ${what}. ${instead}`,
   notReadable: {

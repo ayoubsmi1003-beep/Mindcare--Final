@@ -16,6 +16,7 @@ import { buildCaseSynthesis } from "../case-synthesis";
 import { buildClinicalContext } from "../clinical-context";
 import { readKnowledge } from "../knowledge-adapter";
 import { knowledgeResponseEvents } from "../knowledge-response";
+import { resumeurLivresLocal } from "../../knowledge/resume-livres";
 import { localResponse } from "../local-response";
 import { canAnswerGeneralAlexa, inferNativeGeneralAlexa } from "../model-gateway";
 import { isPatientSafetySection, PATIENT_SAFETY_GATES, patientSafetyRead } from "../patient-safety-reads";
@@ -454,6 +455,17 @@ async function book(plan: Plan, c: ExecuteContext): Promise<Execution> {
   // The right passages as written, with their book and page; no model rewrites them (owner, 2026-12-01).
   const sentences = knowledgeResponseEvents(found, "fr", false, [], question).slice(0, 3);
   if (!sentences.length) return cannot();
+  const sources = sentences.flatMap((s) => s.sources);
+  // Phase 3.2: the judge read the candidates and none answers: say so, name the closest sections, keep them on screen.
+  if ("jugeAucun" in found && found.jugeAucun) {
+    const sections = [...new Set(found.preuves.map((p) => p.section).filter((s): s is string => !!s))].slice(0, 3).join(" ; ");
+    if (sections) return say(copy.bookNoAnswer(sections), { kind: "knowledge", bookTopic: topic ?? question, empty: true, sources });
+  }
+  // Phase 3.3 (owner Q7): a French summary from the passages only, checked against them; the exact passages stay on screen.
+  if (process.env["KNOWLEDGE_RESUME"] === "1" && found.etat === "ok") {
+    const resume = await resumeurLivresLocal(question, found.preuves.slice(0, 3).map((p) => p.extrait), c.signal);
+    if (resume) return say(resume, { kind: "knowledge", bookTopic: topic ?? question, sources });
+  }
   return say(sentences[0]!.text, { kind: "knowledge", lines: sentences.slice(1).map((s) => s.text), bookTopic: topic ?? question, empty: found.etat === "sans-preuve", sources: sentences.flatMap((s) => s.sources) });
 }
 
