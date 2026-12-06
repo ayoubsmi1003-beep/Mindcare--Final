@@ -6,7 +6,7 @@ import { createSecureContext } from "node:tls";
 import { PORT_BACKEND } from "./config.js";
 import { creerChienDeGarde } from "./chien-de-garde.js";
 import { validerOrigineCabinet } from "./connexion-cabinet.js";
-import { orchestrerDemarrage } from "./orchestrateur.js";
+import { messageErreurFR, orchestrerDemarrage } from "./orchestrateur.js";
 import { arreterBackend } from "./processus-backend.js";
 import { journalDesktop, masquerDetailDemarrage } from "./journal-desktop.js";
 import { cheminBattementServeur, INTERVALLE_BATTEMENT_MS } from "./recherche-cabinet.js";
@@ -170,6 +170,10 @@ async function demarrerServeur(fichier: string): Promise<void> {
   backend = resultat.backend;
   if (fermeture) return;
   // Serveur vivant mais muet depuis 2 minutes : arrêt en échec, la tâche Windows le relance.
+  // The window on this PC cannot read the protected logs: the refusal reason (French, no patient data) goes beside them.
+  const etatServeur = path.join(config.racineDonnees, "etat-serveur.json");
+  if (resultat.etat.etat === "READY") rmSync(etatServeur, { force: true });
+  else try { writeFileSync(etatServeur, JSON.stringify({ at: new Date().toISOString(), ...messageErreurFR(resultat.etat) }), "utf8"); } catch { /* never blocks the stop */ }
   if (resultat.etat.etat === "READY") surveillerSante(() => backend, () => { journal('BACKEND_HUNG'); arreter(1); });
   if (resultat.etat.etat !== "READY") {
     journal('STARTUP_REFUSED');

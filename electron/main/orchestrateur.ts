@@ -478,9 +478,10 @@ export function fichierSecretSuper(dataDir: string): string {
   return path.join(path.dirname(dataDir), "private", "pg-super.dpapi");
 }
 
-function lancerPg(cmd: string, args: string[], env: NodeJS.ProcessEnv): Promise<void> {
+function lancerPg(cmd: string, args: string[], env: NodeJS.ProcessEnv, entree?: string): Promise<void> {
   return new Promise((resoudre, rejeter) => {
     const p = spawn(cmd, args, { env, windowsHide: true });
+    if (entree !== undefined) { p.stdin.on("error", () => {}); p.stdin.end(entree); }
     let erreur = "";
     p.stderr?.on("data", (d: Buffer) => { erreur += d.toString(); });
     p.stdout?.resume();
@@ -489,10 +490,34 @@ function lancerPg(cmd: string, args: string[], env: NodeJS.ProcessEnv): Promise<
   });
 }
 
+/**
+ * Install made before ADR-043 (no sealed secret). The clinic server runs as SYSTEM, owner of the data files:
+ * for a few seconds a trust line for `postgres` on loopback only (the cluster listens on 127.0.0.1 only),
+ * a new password set through stdin, pg_hba.conf restored, then the password sealed. Repeatable if interrupted.
+ */
+export async function recupererSecretSuper(bin: BinairesPg, dataDir: string, port: number = PORT_PG): Promise<string> {
+  const hba = path.join(dataDir, "pg_hba.conf"), origine = readFileSync(hba, "utf8");
+  const motDePasse = randomBytes(32).toString("base64url");
+  const env = postgresProcessEnvironment({ ...process.env, PGHOST: HOTE_PG, PGPORT: String(port), PGDATABASE: NOM_BASE, PGUSER: SUPER_UTILISATEUR });
+  writeFileSync(hba, `host    ${NOM_BASE}    ${SUPER_UTILISATEUR}    127.0.0.1/32    trust\n${origine}`, "utf8");
+  try {
+    await lancerPg(bin.pgCtl, ["reload", "-D", dataDir], env);
+    await new Promise((r) => setTimeout(r, 1_500));
+    await lancerPg(bin.psql, ["-X", "-v", "ON_ERROR_STOP=1", "-q"], env, `ALTER ROLE ${SUPER_UTILISATEUR} PASSWORD '${motDePasse}';\n`);
+  } finally {
+    writeFileSync(hba, origine, "utf8");
+    await lancerPg(bin.pgCtl, ["reload", "-D", dataDir], env).catch(() => { /* restarted with the restored file anyway */ });
+  }
+  mkdirSync(path.dirname(fichierSecretSuper(dataDir)), { recursive: true });
+  await scellerSecretMachine(fichierSecretSuper(dataDir), motDePasse);
+  return motDePasse;
+}
+
 /** Backup, verify, then apply the missing migrations as superuser (ADR-043). */
 async function mettreAJourCabinet(bin: BinairesPg, contexte: ContexteDemarrage, manquantes: readonly string[], superPwd: string | null): Promise<void> {
   const motDePasse = superPwd ?? await descellerSecretMachine(fichierSecretSuper(contexte.dataDir))
-    .catch(() => { throw new Error("Mise à jour impossible : le secret d'administration de la base est absent sur ce poste."); });
+    .catch(() => recupererSecretSuper(bin, contexte.dataDir))
+    .catch(() => { throw new Error("Mise à jour impossible : l'accès d'administration à la base n'a pas pu être rétabli sur ce poste."); });
   const env = postgresProcessEnvironment({ ...process.env, PGHOST: HOTE_PG, PGPORT: String(PORT_PG), PGDATABASE: NOM_BASE, PGUSER: SUPER_UTILISATEUR, PGPASSWORD: motDePasse });
   const resultat = await mettreAJourBase(manquantes, path.join(contexte.serveurDir, "supabase", "migrations"), path.join(path.dirname(contexte.dataDir), "backups"), {
     sauvegarder: (fichier) => lancerPg(bin.pgDump, ["-Fc", "-f", fichier], env),

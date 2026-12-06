@@ -493,6 +493,14 @@ function pauseCabinet(ms: number): Promise<void> {
  * reconnexion automatique n'est possible — la dire est plus honnête que de
  * tourner indéfiniment).
  */
+/** The clinic server's last refusal reason (serveur-cabinet.ts), when it wrote one: shown instead of « ne répond pas ». */
+function refusServeurHote(): { titre: string; detail: string } | null {
+  try {
+    const brut = JSON.parse(readFileSync(path.join(process.env["ProgramData"] ?? "C:\\ProgramData", "MindCare", "etat-serveur.json"), "utf8")) as Record<string, unknown>;
+    return typeof brut["titre"] === "string" && typeof brut["detail"] === "string" ? { titre: brut["titre"].slice(0, 200), detail: brut["detail"].slice(0, 600) } : null;
+  } catch { return null; }
+}
+
 async function attendreLeCabinet(): Promise<void> {
   const hote = connexionCabinet.mode === "host";
   const messages = messagesDesktop();
@@ -513,10 +521,11 @@ async function attendreLeCabinet(): Promise<void> {
       if (hote && (await preparationHoteEnCours())) { debut = Date.now(); recuperation = false; }
       if (!recuperation && Date.now() - debut > 120_000) {
         recuperation = true;
+        const refus = hote ? refusServeurHote() : null;
         await afficherEtatLocal(true, hote
           ? {
-              message: messages["hostUnreachable"] ?? "",
-              detail: messages["hostUnreachableDetail"] ?? "",
+              message: refus?.titre ?? messages["hostUnreachable"] ?? "",
+              detail: refus?.detail ?? messages["hostUnreachableDetail"] ?? "",
               retryLabel: messages["retryButton"] ?? "",
               secondaire: { label: messages["openLogs"] ?? "", action: "logs" },
             }
