@@ -1,4 +1,4 @@
-import { execFile, type ChildProcess } from "node:child_process";
+import { type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -8,6 +8,7 @@ import { creerChienDeGarde } from "./chien-de-garde.js";
 import { validerOrigineCabinet } from "./connexion-cabinet.js";
 import { messageErreurFR, orchestrerDemarrage } from "./orchestrateur.js";
 import { arreterBackend } from "./processus-backend.js";
+import { descellerSecretMachine } from "./secret-machine.js";
 import { journalDesktop, masquerDetailDemarrage } from "./journal-desktop.js";
 import { cheminBattementServeur, INTERVALLE_BATTEMENT_MS } from "./recherche-cabinet.js";
 import { demarrerProxyCabinet } from "./proxy-cabinet.js";
@@ -79,14 +80,7 @@ export function chargerServeurCabinet(fichier: string): { origin: string; resour
 /** DPAPI LocalMachine, avec fichier protégé SYSTEM/Administrateurs par l'installation. */
 export async function descelerSecretTls(fichier: string): Promise<string> {
   if (!path.isAbsolute(fichier) || !existsSync(fichier) || statSync(fichier).size > 8192) throw new Error("CERTIFICAT_CABINET: secret TLS absent ou invalide.");
-  const executable = path.join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-  const commande = "Add-Type -AssemblyName System.Security; try { $value = [Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($env:MINDCARE_TLS_SECRET_FILE), $null, [Security.Cryptography.DataProtectionScope]::LocalMachine); [Console]::Out.Write([Text.Encoding]::UTF8.GetString($value)) } catch { exit 1 }";
-  return await new Promise<string>((resolve, reject) => {
-    execFile(executable, ["-NoProfile", "-NonInteractive", "-Command", commande], { env: { ...process.env, MINDCARE_TLS_SECRET_FILE: fichier }, windowsHide: true, timeout: 10_000, maxBuffer: 8192, encoding: "utf8" }, (error, stdout) => {
-      if (error || !stdout || /[\r\n]/.test(stdout) || stdout.length > 512) reject(new Error("CERTIFICAT_CABINET: secret TLS illisible sur ce poste."));
-      else resolve(stdout);
-    });
-  });
+  return await descellerSecretMachine(fichier).catch(() => { throw new Error("CERTIFICAT_CABINET: secret TLS illisible sur ce poste."); });
 }
 
 function surveillerSante(backend: () => ChildProcess | undefined, bloque: () => void): void {
@@ -109,6 +103,15 @@ function surveillerSante(backend: () => ChildProcess | undefined, bloque: () => 
 
 async function demarrerServeur(fichier: string): Promise<void> {
   const config = chargerServeurCabinet(fichier);
+  // Started before the TLS secret: a slow PowerShell under SYSTEM keeps the window on « Préparation… » (2026-12-06).
+  // Battement de démarrage : l'application attend tant qu'il est frais (premier lancement ~10 min,
+  // démarrage lent après redémarrage) et n'affiche l'écran Réparer que s'il s'arrête (2026-11-28).
+  const battement = cheminBattementServeur(config.racineDonnees);
+  const pouls = () => { try { writeFileSync(battement, new Date().toISOString()); } catch { /* jamais bloquant */ } };
+  pouls();
+  const minuteurBattement = setInterval(pouls, INTERVALLE_BATTEMENT_MS);
+  minuteurBattement.unref();
+  function finBattement(): void { clearInterval(minuteurBattement); try { rmSync(battement, { force: true }); } catch { /* jamais bloquant */ } }
   // Premier lancement interrompu (clinic-initialization.pending) : repris par orchestrerDemarrage (cluster partiel mis de côté, 2 essais max).
   const prive = path.dirname(fichier);
   const fichierInvitation = cheminInvitation(prive);
@@ -153,14 +156,6 @@ async function demarrerServeur(fichier: string): Promise<void> {
   };
   process.once("SIGTERM", () => arreter(0)); process.once("SIGINT", () => arreter(0));
   journal('SERVER_START');
-  // Battement de démarrage : l'application attend tant qu'il est frais (premier lancement ~10 min,
-  // démarrage lent après redémarrage) et n'affiche l'écran Réparer que s'il s'arrête (2026-11-28).
-  const battement = cheminBattementServeur(config.racineDonnees);
-  const pouls = () => { try { writeFileSync(battement, new Date().toISOString()); } catch { /* jamais bloquant */ } };
-  pouls();
-  const minuteurBattement = setInterval(pouls, INTERVALLE_BATTEMENT_MS);
-  minuteurBattement.unref();
-  function finBattement(): void { clearInterval(minuteurBattement); try { rmSync(battement, { force: true }); } catch { /* jamais bloquant */ } }
   demarrage = orchestrerDemarrage({
     resourcesPgsqlDir: path.join(config.resourcesDir, "pgsql"), serveurDir: path.join(config.resourcesDir, "serveur"),
     snapshotDir: path.join(config.resourcesDir, "snapshot"), dataDir: path.join(config.racineDonnees, "data"),
@@ -229,5 +224,15 @@ async function demarrerServeur(fichier: string): Promise<void> {
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   const fichier = process.env["MINDCARE_CLINIC_CONFIG"];
   if (!fichier) { console.error("CONFIGURATION_CABINET: lancer le serveur via la tâche Windows du cabinet."); process.exitCode = 1; }
-  else void demarrerServeur(fichier).catch(() => { console.error(`${new Date().toISOString()} [cabinet] échec de configuration ou de certificat; consulter les journaux protégés.`); process.exitCode = 1; });
+  else void demarrerServeur(fichier).catch((e: unknown) => {
+    const cause = masquerDetailDemarrage(e instanceof Error ? e.message : String(e));
+    console.error(`${new Date().toISOString()} [cabinet] démarrage interrompu : ${cause}`);
+    // A crash before the orchestrator answers left the window with a bare « ne répond pas » (2026-12-06): say why, beside the protected logs.
+    try {
+      writeFileSync(path.join(process.env["ProgramData"] ?? "C:\\ProgramData", "MindCare", "etat-serveur.json"), JSON.stringify({
+        at: new Date().toISOString(), titre: "Le serveur du cabinet n'a pas pu démarrer.", detail: `Cause technique (aucune donnée patient) : ${cause}`,
+      }), "utf8");
+    } catch { /* never blocks the stop */ }
+    process.exitCode = 1;
+  });
 }

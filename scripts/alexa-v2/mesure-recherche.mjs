@@ -107,7 +107,7 @@ for (const tour of liste.filter((t) => t.expect?.type === "book")) {
   const final = reponse.preuves.map((p) => lignes.get(p.chunkId ?? p.chunk_id)).filter(Boolean);
   const par = (porte) => vus.filter((v) => v.nom.includes(porte)).map((v) => rang(v.data, tour.expect.book)).filter(Boolean).sort((a, b) => a - b)[0] ?? null;
   resultats.push({
-    id: tour.id, suite: !!sujet, etat: reponse.etat, livre: tour.expect.book.book, preuves: reponse.preuves.length, relues: final.length,
+    id: tour.id, suite: !!sujet, etat: reponse.etat, aucun: !!reponse.jugeAucun, livre: tour.expect.book.book, preuves: reponse.preuves.length, relues: final.length,
     lexical: par("lexical"), vectoriel: par("vector"), final: rang(final, tour.expect.book), pertinents: final.slice(0, 5).filter((l) => bonne(l, tour.expect.book)).length,
     tropLong: !!par("") && [...lignes.values()].filter((l) => bonne(l, tour.expect.book)).every((l) => String(l.texte).length > 10_400),
     candidats: lignes.size, livreParmiCandidats: LIVRES[tour.expect.book.book] ? [...lignes.values()].some((l) => String(l.source_titre).startsWith(LIVRES[tour.expect.book.book].titre.replace("%", ""))) : null,
@@ -127,7 +127,8 @@ const resume = {
   "MRR final": mrr("final"), "P@5 final": (resultats.reduce((s, r) => s + r.pertinents, 0) / (5 * n)).toFixed(3), "right book among candidates": part((r) => r.livreParmiCandidats), "evidence rows resolved": `${resultats.reduce((s, r) => s + r.relues, 0)}/${resultats.reduce((s, r) => s + r.preuves, 0)}`,
 };
 console.log(resume);
-if (args.includes("--juge")) console.log("judge verdicts", verdicts);
+if (args.includes("--juge")) console.log("judge verdicts", verdicts, "said none though the page was among candidates:", resultats.filter((r) => r.aucun && (r.lexical || r.vectoriel)).map((r) => r.id).length,
+  "spoken first 3 counting a none as a miss:", part((r) => !r.aucun && r.final && r.final <= 3));
 for (const livre of Object.keys(LIVRES)) {
   const r = resultats.filter((x) => x.livre === livre);
   if (r.length) console.log(livre, { turns: r.length, candidates: r.filter((x) => x.lexical || x.vectoriel).length, final: r.filter((x) => x.final).length, first3: r.filter((x) => x.final && x.final <= 3).length });

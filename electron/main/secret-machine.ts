@@ -9,13 +9,24 @@ import path from "node:path";
 
 const powershell = (): string => path.join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
 
-function lancer(commande: string, env: Record<string, string>): Promise<string> {
+// Under SYSTEM on a busy PC, PowerShell took over 10 s to start (2026-12-06): the clinic server died on its TLS secret.
+const DELAI_POWERSHELL_MS = 180_000;
+const ESSAIS = 3;
+
+function lancerUneFois(commande: string, env: Record<string, string>): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile(powershell(), ["-NoProfile", "-NonInteractive", "-Command", commande], { env: { ...process.env, ...env }, windowsHide: true, timeout: 10_000, maxBuffer: 8192, encoding: "utf8" }, (error, stdout) => {
+    execFile(powershell(), ["-NoProfile", "-NonInteractive", "-Command", commande], { env: { ...process.env, ...env }, windowsHide: true, timeout: DELAI_POWERSHELL_MS, maxBuffer: 8192, encoding: "utf8" }, (error, stdout) => {
       if (error) reject(new Error("dpapi"));
       else resolve(stdout);
     });
   });
+}
+
+async function lancer(commande: string, env: Record<string, string>): Promise<string> {
+  for (let essai = 1; ; essai++) {
+    try { return await lancerUneFois(commande, env); }
+    catch (e) { if (essai >= ESSAIS) throw e; await new Promise((r) => setTimeout(r, 2_000 * essai)); }
+  }
 }
 
 export async function scellerSecretMachine(fichier: string, valeur: string): Promise<void> {

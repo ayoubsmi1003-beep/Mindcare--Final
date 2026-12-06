@@ -692,7 +692,7 @@ let tacheDemandee = false;
 function demanderDemarrageTache(): Promise<void> {
   if (tacheDemandee) return Promise.resolve();
   tacheDemandee = true;
-  return new Promise<void>(resolve => execFile(path.join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'schtasks.exe'), ['/Run', '/TN', 'MindCare-Clinic-Server'], { windowsHide: true, timeout: 5000 }, error => {
+  return new Promise<void>(resolve => execFile(path.join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'schtasks.exe'), ['/Run', '/TN', 'MindCare-Clinic-Server'], { windowsHide: true, timeout: 60_000 }, error => {
     journalDesktop(app.getPath('userData'), error ? 'HOST_TASK_START_FAILED' : 'HOST_TASK_START_REQUESTED');
     resolve();
   }));
@@ -715,7 +715,7 @@ export function preparationHoteEnCours(): Promise<boolean> {
 }
 
 function tacheHoteInstallee(): Promise<boolean> {
-  return new Promise(resolve => execFile(path.join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'schtasks.exe'), ['/Query', '/TN', 'MindCare-Clinic-Server'], { windowsHide: true, timeout: 5000 }, error => resolve(error === null || typeof error.code !== 'number')));
+  return new Promise(resolve => execFile(path.join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'schtasks.exe'), ['/Query', '/TN', 'MindCare-Clinic-Server'], { windowsHide: true, timeout: 60_000 }, error => resolve(error === null || typeof error.code !== 'number')));
 }
 
 /**
