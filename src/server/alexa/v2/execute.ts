@@ -131,6 +131,11 @@ async function patients(plan: Plan, c: ExecuteContext): Promise<Execution> {
 }
 
 /** Which end « one appointment » is asked from. The words of a period (« la semaine dernière ») do not count. */
+/** The whole utterance is a greeting, optionally with « Alexa » / « Docteur »: nothing to look up. */
+export function estSalutation(question: string): boolean {
+  return /^(?:(?:alexa|docteur)[\s,!.]+)?(?:bonjour|bonsoir|salut|coucou|hello)(?:[\s,!.]+(?:alexa|docteur))?[\s,!.]*$/iu.test(question.trim());
+}
+
 export function whichAppointment(question: string, asOf: string): "next" | "last" | "first" {
   let said = fold(question);
   for (const period of findPeriods(question, asOf)) said = said.replace(period, " ");
@@ -494,6 +499,8 @@ async function executeRead(plan: Plan, c: ExecuteContext): Promise<Execution> {
       return say(agentCopy.fr.navigationReady, { navigation: { target } });
     }
     case "general": {
+      // A bare greeting needs no model (a cold first turn once took 12 min for « Bonjour » and failed).
+      if (estSalutation(c.input.text)) return say(copy.greeting);
       if (!canAnswerGeneralAlexa(c.input.text)) return cannot(agentCopy.fr.generalRestricted);
       const answer = await inferNativeGeneralAlexa(c.input.text, c.signal);
       return answer.ok ? say(answer.text, { kind: "inference" }) : cannot(agentCopy.fr.modelUnavailable);
