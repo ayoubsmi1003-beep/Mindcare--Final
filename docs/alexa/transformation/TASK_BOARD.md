@@ -71,3 +71,4 @@ Specs: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | J2 | waiting: owner | Optional owner listening session | G2 | — | — |
 | J3 | waiting: owner | Flip the default engine (owner go only) | J1 passed + owner | — | — |
 | J4 | waiting: owner | Retire v1 and its request shapes (owner go only) | J3 + owner | — | — |
+| M1 | doing | MedGemma 2 E4B-it Q4_K_M replaces Qwen3-4B in the v2 slot (all tasks, book judge included); two-tier French regression vs fresh Qwen baseline; packaged-default flip decided after results (ADR-057) | T1 formalize harness → T3 tier-1 gates → T5 flag integration → T4 tier-2 | this session (goal mode): `model-policy.ts`, `local-model.ts`, `local-model-protocol.ts`, packaging lists, `scripts/alexa-v2/eval-phase2/` | — |
