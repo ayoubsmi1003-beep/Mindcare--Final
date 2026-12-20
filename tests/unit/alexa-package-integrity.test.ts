@@ -71,9 +71,9 @@ it('checks an assembled relocated artifact against its real source receipt and r
  const binaries=Array.from({length:50},(_,i)=>`cpu-${String(i).padStart(2,'0')}.dll`);
  for(const name of binaries)write(join(assets,'runtime-b11429',name),'synthetic-'+name);
  write(join(assets,'TestMiniCPM.gguf'),model);write(join(assets,'TestQwen.gguf'),'synthetic-v2');write(join(assets,'llama-b11429.zip'),archive);
- const modelSource=`export const pin={sha256: "${sha(model)}", runtime: "b11429", archiveSha256: "${sha(archive)}", runtimeManifestSha256: "${sha(binaries.map(name=>name+':'+sha('synthetic-'+name)).join('\n'))}"};\nexport const v2={ ...MINICPM_PIN, sha256: "${sha('synthetic-v2')}" };`;
+ const modelSource=`export const pin={sha256: "${sha(model)}", runtime: "b11429", archiveSha256: "${sha(archive)}", runtimeManifestSha256: "${sha(binaries.map(name=>name+':'+sha('synthetic-'+name)).join('\n'))}"};\nconst QWEN3_PIN = { ...MINICPM_PIN, sha256: "${sha('synthetic-v2')}" };const MEDGEMMA2_PIN = { ...MINICPM_PIN, sha256: "${sha('synthetic-candidate')}" };`;
  write(join(source,'src/server/alexa/local-model.ts'),modelSource);
- write(join(source,'src/server/alexa/model-policy.ts'),'export const ALEXA_CONVERSATION_MODEL = "TestMiniCPM.gguf";\nexport const ALEXA_V2_MODEL = "TestQwen.gguf";');
+ write(join(source,'src/server/alexa/model-policy.ts'),'export const ALEXA_CONVERSATION_MODEL = "TestMiniCPM.gguf";\nexport const ALEXA_V2_MODEL = "TestQwen.gguf";export const ALEXA_V2_CANDIDATE_MODEL = "TestCandidate.gguf";');
  const buildInputs=['public/logo.svg','tailwind.config.ts','postcss.config.js'];
  for(const input of buildInputs)write(join(source,input),'synthetic build input');
  execFileSync('git',['init','-q'],{cwd:source,windowsHide:true});

@@ -99,11 +99,12 @@ export function parseLocalAnswer(raw: string): string {
 }
 
 /** Fit the requested generation budget to exact rendered tokens and the safety reserve. */
-export function fitLocalOutputTokens(value: unknown, requestedOutputTokens: number): number {
+export function fitLocalOutputTokens(value: unknown, requestedOutputTokens: number, contexte = 4096): number {
   const parsed = z.object({ tokens: z.array(z.number().int()) }).parse(value);
   const requested = z.number().int().min(1).max(1024).parse(requestedOutputTokens);
-  const outputTokens = Math.min(requested, 4096 - parsed.tokens.length - 128);
-  if(process.env['ALEXA_LOCAL_TIMINGS']==='1')try{console.info('[alexa-local-token-budget]',{inputTokens:parsed.tokens.length,requestedOutputTokens:requested,outputTokens,reservedTokens:128,contextTokens:4096});}catch{/* Diagnostics cannot change admission. */}
+  const ctx = z.number().int().min(512).max(131072).parse(contexte);
+  const outputTokens = Math.min(requested, ctx - parsed.tokens.length - 128);
+  if(process.env['ALEXA_LOCAL_TIMINGS']==='1')try{console.info('[alexa-local-token-budget]',{inputTokens:parsed.tokens.length,requestedOutputTokens:requested,outputTokens,reservedTokens:128,contextTokens:ctx});}catch{/* Diagnostics cannot change admission. */}
   if (outputTokens < 1) throw new Error("LocalModelContext");
   return outputTokens;
 }

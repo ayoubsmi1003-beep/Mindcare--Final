@@ -26,6 +26,11 @@ const SYSTEME = ["SystemRoot", "SystemDrive", "WINDIR", "PATH", "PATHEXT", "COMS
 
 export const distParDefaut = (nom = "v1") => path.join(RACINE, ".eval-out", `dist-${nom}`, "resources");
 
+/** M1 (ADR-057): explicit candidate id for the v2 model slot; anything else stays on Qwen3-4B. */
+export const MODELE_CANDIDAT_ID = "medgemma-2-e4b-it-q4km";
+export const modeleRequisV2 = (modelId) => (modelId === MODELE_CANDIDAT_ID ? "medgemma-2-E4B-it-Q4_K_M.gguf" : "Qwen3-4B-Q4_K_M.gguf");
+export const variablesModele = (modelId) => (modelId === MODELE_CANDIDAT_ID ? { ALEXA_V2_MODEL_ID: modelId } : {});
+
 /**
  * Écriture réservée à ce compte et aux administrateurs : ce code tourne avec le mot de passe de la base (E:\ l'ouvre à tous).
  * À appeler sur un dossier VIDE : les fichiers créés ensuite héritent. Jamais `/T` : il retire les droits des fichiers sans en remettre.

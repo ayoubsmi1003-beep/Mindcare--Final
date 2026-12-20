@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { executerOracles } from "../../../tests/eval/alexa-v2-555/oracles.mjs";
 import { chiffrer, dechiffrer, FICHIERS, ouvrirScelle } from "../../../tests/eval/alexa-v2-555/scelle.mjs";
-import { connecter, demarrerServeurPaquet, distParDefaut, envoyerTour, nouvelleConversation } from "../serveur-paquet.mjs";
+import { connecter, demarrerServeurPaquet, distParDefaut, envoyerTour, modeleRequisV2, nouvelleConversation, variablesModele } from "../serveur-paquet.mjs";
 
 const SORTIE = fileURLToPath(new URL("../../../.eval-out/alexa-v2-555/", import.meta.url));
 export const fichierResultats = (label, set) => path.join(SORTIE, `resultats-${label}-${set}.jsonl`);
@@ -104,8 +104,9 @@ async function main(args) {
 
   const dist = path.resolve(option("--dist", distParDefaut("v1")));
   // Without its model the v2 engine still answers, but every unsure turn becomes a question: such a run measures nothing.
-  if (cible === "harness" && moteur === "v2" && !existsSync(path.join(dist, "alexa", "local-model", "Qwen3-4B-Q4_K_M.gguf"))) {
-    throw new Error("copie de test sans le modèle de la v2 (alexa/local-model/Qwen3-4B-Q4_K_M.gguf)");
+  const fichierModeleV2 = modeleRequisV2(option("--model-id", ""));
+  if (cible === "harness" && moteur === "v2" && !existsSync(path.join(dist, "alexa", "local-model", fichierModeleV2))) {
+    throw new Error(`copie de test sans le modèle de la v2 (alexa/local-model/${fichierModeleV2})`);
   }
   const fichierDiag = path.join(SORTIE, `diag-${label}.json`);
   if (Object.keys(diag).length) {
@@ -116,7 +117,7 @@ async function main(args) {
   let serveur = null, url = urlDev, cookie = "";
   const demarrer = async () => {
     if (cible === "harness") {
-      serveur = await demarrerServeurPaquet({ dist, db, priority, port: Number(option("--port", "3140")), variables: { ALEXA_ENGINE: moteur, ALEXA_TRACE: "1", ...(Object.keys(diag).length ? { ALEXA_DIAG: fichierDiag } : {}), ...(option("--meaning", "") ? { ALEXA_MEANING: option("--meaning", "") } : {}) } });
+      serveur = await demarrerServeurPaquet({ dist, db, priority, port: Number(option("--port", "3140")), variables: { ALEXA_ENGINE: moteur, ALEXA_TRACE: "1", ...variablesModele(option("--model-id", "")), ...(Object.keys(diag).length ? { ALEXA_DIAG: fichierDiag } : {}), ...(option("--meaning", "") ? { ALEXA_MEANING: option("--meaning", "") } : {}) } });
       url = serveur.url;
     }
     // La connexion pose un mot de passe neuf sur le CLONE : un serveur branché ailleurs la refuse.

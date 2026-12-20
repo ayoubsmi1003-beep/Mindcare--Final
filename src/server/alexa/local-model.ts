@@ -25,8 +25,12 @@ const MINICPM_PIN = {
   runtimeManifestSha256: "a57e54357f5ca5a5fa0d70de662a076fc2150232bccd183abaf5d83982694465",
 } as const;
 // ALEXA_ENGINE=v2 runs on the planner model the owner chose; the packaging reads the MiniCPM literals above.
-export const LOCAL_MODEL_PIN = ALEXA_CONVERSATION_MODEL.startsWith("Qwen3-4B")
-  ? { ...MINICPM_PIN, sha256: "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5" } as const : MINICPM_PIN;
+const QWEN3_PIN = { ...MINICPM_PIN, sha256: "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5" } as const;
+// M1 candidate pin (ADR-057): MedGemma 2 E4B-it Q4_K_M, content sha256 per the ggml-org LFS oid, cross-checked locally after download.
+const MEDGEMMA2_PIN = { ...MINICPM_PIN, sha256: "dd1faa93f7ad4c163101340870d38a33d16d1006701290d96fc515fe5341da6f" } as const;
+export const LOCAL_MODEL_PIN = ALEXA_CONVERSATION_MODEL.startsWith("medgemma-2-E4B")
+  ? MEDGEMMA2_PIN
+  : ALEXA_CONVERSATION_MODEL.startsWith("Qwen3-4B") ? QWEN3_PIN : MINICPM_PIN;
 /**
  * Prompt processing, not generation, dominates an Alexa turn: the agent sends a
  * large system/tool prompt before the first token. Measured on the 4-thread
@@ -196,7 +200,7 @@ async function inferLocalRaw(messages: readonly LocalMessage[], options: LocalTe
     if (template.status !== 200) throw new Error("LocalModelInput");
     const rendered = z.object({ prompt: z.string().max(64000) }).parse(JSON.parse(template.body));
     const tokenized = await loopback("/tokenize", signal, JSON.stringify({ content: rendered.prompt, add_special: true }));
-    requestBody.max_tokens = fitLocalOutputTokens(JSON.parse(tokenized.body), requestBody.max_tokens);
+    requestBody.max_tokens = fitLocalOutputTokens(JSON.parse(tokenized.body), requestBody.max_tokens, profilModele().contexte);
     body = JSON.stringify(requestBody);
     });
     const response = await measureLocalModelPhase('generation',()=>loopback("/v1/chat/completions", signal, body));

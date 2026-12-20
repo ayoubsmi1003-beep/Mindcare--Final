@@ -126,3 +126,9 @@ it("fits the requested output budget to the real tokenized context and safety re
  expect(()=>fitLocalOutputTokens({tokens:Array(3968).fill(1)},1024)).toThrow('LocalModelContext');
  expect(()=>fitLocalOutputTokens({tokens:[1,'invalid']},512)).toThrow();
 });
+
+it("fits the budget to the active profile context when one is given (M1: no hardcoded 4096)",()=>{
+ expect(fitLocalOutputTokens({tokens:Array(2959).fill(1)},1024,8192)).toBe(1024);
+ expect(fitLocalOutputTokens({tokens:Array(7500).fill(1)},1024,8192)).toBe(564);
+ expect(()=>fitLocalOutputTokens({tokens:Array(8100).fill(1)},512,8192)).toThrow('LocalModelContext');
+});
