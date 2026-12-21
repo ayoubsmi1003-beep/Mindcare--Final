@@ -9,6 +9,7 @@
 //   node scripts/alexa-v2/eval-phase2/planner-ab.mjs --modele <gguf> --serveur <llama-server.exe> --label <nom> [--limit N] [--ctx 4096]
 // Resumable: appends to .eval-out/phase2/planner-<label>.jsonl, skips finished ids.
 import { spawn, spawnSync } from "node:child_process";
+import { request as httpRequest } from "node:http";
 import { appendFileSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
@@ -16,6 +17,26 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const listeGold = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
+
+/** Production-faithful transport (node:http, as local-model.ts): no fetch headers cap — a
+ * slow first-token response legitimately exceeds undici's 300 s default (M1 fix). */
+export function posterJson(port, chemin, corps, signal) {
+  return new Promise((resolve, reject) => {
+    const req = httpRequest({ hostname: "127.0.0.1", port, path: chemin, method: "POST", signal,
+      headers: { "Content-Type": "application/json" } }, (res) => {
+      const chunks = [];
+      let octets = 0;
+      res.on("data", (c) => { octets += c.length; if (octets > 1048576) { res.destroy(new Error("réponse trop volumineuse")); return; } chunks.push(c); });
+      res.on("end", () => {
+        let parsed = null;
+        try { parsed = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { parsed = null; }
+        resolve({ statut: res.statusCode ?? 0, corps: parsed });
+      });
+    });
+    req.on("error", reject);
+    req.end(JSON.stringify(corps));
+  });
+}
 
 export function noter(plan, gold) {
   if (!plan || typeof plan !== "object" || typeof plan.intent !== "string") {
@@ -52,7 +73,6 @@ export function resumer(rows) {
 }
 
 async function main(args) {
-  try { const { setGlobalDispatcher, Agent } = await import("undici"); setGlobalDispatcher(new Agent({ headersTimeout: 0, bodyTimeout: 0 })); } catch { /* défauts */ }
   const option = (nom, defaut) => (args.includes(nom) ? args[args.indexOf(nom) + 1] : defaut);
   const modele = option("--modele", ""), serveur = option("--serveur", ""), label = option("--label", "");
   if (!modele || !serveur || !/^[a-z0-9-]+$/.test(label)) throw new Error("--modele <gguf> --serveur <llama-server.exe> --label requis");
@@ -118,14 +138,14 @@ async function main(args) {
     const appels = [];
     const infer = async (messages, signal) => {
       const t0 = Date.now();
-      const rep = await fetch(`http://127.0.0.1:${port}/v1/chat/completions`, {
-        method: "POST", headers: { "content-type": "application/json" }, signal,
-        body: JSON.stringify({ model: "local", stream: false, temperature: 0, max_tokens: 350, messages,
-          response_format: { type: "json_schema", json_schema: { name: "alexa_response", strict: true, schema: planJsonSchema() } } }),
-      });
-      const body = await rep.json().catch(() => null);
+      let rep;
+      try {
+        rep = await posterJson(port, "/v1/chat/completions", { model: "local", stream: false, temperature: 0, max_tokens: 350, messages,
+          response_format: { type: "json_schema", json_schema: { name: "alexa_response", strict: true, schema: planJsonSchema() } } }, signal);
+      } catch (e) { appels.push({ statut: 0, ms: Date.now() - t0 }); throw e; }
+      const body = rep.corps;
       const ms = Date.now() - t0;
-      if (rep.status !== 200) { appels.push({ statut: rep.status, ms }); throw new Error(`LocalModelUnavailable:${rep.status}`); }
+      if (rep.statut !== 200) { appels.push({ statut: rep.statut, ms }); throw new Error(`LocalModelUnavailable:${rep.statut}`); }
       const contenu = body?.choices?.[0]?.message?.content ?? "";
       appels.push({ statut: 200, ms, timings: body?.timings ?? null, contenu });
       return contenu;
