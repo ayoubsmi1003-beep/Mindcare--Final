@@ -16,6 +16,11 @@ const RACINE = fileURLToPath(new URL("../..", import.meta.url));
 const args = process.argv.slice(2);
 const option = (nom, defaut) => (args.includes(nom) ? args[args.indexOf(nom) + 1] : defaut);
 const url = new URL(process.env.MINDCARE_DATABASE_URL);
+// mc-p3 publishes 54441 on this machine; historic env URLs say 55441 (same rule as serveur-paquet urlClone).
+const portsAcceptes = new Set(["55441", "54441"]);
+if (!["127.0.0.1", "localhost"].includes(url.hostname) || !portsAcceptes.has(url.port) || url.username !== "mindcare_app") throw new Error("URL de base inattendue (mesure-recherche: loopback mindcare_app, ports 55441/54441)");
+const portVoulu = process.env.MINDCARE_EVAL_DB_PORT;
+url.port = portVoulu && portsAcceptes.has(portVoulu) ? portVoulu : "54441";
 url.pathname = `/${option("--db", "mindcare_eval_1204")}`;
 
 const { sortie } = await compilerConnaissance(RACINE, "mesure-recherche", "src/server/alexa/knowledge-adapter.ts");
