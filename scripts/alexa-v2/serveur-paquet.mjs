@@ -57,9 +57,15 @@ export function urlClone(db) {
   if (!baseAutorisee(db)) throw new Error(`base refusée : ${db}`);
   let url;
   try { url = new URL(process.env.MINDCARE_DATABASE_URL); } catch { throw new Error("MINDCARE_DATABASE_URL absente : lancer avec node --env-file=.env"); }
-  if (!["127.0.0.1", "localhost"].includes(url.hostname) || url.port !== "55441" || url.username !== "mindcare_app") {
-    throw new Error("URL de base inattendue (attendu mindcare_app sur 127.0.0.1:55441)");
+  // mc-p3 publishes 127.0.0.1:54441 on this machine today; the historic env URL says 55441.
+  // Accept both loopback ports, target MINDCARE_EVAL_DB_PORT (default the published 54441).
+  const portsAcceptes = new Set(["55441", "54441"]);
+  const portCibleVoulu = process.env.MINDCARE_EVAL_DB_PORT;
+  const portCible = portCibleVoulu && portsAcceptes.has(portCibleVoulu) ? portCibleVoulu : "54441";
+  if (!["127.0.0.1", "localhost"].includes(url.hostname) || !portsAcceptes.has(url.port) || url.username !== "mindcare_app") {
+    throw new Error("URL de base inattendue (attendu mindcare_app sur 127.0.0.1:55441 ou 54441)");
   }
+  url.port = portCible;
   url.pathname = `/${db}`;
   url.search = "";
   return url.href;
