@@ -1377,6 +1377,7 @@ Les deux ont le mot de passe `admin`. Le propriétaire lève, **pour ces deux co
 **Date.** 2026-12-20. **Statut.** ACTIVE (décision du propriétaire, réponses de découverte du 2026-12-20). Remplace la clause « modèles de langage » d'ADR-046 et le pin modèle d'ADR-049 pour le slot v2 uniquement.
 **Décision.** Le propriétaire autorise la supersession complète pour la mission M1 : modèle candidat **MedGemma 2 E4B-it Q4_K_M** (ggml-org, 7,5B totaux / famille gemma4, licence Health AI Developer Foundations déclarée validée par le propriétaire), téléchargement autorisé, remplacement du modèle du slot v2 pour **toutes** les tâches v2 (planificateur/arbitre, juge de passages, narration, connaissance). Qwen3-4B reste packagé et restaurable par un seul indicateur ; le défaut packagé ne bascule qu'après les portes pré-enregistrées de la campagne française (décision après résultats). Runtime llama.cpp : pin b11429 maintenu sauf preuve contraire mesurée ; tout changement de runtime est une décision séparée et consignée.
 **Conséquence.** ADR-046 reste en vigueur pour tous les autres composants (PC médecin, Whisper, Piper, vecteurs, reranker, base). Aucun problème n'est résolu en remplaçant un autre composant au titre de M1.
+**Issue (2026-12-21).** Campagne M1 terminée : Tier 1 PASS (composant), Tier 2 empaqueté 8 Go BLOCKED (mémoire). Le défaut packagé reste Qwen3-4B ; le candidat reste sélectionnable par `ALEXA_V2_MODEL_ID` pour un essai 16 Go (NOT RUN). Voir `docs/alexa/transformation/MEDGEMMA2_REPORT.md`.
 
 ---
 

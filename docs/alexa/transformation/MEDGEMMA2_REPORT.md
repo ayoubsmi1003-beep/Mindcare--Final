@@ -38,26 +38,35 @@ E4B = 7,5B de paramètres totaux (4,5B effectifs), multimodal ; inference texte 
 |---|---|---|---|---|
 | schemaValid | 38/38 | 38/38* | 38/38 | PASS |
 | intentOk | 21/38 | **24/38** | ≥ 21 | PASS |
-| subjectOk | 21/38 | **29/38** | rapport | meilleur |
-| subjectInvented | 14 | **6** | ≤ Qwen | PASS |
+| subjectOk | 21/38 (12×«none» + 9 sujets posés) | **29/38** (18×«none» + 11 sujets posés) | rapport | meilleur sur les deux composantes |
+| subjectInvented (harnais : réf. hors liste gold) | 14 | **6** | ≤ Qwen | PASS relatif* |
 | outputOk | 13/38 | 18/38 | rapport | meilleur |
 | médiane/tour | 53,0 s | 58,4 s | ≤ 60 s | PASS (marge 1,6 s) |
-| chargement froid | 31,8 s | 43,4 s | rapport | plus lent |
+| chargement froid | 31,8 s | 49,0 s (43,4 s au premier passage) | rapport | plus lent |
 
 \* Premier passage 37/38 : `UND_ERR_HEADERS_TIMEOUT` — bug du harnais (import `undici`
 irrésoluble, plafond 300 s jamais levé) ; production utilise `node:http` (1200 s).
 Harnais corrigé (`518436d7`, TDD), cas unique rejoué : schéma valide. Premier passage conservé.
+\* Définition du plan (sujet posé alors que gold = [«none»] uniquement), recomputée des jsonl :
+MedGemma **0**, Qwen **6**. Aucun modèle n'émet de réf. «named» dans ces 38 cas
+(focus/none/page/list seulement). Le gate absolu « zéro » du plan n'est pas la métrique du
+harnais ; la lecture relative (≤ Qwen frais) est celle consignée au ledger — sous la définition
+du plan, MedGemma est à zéro et Qwen à six.
 
-Smoke autonomes (3 prompts FR inventés, b11429) : Qwen froid 22,6 s / WS 2995 Mo ;
-MedGemma Q4 froid 47,5 s / WS 4240 Mo ; JSON 3/3 des deux côtés ; génération ~0,8 tok/s des deux.
-**IQ3_XXS** : froid 18,1 s / WS 3263 Mo / commit 4312 Mo, mais **1/3** (2 timeouts ~625 s,
-0,45 tok/s) et planificateur sans aucun tour en >14 min d'échauffement → **FAIL latence**,
-abandonné avant tout essai empaqueté (décision consignée au ledger).
+Smoke autonomes (3 prompts FR inventés, b11429) : Qwen froid 22,6 s / WS 2995 Mo / commit 3107 Mo ;
+MedGemma Q4 froid 47,5 s / WS 4240 Mo / **commit 6283 Mo** ; JSON 3/3 des deux côtés ;
+génération ~0,8 tok/s des deux. (Gate mémoire = commit + WS, jamais la taille de fichier.)
+**IQ3_XXS** : froid 18,1 s / WS 3263 Mo / commit 4312 Mo, mais smoke **1/3** (2 timeouts ~625 s,
+0,45 tok/s sur le seul appel réussi) et planificateur sans aucun tour en >14 min d'échauffement
+→ rejet opérationnel avant tout essai empaqueté. Causalité contaminée : le smoke partage le bug
+undici du harnais et la pression du processus orphelin ; le log planificateur montre
+1,4–1,6 tok/s en génération. Rien n'a été livré sur cette base (décision au ledger).
 Correctif métrique Tier 1 inclus : `subjectOk` valait toujours 0 (comparaison chaîne vs liste
 gold) — corrigé en appartenance (`fad694ad`, tests 22/22 au total).
 
 **Juge de passages (probe 1 appel, passages inventés)** : MedGemma Q4 choisit le bon passage
-(bilan lithium), JSON strict valide, 109 s/appel en autonome. L'arm complet
+(bilan lithium), JSON strict valide — 109 s au premier essai, 54,5 s au rejeu (artefact
+`.eval-out/phase2/juge-probe-medgemma2.json`). L'arm complet
 `mesure-recherche --juge` (60–110 appels/modèle) : **NOT RUN** (plusieurs heures/modèle sous
 pression mémoire ; le juge est OFF par défaut en production).
 
@@ -89,8 +98,9 @@ Run tué par l'opérateur (arbre de processus) ; 3 lignes conservées dans les r
 Par groupe : admin 18/0/0, agenda 9/0/0, écran 24/0/0, nom 19/1/0, groupe 11/0/0,
 livre 6/3/13, c270-patient 39/1/0, c270-contexte 23/2/0, c270-livre 10/1/16, variation 4/0/0.
 Régression livres vs d11 (où livre/c270-livre étaient majoritairement ok) : cause non isolée
-(fichiers e5 présents ; pile de retrieval HEAD ≠ serveur d11) — **indépendante du modèle**,
-elle frappe le baseline Qwen lui-même. MedGemma docteur empaqueté : **BLOCKED** même cause
+(fichiers e5 présents ; pile de retrieval HEAD ≠ serveur d11), observée dans le baseline
+Qwen lui-même. Le bras livre MedGemma n'a pas été exécuté en empaqueté : l'indépendance
+pour MedGemma n'est **pas** établie. MedGemma docteur empaqueté : **BLOCKED** même cause
 mémoire (non tenté sur 200 tours, précédent dev ci-dessus).
 
 ## 5. Fichiers changés (commits M1)
@@ -113,6 +123,11 @@ n'est **pas** dans `electron-builder.yml` (pas livré dans l'installeur).
   `rapport-materiel` sur le PC médecin + un tour packagé MedGemma là-bas.
 - Profondeur médicale FR au-delà des 38 cas planificateur : non prouvée (Tier 2 bloqué).
 - Marge latence Tier 1 mince (58,4 s vs gate 60 s) même en autonome.
+- Avant toute bascule sur 16 Go : un tour packagé **par tâche** (planificateur, juge,
+  narration, connaissance) à travers le parseur production réel. La Tier 1 et la probe juge
+  lisent `message.content` directement ; elles ne prouvent l'acceptation du parseur
+  (`parseLocalCompletion` rejette `reasoning_content` non vide et les balises think) que
+  pour le planificateur, et encore indirectement via les tours packagés 1–2.
 - Régression livres du baseline HEAD (Qwen) vs d11 : à investiguer séparément (retrieval).
 - Un `llama-server` orphelin (pid 5720, enfant du run MedGemma tué) détient encore ~3,1 Go
   de commit (WS 1 Mo) ; kill utilisateur refusé (accès/UAC) → à terminer à la main
