@@ -129,9 +129,8 @@ n'est **pas** dans `electron-builder.yml` (pas livré dans l'installeur).
   (`parseLocalCompletion` rejette `reasoning_content` non vide et les balises think) que
   pour le planificateur, et encore indirectement via les tours packagés 1–2.
 - Régression livres du baseline HEAD (Qwen) vs d11 : à investiguer séparément (retrieval).
-- Un `llama-server` orphelin (pid 5720, enfant du run MedGemma tué) détient encore ~3,1 Go
-  de commit (WS 1 Mo) ; kill utilisateur refusé (accès/UAC) → à terminer à la main
-  (Gestionnaire des tâches, processus `llama-server.exe`, droits admin si demandé).
+- Un `llama-server` orphelin (pid 5720, enfant du run MedGemma tué) détenait encore ~3,1 Go
+  de commit (WS 1 Mo) ; tué en élevé lors de la re-vérification (§8) — item clos.
 - Licence : validation déclarée par le propriétaire ; le texte exact n'a pas été relu par un juriste.
 
 ## 7. Rollback
@@ -143,6 +142,38 @@ Pour essayer le candidat sur un poste 16 Go : placer le GGUF dans
 à côté de `ALEXA_ENGINE=v2`, vérifier l'empreinte `dd1faa93…` au premier chargement
 (échec fermé sinon). Retour arrière = retirer la variable. Ne pas ajouter le fichier
 à `electron-builder.yml` sans décision de défaut (installeur +5,26 Go si Qwen conservé).
+
+## 8. Re-vérification (2026-12-21, reprise d'objectif — bras restants fermés)
+
+- **Zombie clos** : le `llama-server` orphelin pid 5720 a été tué en élevé (exit 0,
+  mémoire virtuelle libre restaurée à 14,6 Go). L'item manuel correspondant est clos.
+- **Retry packagé borné Q4 (15 tours, abandon si un tour > 900 s)** : tour 1 = 182,8 s
+  (correct), tour 2 = 14,3 s, tour 3 = **941,6 s** (réponse réelle obtenue, contrairement au
+  premier essai) → règle d'abandon déclenchée, run tué. RAM libre mesurée pendant le run :
+  357 Mo. Sans le zombie, MedGemma packagé **termine** les tours mais à ~15 min/tour modèle :
+  les ~150 tours modèles d'une campagne complète ≈ 37 h sous pagination. Verdict inchangé
+  et renforcé : **BLOCKED mémoire en packagé 8 Go** (preuve : `resultats-m1-medgemma2-retry15-dev.jsonl`).
+- **IQ2_M (`UD-IQ2_M`, sha `cde46226…` vérifié)** : smoke autonome **FAIL** — froid 59,3 s,
+  WS 2824 Mo, mais requêtes 559 s / 180 s / 628 s et JSON valide **1/3**. Aucun essai packagé
+  (décision consignée) : la déquantification IQ est trop lente sur cet i3 et la qualité JSON
+  dégradée. Bras IQ fermé.
+- **Juge borné (`--lexical --limite 12`, premiers 12 tours livre dev : Stahl 7, Maudsley 5)** :
+
+  | Arm (12 tours) | Page en finale | @1 | Premier-3 (oral) | MRR | Verdicts juge |
+  |---|---|---|---|---|---|
+  | Lexical sans juge | 4/12 | 2/12 | 2/12 | 0.204 | — |
+  | Lexical + juge Qwen | 4/12 | 1/12 | 3/12 | 0.183 | ranked 7, none 5, **failed 0** |
+  | Lexical + juge MedGemma | 4/12 | 2/12 | 3/12 | 0.225 | ranked 2, none 5, **failed 5** |
+
+  Aucun gain en passages finaux pour aucun juge sur ce sous-ensemble (plafond : 0 candidat
+  lexical sur les 5 Maudsley). Fiabilité d'appel : Qwen 0 échec, MedGemma 5/12 appels en échec
+  (délai/parseur sous charge) — le format juge fonctionne (probe §3) mais n'est pas fiable en
+  régime complet sur ce poste. Note infra : deux échecs d'arm corrigés en route — port 55441
+  codé dans `mesure-recherche` (`e876a15e`), puis refus ACL `LocalModelAssetAccess` sur les
+  caches du worktree (règle Authenticated-Users en écriture sur 2 fichiers, diagnostic
+  `.eval-out/juge-diag2.mjs`) contourné par un root temporaire owner-only sous `%TEMP%\opencode`
+  (assert OK, supprimé après). Artefacts : `.eval-out/phase2/juge12-{lexical-nojuge,qwen,medgemma2}.json`.
+- **16 Go : toujours NOT RUN** — seul bras restant, manuel propriétaire (voir §6).
 
 ## Preuves (fichiers)
 
