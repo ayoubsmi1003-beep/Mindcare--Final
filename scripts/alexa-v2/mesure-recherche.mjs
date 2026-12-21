@@ -90,7 +90,8 @@ const tours = JSON.parse(readFileSync(option("--fichier") ? path.resolve(option(
 for (const t of Array.isArray(tours) ? tours : []) if (t.expect?.type === "book" && t.expect.facts && !t.expect.book) t.expect.book = { facts: t.expect.facts, book: "faits" };
 const liste = (Array.isArray(tours) ? tours : tours.tours ?? tours.cases);
 const resultats = [];
-for (const tour of liste.filter((t) => t.expect?.type === "book")) {
+const limite = Number(option("--limite", "0"));
+for (const tour of liste.filter((t) => t.expect?.type === "book").slice(0, limite > 0 ? limite : undefined)) {
   // A follow-up is asked with the first question of its conversation, as the engine does with its remembered topic.
   const sujet = tour.conversation && tour.turn > 1 ? liste.find((t) => t.conversation === tour.conversation && t.turn === 1)?.say : null;
   const question = sujet ? `${sujet} ${tour.say}`.slice(0, 500) : tour.say;
