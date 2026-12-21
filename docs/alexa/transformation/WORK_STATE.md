@@ -520,3 +520,13 @@ Qwen3-4B is packaged (it is not); the known-failing test list (recorded 2026-11-
 
 ## Active work
 None. No agent holds a file.
+
+## Mission M1 — MedGemma 2 E4B vs Qwen3-4B (2026-12-21, ADR-057)
+Full report: `MEDGEMMA2_REPORT.md` (same folder). Owner full supersession of ADR-046/049 for the v2 slot; candidate selected by `ALEXA_V2_MODEL_ID=medgemma-2-e4b-it-q4km`, Qwen stays packaged default (rollback = unset the variable, proven by Tier-2 runs).
+- **Tier 1 (component, 38 planner cases): MedGemma Q4_K_M PASS** — intent 24/38 vs fresh Qwen 21/38, schema 38/38 (after harness node:http transport fix `518436d7`; first-pass 37/38 was a harness undici cap, production unaffected), invented subjects 6 vs 14, median 58.4 s vs gate 60 s. Smoke: cold 47.5 s, WS 4240 MB, JSON 3/3 on pinned b11429.
+- **IQ3_XXS quant tried, rejected**: smoke 1/3 (timeouts ~625 s, 0.45 tok/s), planner warmup never finished a case — slower dequant on this i3, latency gate would fail.
+- **Tier 2 packaged on this 8 GB dev PC: MedGemma BLOCKED (memory)** — 3 turns only (2 deterministic ok; turn 3 DÉLAI 11 199.8 s, empty answer; llama process paged out, WS 1 MB / pagefile 3106 MB, 649 MB free). Run killed; orphan `llama-server` pid 5720 still holds commit (user kill refused — end it by hand in Task Manager). Qwen packaged works (file 2.38 GB vs 5.65 GB).
+- **Fresh baselines at HEAD**: dev 555 = 45.3 % (155/342), books page 5/60, wrong-patient 17, invented-value 44 (`.eval-out/alexa-v2-555/rapport-m1-qwen.md`). Docteur 200 hand-graded: 163 ok / 8 partiel / 29 faux — books regressed vs d11 (livre 6/3/13, c270-livre 10/1/16) in the Qwen baseline itself; retrieval cause not isolated, model-independent.
+- **Book judge probe**: MedGemma Q4 single call correct passage, strict JSON, 109 s standalone. Full `--juge` arm NOT RUN.
+- **Doctor PC 16 GB: NOT RUN** — owner to run `rapport-materiel` + one packaged MedGemma turn there before any default flip.
+- Eval infra fixes along the way: clone needed migration 248 (`mindcare_eval_m120261221`, disposable, from `mindcare_eval_1204`); mc-p3 publishes 54441 not 55441 (`c0215a28`). Typecheck: app 0 errors, tests 19 pre-existing (none in M1 files).

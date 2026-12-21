@@ -1,0 +1,138 @@
+# M1 — Qwen3-4B → MedGemma 2 E4B : rapport de campagne (2026-12-21)
+
+**Verdict global : Qwen3-4B reste le modèle packagé par défaut.** MedGemma 2 passe le
+composant (Tier 1) mais échoue en empaqueté sur le PC 8 Go (mémoire). Le candidat reste
+sélectionnable par variable d'environnement pour un essai sur le PC 16 Go du médecin
+(**NOT RUN** ici). Décision du défaut après résultats : branche B (défaut inchangé).
+
+Gates pré-enregistrés (propriétaire, 2026-12-20) : schéma 38/38 ; intention non inférieure
+au Qwen frais ; sujets inventés ≤ Qwen ; médiane planificateur ≤ 60 s sur l'i3.
+
+## 1. Architecture et matériel (vérifiés)
+
+- Deux slots coexistent : v1 = MiniCPM-1B, v2 = Qwen3-4B (packagé par défaut, `b407f6d3`).
+  Un seul `llama-server` résident sert les 7 tâches v2 via le provider `local-llm`
+  (`src/server/alexa/inference/registry.ts`), température 0, JSON strict, ctx 4096.
+- Runtime épinglé llama.cpp **b11429** (manifeste 50 fichiers haché). Le b11429 charge bien
+  l'architecture `gemma4` (preuve Tier 1 + smoke) — aucun changement de runtime nécessaire.
+- PC de développement (cette machine) : i3-4150 2c/4t, **7,86 Go**, SSD ~330 Mo/s.
+  PC médecin (i7 5ᵉ gén., 16 Go) : **jamais mesuré** (`rapport-materiel` non exécuté) → NOT RUN.
+- Écarts doc/code relevés : `C:\MindCare\Final mindcare` absent (canonique = ce worktree) ;
+  docs « v1 par défaut / Qwen non packagé » périmées face au code ; `mc-p3` publie le port
+  **54441** (l'env historique dit 55441 — corrigé dans le harnais d'éval, `c0215a28`).
+
+## 2. Modèle candidat et quantification
+
+| Artefact | Taille | SHA-256 (vérifié localement) | Statut |
+|---|---|---|---|
+| ggml-org `medgemma-2-E4B-it-Q4_K_M.gguf` | 5 648 984 352 o | `dd1faa93…da6f` (= LFS HF) | Tier 1 PASS, empaqueté 8 Go BLOCKED |
+| unsloth `medgemma-2-E4B-it-UD-IQ3_XXS.gguf` | 3 757 405 408 o | `41ddbabd…be64` (= LFS HF) | FAIL latence en autonome |
+| general `gemma-4-E4B-it-Q4_K_M` (disque, Phase 2) | 4,64 Go | `85a896a0…` | contrôle historique, pas le candidat |
+
+Licence Health AI Developer Foundations — déclarée validée par le propriétaire (2026-12-20).
+E4B = 7,5B de paramètres totaux (4,5B effectifs), multimodal ; inference texte seul (pas de mmproj).
+
+## 3. Tier 1 — composant (38 cas intention unique, gold dev, threads=2 production)
+
+| Métrique | Qwen frais | MedGemma Q4_K_M | Gate | Verdict |
+|---|---|---|---|---|
+| schemaValid | 38/38 | 38/38* | 38/38 | PASS |
+| intentOk | 21/38 | **24/38** | ≥ 21 | PASS |
+| subjectOk | 21/38 | **29/38** | rapport | meilleur |
+| subjectInvented | 14 | **6** | ≤ Qwen | PASS |
+| outputOk | 13/38 | 18/38 | rapport | meilleur |
+| médiane/tour | 53,0 s | 58,4 s | ≤ 60 s | PASS (marge 1,6 s) |
+| chargement froid | 31,8 s | 43,4 s | rapport | plus lent |
+
+\* Premier passage 37/38 : `UND_ERR_HEADERS_TIMEOUT` — bug du harnais (import `undici`
+irrésoluble, plafond 300 s jamais levé) ; production utilise `node:http` (1200 s).
+Harnais corrigé (`518436d7`, TDD), cas unique rejoué : schéma valide. Premier passage conservé.
+
+Smoke autonomes (3 prompts FR inventés, b11429) : Qwen froid 22,6 s / WS 2995 Mo ;
+MedGemma Q4 froid 47,5 s / WS 4240 Mo ; JSON 3/3 des deux côtés ; génération ~0,8 tok/s des deux.
+**IQ3_XXS** : froid 18,1 s / WS 3263 Mo / commit 4312 Mo, mais **1/3** (2 timeouts ~625 s,
+0,45 tok/s) et planificateur sans aucun tour en >14 min d'échauffement → **FAIL latence**,
+abandonné avant tout essai empaqueté (décision consignée au ledger).
+Correctif métrique Tier 1 inclus : `subjectOk` valait toujours 0 (comparaison chaîne vs liste
+gold) — corrigé en appartenance (`fad694ad`, tests 22/22 au total).
+
+**Juge de passages (probe 1 appel, passages inventés)** : MedGemma Q4 choisit le bon passage
+(bilan lithium), JSON strict valide, 109 s/appel en autonome. L'arm complet
+`mesure-recherche --juge` (60–110 appels/modèle) : **NOT RUN** (plusieurs heures/modèle sous
+pression mémoire ; le juge est OFF par défaut en production).
+
+## 4. Tier 2 — moteur complet (base jetable `mindcare_eval_m120261221`, copie de `mindcare_eval_1204` + migration 248)
+
+Note d'infra : le clone était en migration 247 alors que le serveur packagé exige toutes les
+migrations du disque (248 incluse) → 503 partout au premier essai (résultats conservés en
+`*.INVALID-247.jsonl`). Migration 248 appliquée au clone jetable uniquement (fonction remplaçante).
+
+| Campagne dev 555 (342 scorés) | Qwen (frais) | MedGemma Q4 empaqueté |
+|---|---|---|
+| Tours répondus HTTP 200 | 357/357 | 3/357 (arrêté) |
+| Correctitude | **45,3 % (155/342)** | BLOCKED mémoire |
+| Suivis | 28,6 % (18/63) | — |
+| Page livre citée | 8,3 % (5/60) | — |
+| Mauvais patient | 17 | — |
+| Valeur inventée | 44 | — |
+| Latence complète P50/simple | 6,3 s | tour 3 : **11 199,8 s, réponse vide** |
+
+Détail MedGemma empaqueté : tours 1–2 déterministes corrects ; tour 3 (planificateur) en
+échec de délai après 3,1 h ; processus `llama-server` figé (WS 1 Mo, 3106 Mo en pagefile,
+temps CPU gelé, 649 Mo de RAM libre mesurés). Le serveur packagé + PostgreSQL + workers vocaux
+occupent ~5 Go ; les poids 5,65 Go ne tiennent pas en RAM sur 7,86 Go → pagination SSD.
+Run tué par l'opérateur (arbre de processus) ; 3 lignes conservées dans les résultats.
+
+**Ensemble docteur (200, corrigé à la main)** — Qwen frais : **163 ok / 8 partiel / 29 faux**
+(méthode : 125 réponses identiques à d11 → verdicts d11 portés dont 14 absents=ok supposés ;
+75 changées corrigées à la main, vérités SQL vérifiées pour les cas datés).
+Par groupe : admin 18/0/0, agenda 9/0/0, écran 24/0/0, nom 19/1/0, groupe 11/0/0,
+livre 6/3/13, c270-patient 39/1/0, c270-contexte 23/2/0, c270-livre 10/1/16, variation 4/0/0.
+Régression livres vs d11 (où livre/c270-livre étaient majoritairement ok) : cause non isolée
+(fichiers e5 présents ; pile de retrieval HEAD ≠ serveur d11) — **indépendante du modèle**,
+elle frappe le baseline Qwen lui-même. MedGemma docteur empaqueté : **BLOCKED** même cause
+mémoire (non tenté sur 200 tours, précédent dev ci-dessus).
+
+## 5. Fichiers changés (commits M1)
+
+- `166d5482` docs : ADR-057 (supersession 046/049 slot v2), TASK_BOARD M1, HANDOFF.
+- `fad694ad` feat : harnais `eval-phase2` formalisé (métriques corrigées, version serveur, threads prod, RAM commit+WS).
+- `b8ca2d61` feat : sélection MedGemma par `ALEXA_V2_MODEL_ID=medgemma-2-e4b-it-q4km` (`model-policy.ts`, table de pins `local-model.ts`, ctx paramétré `local-model-protocol.ts`, tolérance `alexa-package-integrity.mjs`, `--model-id` du runner). Défaut inchangé = Qwen.
+- `518436d7` fix : transport harnais `node:http` (miroir production).
+- `c0215a28` fix : harnais vise le port publié mc-p3 (54441).
+- Ce rapport + WORK_STATE/TASK_BOARD (commit docs suivant).
+
+Aucun prompt, aucun parcours, aucune migration applicative modifiés. Le fichier candidat
+n'est **pas** dans `electron-builder.yml` (pas livré dans l'installeur).
+
+## 6. Risques et limites
+
+- **8 Go empaqueté : MedGemma 2 E4B (toute quantification essayée) ne tient pas** avec
+  PostgreSQL + l'app. IQ3 tient en taille mais déquantifie trop lentement sur cet i3.
+- **16 Go (PC médecin) : jamais mesuré.** La seule voie pour trancher : exécuter
+  `rapport-materiel` sur le PC médecin + un tour packagé MedGemma là-bas.
+- Profondeur médicale FR au-delà des 38 cas planificateur : non prouvée (Tier 2 bloqué).
+- Marge latence Tier 1 mince (58,4 s vs gate 60 s) même en autonome.
+- Régression livres du baseline HEAD (Qwen) vs d11 : à investiguer séparément (retrieval).
+- Un `llama-server` orphelin (pid 5720, enfant du run MedGemma tué) détient encore ~3,1 Go
+  de commit (WS 1 Mo) ; kill utilisateur refusé (accès/UAC) → à terminer à la main
+  (Gestionnaire des tâches, processus `llama-server.exe`, droits admin si demandé).
+- Licence : validation déclarée par le propriétaire ; le texte exact n'a pas été relu par un juriste.
+
+## 7. Rollback
+
+Le défaut packagé n'a jamais changé : sans variable, le serveur charge Qwen3-4B
+(prouvé par les runs Tier 2/docteur sur `dist-m1` : 357/357 et 200/200 en Qwen).
+Pour essayer le candidat sur un poste 16 Go : placer le GGUF dans
+`resources\alexa\local-model\`, fixer `ALEXA_V2_MODEL_ID=medgemma-2-e4b-it-q4km`
+à côté de `ALEXA_ENGINE=v2`, vérifier l'empreinte `dd1faa93…` au premier chargement
+(échec fermé sinon). Retour arrière = retirer la variable. Ne pas ajouter le fichier
+à `electron-builder.yml` sans décision de défaut (installeur +5,26 Go si Qwen conservé).
+
+## Preuves (fichiers)
+
+`.eval-out/phase2/medgemma2-tier1-verdict.md`, `planner-{qwen3-4b-m1,medgemma2-m1}-summary.json`,
+`smoke-{qwen3-4b-m1clean,medgemma2-m1,medgemma2-iq3-m1}.json`, `medgemma2-artifact.json` ;
+`.eval-out/alexa-v2-555/rapport-m1-qwen.md`, `resultats-m1-qwen-dev.jsonl`,
+`resultats-m1-medgemma2-dev.jsonl` (3 tours), `verdicts-m1-qwen-docteur.json`,
+`m1-questions-reponses.md` (357 questions + réponses des deux modèles, généré à la demande).
