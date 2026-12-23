@@ -175,6 +175,46 @@ Pour essayer le candidat sur un poste 16 Go : placer le GGUF dans
   (assert OK, supprimé après). Artefacts : `.eval-out/phase2/juge12-{lexical-nojuge,qwen,medgemma2}.json`.
 - **16 Go : toujours NOT RUN** — seul bras restant, manuel propriétaire (voir §6).
 
+## 9. Clôture des bras restants (2026-12-23, reprise d'objectif)
+
+À la demande du propriétaire (« tester Gemma 2 ici, même la plus petite version »), les bras
+restants ont été poussés jusqu'à preuve, sur ce PC 8 Go uniquement :
+
+- **Zombie clos** : pid 5720 tué en élevé (voir §8). Un nouveau stub `llama-server` pid 7076
+  (WS 1 Mo, commit pagefile 3106 Mo, parent 2084) subsiste depuis le run IQ2 tué ;
+  kill utilisateur refusé et élévation déclinée deux fois → à terminer à la main
+  (Gestionnaire des tâches en admin). Sans effet sur la RAM résidente mesurée (3467 Mo libres).
+- **Retry packagé borné déjà clos en §8** (tour 3 à 941,6 s > règle d'abandon de 900 s,
+  zombie-free) : **BLOCKED mémoire** confirmé.
+- **IQ2_M (`UD-IQ2_M`, 3 545 079 008 o, sha `cde46226…` vérifié)** : smoke autonome
+  1/3 JSON valide (180–628 s/requête, WS 2824 Mo, commit 4110 Mo). Planificateur 38 cas
+  relancé : **21/38 tours en 3 h** (timeout du harnais, run tué) — intention **7/21 (33 %)**
+  contre Qwen 21/38 (55 %) et MedGemma Q4 24/38 (63 %) ; médiane **485 s/tour** contre gate
+  ≤ 60 s (échec mathématiquement acquis : les 17 tours restants ne peuvent pas ramener la
+  médiane sous la gate) ; schéma valide 21/21 (la grammaire JSON tient, la qualité d'intention
+  s'effondre à 2 bits). **FAIL latence + intention en rythme** → pas d'essai packagé IQ2.
+  IQ2_M est la plus petite quantification publiée pour E4B (unsloth) : les plus petites
+  (inexistantes chez ggml-org) ne feraient qu'accentuer la dégradation. Bras IQ fermé.
+- **Juge borné** : voir §8 (complet, aucun gain de passages finaux ; MedGemma 5/12 appels en échec).
+
+### Statut final par bras
+
+| Bras | Statut |
+|---|---|
+| Tier 1 composant Q4_K_M | **PASS** (24/38 intention, schéma 38/38, médiane 58,4 s) |
+| Tier 2 packagé dev 555 — Qwen | **Complet** (45,3 %, 357/357) |
+| Tier 2 packagé dev 555 — MedGemma Q4 | **BLOCKED mémoire** (retry borné zombie-free avorté à 941,6 s/tour) |
+| Docteur 200 — Qwen | **Complet, corrigé** (163/8/29) |
+| Docteur 200 — MedGemma | **BLOCKED** (même cause packagée) |
+| IQ3_XXS | **FAIL** (smoke/timeouts, planificateur incomplet) |
+| IQ2_M | **FAIL** (JSON 1/3 ; intention 7/21 en rythme, médiane 485 s) |
+| Juge borné 12 tours | **Complet** (aucun gain ; MedGemma 5/12 appels en échec vs Qwen 0/12) |
+| PC médecin 16 Go | **NOT RUN** (manuel propriétaire — seul item restant, voir §6) |
+
+Conclusion inchangée : Qwen reste le défaut packagé sur ce PC ; MedGemma 2 E4B n'a aucune
+voie viable en packagé 8 Go sur cet i3 (Q4 = mémoire, IQ = vitesse/qualité), et le candidat
+reste sélectionnable pour un essai 16 Go.
+
 ## Preuves (fichiers)
 
 `.eval-out/phase2/medgemma2-tier1-verdict.md`, `planner-{qwen3-4b-m1,medgemma2-m1}-summary.json`,
